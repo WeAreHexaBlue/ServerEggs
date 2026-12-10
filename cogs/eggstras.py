@@ -8,11 +8,12 @@ import discord
 from discord import app_commands as app
 from discord.ext import commands
 from tortoise.expressions import Q
+from tortoise.functions import Count
 from tortoise.transactions import in_transaction
 
 import utils
 import views
-from schema import Egg, Guild, Rating, User
+from schema import Battle, BattleStatus, BattleVote, Egg, Guild, Rating, User
 
 CUSTOM_EMOJI_RE = re.compile(r"<a?:(\w+):\d+>")
 LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)]*)\)")
@@ -379,6 +380,148 @@ class Eggstras(commands.Cog):
     @leaderboard.command(name="leaderboard_battlers", description="leaderboard_battlers_description")
     async def lb_battlers(self, ctx: discord.Interaction):
         await self.send_leaderboard(ctx, utils.Leaderboard(User, "user_battle_wins"), "battlers", self.resolve_user_name, ctx.user.id)
+
+    async def collect_user_stats(self, dbuser: User) -> dict:
+        total_eggs = await Egg.filter(pending_scan=False).count()
+        collected = await dbuser.collected.filter(pending_scan=False).count()
+        collected_secret = await dbuser.collected.filter(pending_scan=False, secret=True).count()
+
+        created_rows = await Egg.filter(creator=dbuser, pending_scan=False).annotate(c=Count("collectors")).order_by("-c", "id").values("id", "secret", "c")
+        created = len(created_rows)
+        created_secret = sum(1 for row in created_rows if row["secret"])
+        times_collected = sum(row["c"] for row in created_rows)
+        top_collected = created_rows[0] if created_rows and created_rows[0]["c"] > 0 else None
+
+        win_rows = await Egg.filter(creator=dbuser, pending_scan=False).annotate(w=Count("battle_wins")).order_by("-w", "id").values("id", "w")
+        egg_wins = sum(row["w"] for row in win_rows)
+        top_winner = win_rows[0] if win_rows and win_rows[0]["w"] > 0 else None
+
+        battles = await Battle.filter(status=BattleStatus.FINISHED).filter(
+            Q(user_a_id=dbuser.id) | Q(user_b_id=dbuser.id)
+        ).values("winner_user_id")
+        wins = sum(1 for row in battles if row["winner_user_id"] == dbuser.id)
+        ties = sum(1 for row in battles if row["winner_user_id"] is None)
+        losses = len(battles) - wins - ties
+        votes_cast = await BattleVote.filter(voter_id=dbuser.id).count()
+
+        col_rank, col_count = await utils.Leaderboard(User, "collected").rank_of(dbuser.id)
+        cre_rank, cre_count = await utils.Leaderboard(User, "eggs").rank_of(dbuser.id)
+        bat_rank, bat_count = await utils.Leaderboard(User, "user_battle_wins").rank_of(dbuser.id)
+
+        return {
+            "total_eggs": total_eggs,
+            "collected": collected,
+            "collected_secret": collected_secret,
+            "collected_rank": col_rank if col_count > 0 else None,
+            "created": created,
+            "created_secret": created_secret,
+            "times_collected": times_collected,
+            "egg_wins": egg_wins,
+            "created_rank": cre_rank if cre_count > 0 else None,
+            "top_collected": top_collected,
+            "top_winner": top_winner,
+            "wins": wins,
+            "losses": losses,
+            "ties": ties,
+            "votes_cast": votes_cast,
+            "battler_rank": bat_rank if bat_count > 0 else None,
+        }
+
+    @app.command(name="stats", description="stats_description")
+    @app.rename(user="stats_user")
+    @app.describe(user="stats_user_description")
+    @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    async def stats(self, ctx: discord.Interaction, user: discord.User | None = None):
+        if not await utils.ensure_not_ratelimited(ctx, "read"):
+            return
+
+        await ctx.response.defer()
+
+        lines, myloc = await self.bot.get_section(ctx, "eggstras/stats")
+
+        target = user or ctx.user
+
+        if target.bot:
+            await ctx.followup.send(myloc["bot"])
+            return
+
+        dbuser = await User.get_or_none(id=target.id)
+        is_self = target.id == ctx.user.id
+        display = utils.format_user_display(target, username=target.name if (is_self or (dbuser and dbuser.public)) else None)
+
+        if dbuser is None:
+            await ctx.followup.send(myloc["no_data"].format(user=display))
+            return
+
+        data = await self.collect_user_stats(dbuser)
+
+        def fmt_rank(rank: int | None) -> str:
+            return f"#{utils.format_count(rank)}" if rank is not None else myloc["unranked"]
+
+        percent = f"{(data['collected'] / data['total_eggs']) * 100:.1f}" if data["total_eggs"] > 0 else "0.0"
+        total_battles = data["wins"] + data["losses"] + data["ties"]
+        win_rate = f"{(data['wins'] / total_battles) * 100:.1f}%" if total_battles > 0 else "—"
+
+        e = discord.Embed(
+            title=myloc["title"],
+            description=display,
+            color=discord.Color.blurple(),
+        )
+        e.set_thumbnail(url=target.display_avatar.url)
+
+        e.add_field(
+            name=myloc["collection"],
+            value=myloc["collection_value"].format(
+                collected=utils.format_count(data["collected"]),
+                total=utils.format_count(data["total_eggs"]),
+                percent=percent,
+                secret=utils.format_count(data["collected_secret"]),
+                rank=fmt_rank(data["collected_rank"]),
+            ),
+            inline=True,
+        )
+        e.add_field(
+            name=myloc["creations"],
+            value=myloc["creations_value"].format(
+                created=utils.format_count(data["created"]),
+                secret=utils.format_count(data["created_secret"]),
+                times_collected=utils.format_count(data["times_collected"]),
+                egg_wins=utils.format_count(data["egg_wins"]),
+                rank=fmt_rank(data["created_rank"]),
+            ),
+            inline=True,
+        )
+        e.add_field(
+            name=myloc["battles"],
+            value=myloc["battles_value"].format(
+                wins=utils.format_count(data["wins"]),
+                losses=utils.format_count(data["losses"]),
+                ties=utils.format_count(data["ties"]),
+                win_rate=win_rate,
+                votes=utils.format_count(data["votes_cast"]),
+                rank=fmt_rank(data["battler_rank"]),
+            ),
+            inline=False,
+        )
+
+        highlights = []
+        if data["top_collected"]:
+            highlights.append(myloc["most_collected"].format(
+                egg_id=data["top_collected"]["id"],
+                count=utils.format_count(data["top_collected"]["c"]),
+            ))
+        if data["top_winner"]:
+            highlights.append(myloc["most_wins"].format(
+                egg_id=data["top_winner"]["id"],
+                count=utils.format_count(data["top_winner"]["w"]),
+            ))
+
+        if highlights:
+            e.add_field(name=myloc["highlights"], value="\n".join(highlights), inline=False)
+
+        utils.brand_embed(e, lines)
+
+        await ctx.followup.send(embed=e)
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(Eggstras(bot))
