@@ -253,6 +253,21 @@
                 "creations": "Egg Creators' Leaderboard",
                 "battles": "Most Winning Eggs' Leaderboard",
                 "battlers": "Most Winning Battlers' Leaderboard"
+            },
+            "stats": {
+                "bot": "Bots don't have **Egg** stats!",
+                "no_data": "{user} hasn't interacted with **{brand_name}** yet.",
+                "title": "Egg Stats",
+                "collection": "Collection",
+                "collection_value": "**Collected**: {collected} / {total} ({percent}%)\n**Secret Eggs**: {secret}\n**Rank**: {rank}",
+                "creations": "Creations",
+                "creations_value": "**Created**: {created} ({secret} secret)\n**Times Collected**: {times_collected}\n**Egg Battle Wins**: {egg_wins}\n**Rank**: {rank}",
+                "battles": "Battles",
+                "battles_value": "**Record**: {wins}W / {losses}L / {ties}T ({win_rate})\n**Votes Cast**: {votes}\n**Rank**: {rank}",
+                "highlights": "Top Eggs",
+                "most_collected": "**Most Collected**: **Egg #{egg_id}** ({count})",
+                "most_wins": "**Most Battle Wins**: **Egg #{egg_id}** ({count})",
+                "unranked": "Unranked"
             }
         },
         "error": {
@@ -329,6 +344,10 @@
                 "leaderboard": {
                     "title": "About Leaderboards",
                     "desc": "**Commands**: `/{command_leaderboard} {command_leaderboard_collections}`, `/{command_leaderboard} {command_leaderboard_creations}`, `/{command_leaderboard} {command_leaderboard_battles}`, `/{command_leaderboard} {command_leaderboard_battlers}`\n\nThe leaderboard commands allow you to view the **Top 15** of a certain category.\nThese categories are:\n- **Collections**: Users who have collected the most **Egg**s.\n- **Creations**: Users who have created the most **Egg**s.\n- **Battles**: **Egg**s that have won the most battles.\n- **Battlers**: Users who have won the most battles."
+                },
+                "stats": {
+                    "title": "About Egg Stats",
+                    "desc": "**Commands**: `/{command_stats}`\n\nUsing this command, you can **view Egg stats** for yourself or another user, including collection progress, created **Egg**s, battle record, leaderboard ranks, and top-performing **Egg**s.\n\n**Parameters**:\n- `{param_stats_user}`: [Optional] The user whose stats you want to view. Defaults to yourself."
                 },
                 "config": {
                     "title": "About Configuring {brand_name}",
@@ -598,6 +617,11 @@
 
     "leaderboard_battlers": "battlers",
     "leaderboard_battlers_description": "See who has won the most battles.",
+
+    "stats": "stats",
+    "stats_description": "View Egg stats for yourself or another user.",
+    "stats_user": "user",
+    "stats_user_description": "The user to view stats for. Defaults to yourself.",
 
     "help": "help",
     "help_description": "Get info about {brand_name} or a command.",
