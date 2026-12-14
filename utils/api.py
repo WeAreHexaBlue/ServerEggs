@@ -337,19 +337,22 @@ class ApiClient:
         allowed_ratings: list[Rating] | None = None,
         collect_for_user_id: int | None = None,
     ) -> tuple[Egg | None, bool]:
-        body = {
-            "guild_id": _str_id(guild_id),
+        body: dict = {
             "is_nsfw": is_nsfw,
-            "rating": rating.value if isinstance(rating, Rating) else rating,
-            "exclude_ids": exclude_ids,
             "secret_chance": secret_chance,
-            "allowed_ratings": (
-                [r.value if isinstance(r, Rating) else str(r) for r in allowed_ratings]
-                if allowed_ratings is not None
-                else None
-            ),
-            "collect_for_user_id": _str_id(collect_for_user_id),
         }
+        if guild_id is not None:
+            body["guild_id"] = str(guild_id)
+        if rating is not None:
+            body["rating"] = rating.value if isinstance(rating, Rating) else rating
+        if exclude_ids is not None:
+            body["exclude_ids"] = exclude_ids
+        if allowed_ratings is not None:
+            body["allowed_ratings"] = [
+                r.value if isinstance(r, Rating) else str(r) for r in allowed_ratings
+            ]
+        if collect_for_user_id is not None:
+            body["collect_for_user_id"] = str(collect_for_user_id)
         try:
             payload = await self._request("POST", "/api/v1/eggs/random", json=body)
         except ApiError as err:
