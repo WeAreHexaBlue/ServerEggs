@@ -98,7 +98,7 @@ async def send_ratelimited(ctx: discord.Interaction, retry_after: float) -> None
     try:
         _, myloc = await ctx.client.get_section(ctx, "error")
         template = (myloc or {}).get("ratelimited")
-    except (discord.DiscordException, TimeoutError):
+    except Exception:  # noqa: BLE001
         template = None
 
     secs = max(1, math.ceil(retry_after))

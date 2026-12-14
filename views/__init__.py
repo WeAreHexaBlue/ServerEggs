@@ -5,3 +5,12 @@ from .eggs import *
 from .log import *
 from .mod import *
 from .supporter import *
+
+PERSISTENT_DYNAMIC_ITEMS = (
+    ExtraAttachmentButton,
+    EggReportButton,
+    BattleVoteButton,
+    ModLogActionButton,
+    ReportActionButton,
+    ExplicitConsentButton,
+)

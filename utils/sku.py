@@ -7,7 +7,11 @@ from discord.ext import commands
 dotenv.load_dotenv()
 
 user_supporter_env = os.getenv("USER_SUPPORTER_SKU_ID", "0")
-USER_SUPPORTER_SKU_ID = int(user_supporter_env if user_supporter_env != "" else 0)
+try:
+    USER_SUPPORTER_SKU_ID = int(user_supporter_env if user_supporter_env != "" else 0)
+except ValueError:
+    USER_SUPPORTER_SKU_ID = 0
+
 
 async def is_ctx_supporter(ctx: discord.Interaction) -> bool:
     for entitlement in ctx.entitlements:
@@ -15,6 +19,7 @@ async def is_ctx_supporter(ctx: discord.Interaction) -> bool:
             return True
 
     return False
+
 
 async def fetch_supporter_ids(bot) -> set[int]:
     if not USER_SUPPORTER_SKU_ID:
@@ -33,22 +38,32 @@ async def fetch_supporter_ids(bot) -> set[int]:
 
     return ids
 
+
 async def grant_dev_entitlements(bot: commands.Bot) -> None:
     if not USER_SUPPORTER_SKU_ID:
         return
 
-    from schema import User
+    try:
+        dev_guild_id = int(os.getenv("DEVELOPER_GUILD_ID") or 0)
+        dev_role_id = int(os.getenv("DEVELOPER_ROLE_ID") or 0)
+    except ValueError:
+        return
 
-    devguild = bot.get_guild(int(os.getenv("DEVELOPER_GUILD_ID")))
-    if devguild is None: return
+    if not dev_guild_id or not dev_role_id:
+        return
 
-    role = devguild.get_role(int(os.getenv("DEVELOPER_ROLE_ID")))
-    if role is None: return
+    devguild = bot.get_guild(dev_guild_id)
+    if devguild is None:
+        return
+
+    role = devguild.get_role(dev_role_id)
+    if role is None:
+        return
 
     entitled = await fetch_supporter_ids(bot)
     sku_obj = discord.Object(id=USER_SUPPORTER_SKU_ID)
 
-    for user_id in await User.all().values_list("id", flat=True):
+    for user_id in await bot.api.get_user_ids():
         if user_id in entitled:
             continue
 

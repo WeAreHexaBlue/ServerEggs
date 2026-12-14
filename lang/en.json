@@ -88,6 +88,7 @@
                 "already": "$common.already",
                 "no_changes": "You didn't specify any changes.",
                 "no_explicit_in_normal": "You may not allow **Explicit** **Egg**s in **SFW channels**.",
+                "at_least_one": "At least one **rating** must remain allowed.",
                 "success": "Applied your changes successfully."
             },
             "join-button": {

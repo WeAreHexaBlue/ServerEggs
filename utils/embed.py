@@ -11,6 +11,7 @@ FOOTER_EMOJI = BRAND["emojis"]["footer"]
 
 CV2_TEXT_LIMIT = 4000
 
+
 def egg_title(egg, base: str) -> str:
     if egg.rating == Rating.EXPLICIT:
         marker = "🌶️"
@@ -20,6 +21,7 @@ def egg_title(egg, base: str) -> str:
         marker = ""
 
     return base + (" ⭐" if egg.secret else " ") + marker
+
 
 def brand_embed(e: discord.Embed, lines: dict | None = None):
     if lines is None:
@@ -32,6 +34,7 @@ def brand_embed(e: discord.Embed, lines: dict | None = None):
 
     e.set_author(name=lines["embed"]["author"], icon_url=icon_url("author"))
     e.set_footer(text=lines["embed"]["footer"], icon_url=icon_url("footer"))
+
 
 def get_egg_color(egg):
     color = discord.Color.blurple()
@@ -47,6 +50,7 @@ def get_egg_color(egg):
 
     return color
 
+
 def brand_header(lines: dict | None = None, title: str = "") -> str:
     author = lines["embed"]["author"] if lines else BRAND["name"]
 
@@ -54,11 +58,13 @@ def brand_header(lines: dict | None = None, title: str = "") -> str:
     header = f"{prefix}**{author}**"
     return f"{header}\n# {title}" if title else header
 
+
 def brand_footer(lines: dict | None = None) -> str:
     footer = lines["embed"]["footer"] if lines else brand_values()["footer"]
 
     prefix = f"{FOOTER_EMOJI}  " if FOOTER_EMOJI else ""
     return f"-# {prefix}{footer}"
+
 
 def fit_text(description: str | None, *fixed: str) -> str | None:
     if not description:
@@ -70,6 +76,7 @@ def fit_text(description: str | None, *fixed: str) -> str | None:
         return description
 
     return description[:budget] + "…"
+
 
 def egg_container(color: discord.Color, body: list[str], media=None, lines: dict | None = None) -> discord.ui.Container:
     container = discord.ui.Container(accent_color=color)
@@ -84,34 +91,41 @@ def egg_container(color: discord.Color, body: list[str], media=None, lines: dict
 
     return container
 
-def egg_creator_block(myloc: dict, egg, creator, *, public = False, include_id = False) -> str:
+
+def egg_creator_block(myloc: dict, egg, creator, *, public=False, include_id=False) -> str:
     if creator is not None:
-        value = misc.format_user_display(creator, username=creator.name if public or include_id else None, user_id=creator.id if include_id else None)
+        value = misc.format_user_display(
+            creator,
+            username=creator.name if public or include_id else None,
+            user_id=creator.id if include_id else None,
+        )
     else:
         value = myloc["unknown_creator"].format(user_id=egg.creator_id or "")
 
-    return f"### {myloc["creator"]}\n{value}"
+    return f"### {myloc['creator']}\n{value}"
+
 
 def egg_origin_block(myloc: dict, egg, origin) -> str:
     if origin is None:
         value = myloc["unknown_origin"].format(guild_id=egg.origin_id or "")
     else:
-        parts = [f"**{myloc["origin_name"]}**: {discord.utils.escape_markdown(origin.name)}"]
+        parts = [f"**{myloc['origin_name']}**: {discord.utils.escape_markdown(origin.name)}"]
 
-        if egg.origin is not None and egg.origin.description is not None:
-            parts.append(f"**{myloc["origin_desc"]}**: {egg.origin.description}")
+        if egg.origin_description:
+            parts.append(f"**{myloc['origin_desc']}**: {egg.origin_description}")
 
         value = "\n".join(parts)
 
-    return f"### {myloc["origin"]}\n{value}"
+    return f"### {myloc['origin']}\n{value}"
+
 
 async def get_egg_layout(
     bot: commands.Bot,
     lines: dict,
     egg,
-    creator: discord.User = None,
-    collected = False,
-    include_id = False,
+    creator: discord.User | None = None,
+    collected=False,
+    include_id=False,
     *,
     title: str | None = None,
     created: bool = False,
@@ -124,21 +138,19 @@ async def get_egg_layout(
 
     origin = bot.get_guild(egg.origin_id) if egg.origin_id else None
 
-    await egg.fetch_related("creator", "origin")
+    media, sfile, extrafile, extralink = await attach.get_media(egg, bot)
 
-    media, sfile, extrafile, extralink = attach.get_media(egg)
-
-    collections = await egg.collectors.all().count()
-    wins = await egg.battle_wins.all().count()
+    collections = egg.collections_count
+    wins = egg.battle_wins_count
 
     fields = [
-        egg_creator_block(myloc, egg, creator, public=egg.creator is not None and egg.creator.public, include_id=include_id)
+        egg_creator_block(myloc, egg, creator, public=egg.creator_public, include_id=include_id)
     ]
 
     if not created:
         fields.append(egg_origin_block(myloc, egg, origin))
-        fields.append(f"### {myloc["collection_status"]}\n{myloc["collected"].format(egg_id=egg.id, count=collections) if collected else myloc["collections"].format(egg_id=egg.id, count=collections)}")
-        fields.append(f"### {myloc["battle_wins"]}\n{myloc["wins"].format(egg_id=egg.id, count=wins)}")
+        fields.append(f"### {myloc['collection_status']}\n{myloc['collected'].format(egg_id=egg.id, count=collections) if collected else myloc['collections'].format(egg_id=egg.id, count=collections)}")
+        fields.append(f"### {myloc['battle_wins']}\n{myloc['wins'].format(egg_id=egg.id, count=wins)}")
 
     if title is None:
         title = egg_title(egg, myloc["eggn"].format(egg_id=egg.id))
