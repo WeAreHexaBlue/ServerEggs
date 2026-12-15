@@ -58,7 +58,10 @@ async def get_media(egg, bot):
         if get_content_type(egg.attach_link) in ("image", "video"):
             return discord.MediaGalleryItem(media=egg.attach_link), None, None
 
-        if getattr(egg, "embed_preview", None) is None and getattr(bot, "api", None) is not None:
+        existing_preview = getattr(egg, "embed_preview", None)
+        if (existing_preview is None or getattr(existing_preview, "failed", False)) and getattr(
+            bot, "api", None
+        ) is not None:
             try:
                 refreshed = await bot.api.fetch_egg_preview(egg.id)
                 egg.embed_preview = refreshed.embed_preview

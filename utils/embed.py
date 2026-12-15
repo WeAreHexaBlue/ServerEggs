@@ -93,15 +93,21 @@ def build_link_preview_items(
 ) -> tuple[list[discord.ui.Item], str]:
     preview_lines: list[str] = []
 
+    raw_title = (preview.title if preview and preview.title else None) or attach.normalize_host(url) or url
+    author = " ".join(preview.author_name.split()).strip() if preview and preview.author_name else None
+    if author == "@":
+        author = None
+    author_needle = author.lstrip("@").lower() if author else ""
+    include_author = bool(author and author_needle and author_needle not in raw_title.lower())
+
     meta_parts: list[str] = []
     if preview and preview.site_name:
         meta_parts.append(f"**{discord.utils.escape_markdown(preview.site_name)}**")
-    if preview and preview.author_name:
-        meta_parts.append(discord.utils.escape_markdown(preview.author_name))
+    if include_author and author:
+        meta_parts.append(discord.utils.escape_markdown(author))
     if meta_parts:
         preview_lines.append(f"-# {' · '.join(meta_parts)}")
 
-    raw_title = (preview.title if preview and preview.title else None) or attach.normalize_host(url) or url
     title_link = f"**[{escape_markdown_link_label(raw_title)}]({escape_markdown_link_url(url)})**"
     preview_lines.append(title_link)
 
