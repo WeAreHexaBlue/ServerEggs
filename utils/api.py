@@ -332,6 +332,10 @@ class ApiClient:
         payload = await self._request("GET", f"/api/v1/eggs/{egg_id}", params=params)
         return Egg.from_api(payload["egg"])
 
+    async def fetch_egg_preview(self, egg_id: int) -> Egg:
+        payload = await self._request("POST", f"/api/v1/eggs/{egg_id}/preview")
+        return Egg.from_api(payload["egg"])
+
     async def random_egg(
         self,
         *,

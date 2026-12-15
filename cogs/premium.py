@@ -46,7 +46,7 @@ class Premium(commands.Cog):
 
         creator = await utils.get_or_fetch_user(self.bot, egg.creator_id)
 
-        container, sfile, vfile, vlink = await utils.get_egg_layout(
+        container, sfile = await utils.get_egg_layout(
             self.bot,
             lines,
             egg,
@@ -59,7 +59,7 @@ class Premium(commands.Cog):
         try:
             await user.send(
                 file=sfile or discord.utils.MISSING,
-                view=views.GetEgg(self.bot, lines, egg, None, creator, container, vfile, vlink),
+                view=views.GetEgg(self.bot, lines, egg, None, creator, container),
             )
         except discord.Forbidden as e:
             await self.bot.api.update_user(dbuser.id, last_daily_at=now)
