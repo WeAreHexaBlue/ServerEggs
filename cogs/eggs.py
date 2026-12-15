@@ -9,8 +9,8 @@ from utils.api import ApiError
 
 RATING_CHOICES = utils.RATING_CHOICES
 
-CREATE_RENAMES = {"text": "create_text", "file": "create_file", "link": "create_link", "rating": "create_rating", "secret": "create_secret", "lang": "create_lang"}
-CREATE_DESCRIBES = {"text": "create_text_description", "file": "create_file_description", "link": "create_link_description", "rating": "create_rating_description", "secret": "create_secret_description", "lang": "create_lang_description"}
+CREATE_RENAMES = {"text": "create_text", "file": "create_file", "link": "create_link", "credit": "create_credit", "rating": "create_rating", "secret": "create_secret", "lang": "create_lang"}
+CREATE_DESCRIBES = {"text": "create_text_description", "file": "create_file_description", "link": "create_link_description", "credit": "create_credit_description", "rating": "create_rating_description", "secret": "create_secret_description", "lang": "create_lang_description"}
 
 SEND_RENAMES = {"id": "get_id", "rating": "get_rating"}
 SEND_DESCRIBES = {"id": "get_id_description", "rating": "get_rating_description"}
@@ -100,6 +100,7 @@ class Eggs(commands.Cog):
         rating: Rating | None = None,
         secret: bool | None = None,
         lang: str | None = None,
+        credit: str | None = None,
         skip_ratelimit: bool = False,
     ):
         rating = utils.coerce_rating(rating)
@@ -120,7 +121,7 @@ class Eggs(commands.Cog):
                 await ctx.followup.send(myloc["empty_create"])
                 return
         else:
-            if text is None and file is None and link is None and secret is None and rating is None and lang is None:
+            if text is None and file is None and link is None and credit is None and secret is None and rating is None and lang is None:
                 await ctx.followup.send(myloc["empty_edit"])
                 return
 
@@ -158,6 +159,7 @@ class Eggs(commands.Cog):
                     text=text,
                     file=file,
                     link=link,
+                    media_credit=credit,
                     rating=rating,
                     secret=secret,
                     lang=lang,
@@ -180,6 +182,8 @@ class Eggs(commands.Cog):
                     has_text=(text is not None),
                     file=file,
                     link=link,
+                    media_credit=credit,
+                    has_media_credit=(credit is not None),
                     rating=rating,
                     secret=secret,
                     lang=lang,
@@ -212,11 +216,21 @@ class Eggs(commands.Cog):
         text: str | None,
         file: discord.Attachment | None,
         link: str | None,
+        credit: str | None,
         rating: Rating | None,
         secret: bool | None,
         lang: str | None,
     ):
-        await self.create_or_edit(ctx, None, text, file, link, rating, secret, lang)
+        await self.create_or_edit(
+            ctx,
+            text=text,
+            file=file,
+            link=link,
+            rating=rating,
+            secret=secret,
+            lang=lang,
+            credit=credit,
+        )
 
     @create_command("lay")
     async def lay(
@@ -225,11 +239,21 @@ class Eggs(commands.Cog):
         text: str | None,
         file: discord.Attachment | None,
         link: str | None,
+        credit: str | None,
         rating: Rating | None,
         secret: bool | None,
         lang: str | None,
     ):
-        await self.create_or_edit(ctx, None, text, file, link, rating, secret, lang)
+        await self.create_or_edit(
+            ctx,
+            text=text,
+            file=file,
+            link=link,
+            rating=rating,
+            secret=secret,
+            lang=lang,
+            credit=credit,
+        )
 
     async def send_egg(self, ctx: discord.Interaction, lines: dict, egg, guild, *, collected: bool = False):
         creator = await utils.get_or_fetch_user(self.bot, egg.creator_id)
@@ -329,8 +353,8 @@ class Eggs(commands.Cog):
         await self.send_egg(ctx, lines, egg, guild)
 
     @app.command(name="edit", description="edit_description")
-    @app.rename(id="edit_id", text="edit_text", file="edit_file", link="edit_link", rating="edit_rating", secret="edit_secret", lang="edit_lang")
-    @app.describe(id="edit_id_description", text="edit_text_description", file="edit_file_description", link="edit_link_description", rating="edit_rating_description", secret="edit_secret_description", lang="edit_lang_description")
+    @app.rename(id="edit_id", text="edit_text", file="edit_file", link="edit_link", credit="edit_credit", rating="edit_rating", secret="edit_secret", lang="edit_lang")
+    @app.describe(id="edit_id_description", text="edit_text_description", file="edit_file_description", link="edit_link_description", credit="edit_credit_description", rating="edit_rating_description", secret="edit_secret_description", lang="edit_lang_description")
     @app.choices(rating=list(RATING_CHOICES))
     @app.autocomplete(lang=utils.lang_autocomplete)
     @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
@@ -341,11 +365,22 @@ class Eggs(commands.Cog):
         text: str | None,
         file: discord.Attachment | None,
         link: str | None,
+        credit: str | None,
         rating: Rating | None,
         secret: bool | None,
         lang: str | None,
     ):
-        await self.create_or_edit(ctx, id, text, file, link, rating, secret, lang)
+        await self.create_or_edit(
+            ctx,
+            id=id,
+            text=text,
+            file=file,
+            link=link,
+            rating=rating,
+            secret=secret,
+            lang=lang,
+            credit=credit,
+        )
 
     async def confirm_flow(self, ctx: discord.Interaction, path: str, id: int, view_class, *, check_manage: bool = False):
         if not await utils.ensure_not_ratelimited(ctx, "report"):

@@ -14,6 +14,7 @@
                 "begin_challenge": "## Battle started!\n**__A__**: **Egg #{egg_a}**, fighting for {user_a}!\n**__B__**: **Egg #{egg_b}**, fighting for {user_b}!",
                 "eggn": "Egg #{egg_id} ({side})",
                 "creator": "$eggs.send.creator",
+                "media_credit": "$eggs.send.media_credit",
                 "unknown_creator": "$eggs.send.unknown_creator",
                 "vote": "Vote {side}",
                 "voted": "Your vote has been counted! You can switch sides until the battle ends.",
@@ -140,6 +141,8 @@
                 "title": "Create Egg from Message",
                 "text": "Egg Text (optional)",
                 "text_placeholder": "Insert the Egg text here...",
+                "credit": "Media Credit (optional)",
+                "credit_placeholder": "Artist name, handle, or source link...",
                 "secret": "Mark as Secret",
                 "secret_desc": "Make this Egg only obtainable randomly?",
                 "rating": "$rating.rating",
@@ -169,6 +172,7 @@
                 "wins": "**Egg #{egg_id}** has won **{count} battles**.",
                 "eggn": "Egg #{egg_id}",
                 "creator": "Created by",
+                "media_credit": "Media Credit",
                 "unknown_creator": "Unknown User {user_id}",
                 "origin": "In server",
                 "unknown_origin": "Unknown Server {guild_id}",
@@ -316,7 +320,7 @@
                 },
                 "create": {
                     "title": "About Creating Eggs",
-                    "desc": "**Commands**: `/{command_create}`, `/{command_lay}`\n\nUsing these commands, you may **create an Egg**. The **Egg** you create will then be available **anywhere that {brand_name} is**.\n\n**Parameters**:\n- `{param_create_text}`: [Optional] Add **text** to the **Egg**.\n  - It will appear as the description of the Embed.\n- `{param_create_file}`: [Optional] Add an **attachment** to the **Egg**, as a file.\n- `{param_create_link}`: [Optional] Add an **attachment** to the **Egg**, as a URL.\n  - Useful if you want to use GIF providers such as Klipy.\n  - ***Note**: You may not use both `{param_create_file}` and `{param_create_link}` at the same time.*\n- `{param_create_secret}`: [Optional] Mark an **Egg** as **Secret**!\n  - This means that it **won't be possible** to view this **Egg** by ID: only randomly!\n- `{param_create_rating}`: [Optional] The **content rating** of the **Egg**.\n  - `{choice_rating_safe}`, `{choice_rating_questionable}`, or `{choice_rating_explicit}`.\n    - **More explicit ratings** are only allowed in **NSFW channels**. It depends on the server's settings."
+                    "desc": "**Commands**: `/{command_create}`, `/{command_lay}`\n\nUsing these commands, you may **create an Egg**. The **Egg** you create will then be available **anywhere that {brand_name} is**.\n\n**Parameters**:\n- `{param_create_text}`: [Optional] Add **text** to the **Egg**.\n  - It will appear as the description of the Embed.\n- `{param_create_file}`: [Optional] Add an **attachment** to the **Egg**, as a file.\n- `{param_create_link}`: [Optional] Add an **attachment** to the **Egg**, as a URL.\n  - Useful if you want to use GIF providers such as Klipy.\n  - ***Note**: You may not use both `{param_create_file}` and `{param_create_link}` at the same time.*\n- `{param_create_credit}`: [Optional] Credit the media's original **creator or source** (for example an artist name or link).\n- `{param_create_secret}`: [Optional] Mark an **Egg** as **Secret**!\n  - This means that it **won't be possible** to view this **Egg** by ID: only randomly!\n- `{param_create_rating}`: [Optional] The **content rating** of the **Egg**.\n  - `{choice_rating_safe}`, `{choice_rating_questionable}`, or `{choice_rating_explicit}`.\n    - **More explicit ratings** are only allowed in **NSFW channels**. It depends on the server's settings."
                 },
                 "get": {
                     "title": "About Obtaining Eggs",
@@ -336,7 +340,7 @@
                 },
                 "eggify": {
                     "title": "About Eggifying Messages",
-                    "desc": "You may **turn a message into an Egg** by right-clicking it (or holding it, on mobile), going to the *Apps* menu, and choosing ***Eggify***.\nFrom there, you can **modify the text** (by default, it'll be the *original message's content*), set its **Secret** status, and choose its **rating**."
+                    "desc": "You may **turn a message into an Egg** by right-clicking it (or holding it, on mobile), going to the *Apps* menu, and choosing ***Eggify***.\nFrom there, you can **modify the text** (by default, it'll be the *original message's content*), optionally add a **media credit**, set its **Secret** status, and choose its **rating**."
                 },
                 "collected": {
                     "title": "About Egg Collections",
@@ -522,6 +526,8 @@
     "create_file_description": "The attachment included with the Egg as a file.",
     "create_link": "link",
     "create_link_description": "The attachment included with the Egg as a URL.",
+    "create_credit": "credit",
+    "create_credit_description": "Credit the media's original creator or source (e.g. artist or link).",
     "create_rating": "rating",
     "create_rating_description": "The content rating of the Egg.",
     "create_secret": "secret",
@@ -562,6 +568,8 @@
     "edit_file_description": "The new attachment included with the Egg as a file.",
     "edit_link": "link",
     "edit_link_description": "The new attachment included with the Egg as a URL.",
+    "edit_credit": "credit",
+    "edit_credit_description": "The new media credit for the Egg.",
     "edit_rating": "rating",
     "edit_rating_description": "The content rating of the Egg.",
     "edit_secret": "secret",

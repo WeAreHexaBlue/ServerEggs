@@ -50,6 +50,7 @@ class Egg:
     media_url: str | None = None
     attach_hash: str | None = None
     attach_link: str | None = None
+    media_credit: str | None = None
     lang: str = "en"
     rating: Rating = Rating.SAFE
     secret: bool = False
@@ -74,6 +75,7 @@ class Egg:
             media_url=data.get("media_url"),
             attach_hash=data.get("attach_hash"),
             attach_link=data.get("attach_link"),
+            media_credit=data.get("media_credit"),
             lang=data.get("lang") or "en",
             rating=Rating(data.get("rating", Rating.SAFE)),
             secret=bool(data.get("secret", False)),

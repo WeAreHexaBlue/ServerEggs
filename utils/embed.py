@@ -105,6 +105,13 @@ def egg_creator_block(myloc: dict, egg, creator, *, public=False, include_id=Fal
     return f"### {myloc['creator']}\n{value}"
 
 
+def egg_credit_block(myloc: dict, egg) -> str | None:
+    if not getattr(egg, "media_credit", None):
+        return None
+
+    return f"### {myloc['media_credit']}\n{egg.media_credit}"
+
+
 def egg_origin_block(myloc: dict, egg, origin) -> str:
     if origin is None:
         value = myloc["unknown_origin"].format(guild_id=egg.origin_id or "")
@@ -146,6 +153,10 @@ async def get_egg_layout(
     fields = [
         egg_creator_block(myloc, egg, creator, public=egg.creator_public, include_id=include_id)
     ]
+
+    credit_block = egg_credit_block(myloc, egg)
+    if credit_block is not None:
+        fields.append(credit_block)
 
     if not created:
         fields.append(egg_origin_block(myloc, egg, origin))

@@ -113,6 +113,14 @@ class Eggify(discord.ui.Modal):
             style=discord.TextStyle.paragraph,
         )
 
+        self.credit = discord.ui.TextInput(
+            label=self.myloc["credit"],
+            placeholder=self.myloc["credit_placeholder"],
+            required=False,
+            max_length=300,
+            style=discord.TextStyle.short,
+        )
+
         self.secret = discord.ui.Label(
             text=self.myloc["secret"],
             description=self.myloc["secret_desc"],
@@ -148,6 +156,7 @@ class Eggify(discord.ui.Modal):
         )
 
         self.add_item(self.eggtext)
+        self.add_item(self.credit)
         self.add_item(self.secret)
         self.add_item(self.rating)
         self.add_item(self.lang)
@@ -166,6 +175,8 @@ class Eggify(discord.ui.Modal):
             await ctx.followup.send(bad_lang)
             return
 
+        credit = (self.credit.value or "").strip() or None
+
         cog = self.bot.get_cog("Eggs")
         await cog.create_or_edit(
             ctx,
@@ -176,6 +187,7 @@ class Eggify(discord.ui.Modal):
             Rating(self.rating.component.values[0]),
             self.secret.component.value,
             lang=lang,
+            credit=credit,
             skip_ratelimit=True,
         )
 
