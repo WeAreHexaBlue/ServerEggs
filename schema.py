@@ -62,6 +62,8 @@ class Egg:
     origin_invite: str | None = None
     collections_count: int = 0
     battle_wins_count: int = 0
+    battle_losses_count: int = 0
+    battle_ties_count: int = 0
     created_at: datetime | None = None
     edited_at: datetime | None = None
 
@@ -87,6 +89,8 @@ class Egg:
             origin_invite=data.get("origin_invite"),
             collections_count=int(data.get("collections_count", 0)),
             battle_wins_count=int(data.get("battle_wins_count", 0)),
+            battle_losses_count=int(data.get("battle_losses_count", 0)),
+            battle_ties_count=int(data.get("battle_ties_count", 0)),
             created_at=_parse_dt(data.get("created_at")),
             edited_at=_parse_dt(data.get("edited_at")),
         )
