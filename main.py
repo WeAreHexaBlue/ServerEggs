@@ -39,7 +39,9 @@ VERSION = get_version()
 
 class ServerEggs(commands.Bot):
     def __init__(self):
-        super().__init__(commands.when_mentioned, intents=discord.Intents.default())
+        intents = discord.Intents.default()
+        intents.message_content = True
+        super().__init__(commands.when_mentioned, intents=intents)
 
         self.locales = {}
         self.lang_cache = TTLCache(10000, ttl=60)

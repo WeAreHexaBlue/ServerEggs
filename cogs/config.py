@@ -12,6 +12,13 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
+    def _invalidate_eggboard_cache(self, guild_id: int | None):
+        if guild_id is None:
+            return
+        cog = self.bot.get_cog("Eggboard")
+        if cog is not None:
+            cog.invalidate_guild(guild_id)
+
     async def guild_setting(self, ctx: discord.Interaction, section: str):
         await ctx.response.defer(ephemeral=True)
 
@@ -47,6 +54,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
 
             cache_key = f"guild_{ctx.guild.id}"
             await self.bot.api.update_guild(ctx.guild.id, lang=code)
+            self._invalidate_eggboard_cache(ctx.guild.id)
         else:
             cache_key = f"user_{ctx.user.id}"
             await self.bot.api.update_user(ctx.user.id, lang=code)
@@ -79,6 +87,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
 
         updated = await self.bot.api.update_guild(ctx.guild.id, allow_ext_lang=allow)
         self.bot.lang_cache[cache_key] = updated.allow_ext_lang
+        self._invalidate_eggboard_cache(ctx.guild.id)
 
         await ctx.followup.send(myloc["success_enabled"] if allow else myloc["success_disabled"], ephemeral=True)
 
@@ -93,6 +102,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
 
         clean_desc = utils.truncate(desc, 300) or None
         updated = await self.bot.api.update_guild(ctx.guild.id, description=clean_desc)
+        self._invalidate_eggboard_cache(ctx.guild.id)
 
         await ctx.followup.send(
             myloc["success"] + "\n" + updated.description if updated.description else myloc["cleared"],
@@ -138,6 +148,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
                     return
 
             await self.bot.api.update_guild(ctx.guild.id, invite=invite)
+            self._invalidate_eggboard_cache(ctx.guild.id)
         else:
             user = await self.bot.api.get_user(ctx.user.id, ensure=True)
 
@@ -221,6 +232,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
 
         ratings[group] = ordered
         await self.bot.api.update_guild(ctx.guild.id, ratings=ratings)
+        self._invalidate_eggboard_cache(ctx.guild.id)
 
         await ctx.followup.send(myloc["success"], ephemeral=True)
 
@@ -254,6 +266,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
             return
 
         await self.bot.api.update_guild(ctx.guild.id, view_join_button=viewable)
+        self._invalidate_eggboard_cache(ctx.guild.id)
 
         await ctx.followup.send(myloc["success_enabled"] if viewable else myloc["success_disabled"], ephemeral=True)
 
@@ -302,8 +315,97 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
 
         guild.channel_ratings[category].append(channel.id)
         await self.bot.api.update_guild(ctx.guild.id, channel_ratings=guild.channel_ratings)
+        self._invalidate_eggboard_cache(ctx.guild.id)
 
         await ctx.followup.send(myloc["success"].format(channel=channel.mention, rating=rating), ephemeral=True)
+
+    eggboard = app.Group(
+        name=app.locale_str("eggboard", key="eggboard"),
+        description=app.locale_str("Configure the server Eggboard.", key="eggboard_description"),
+        allowed_contexts=app.AppCommandContext(guild=True, dm_channel=False, private_channel=False),
+    )
+
+    @eggboard.command(
+        name=app.locale_str("set", key="eggboard_set"),
+        description=app.locale_str("Enable or move the Eggboard to a text channel.", key="eggboard_set_description"),
+    )
+    @app.rename(
+        channel=app.locale_str("channel", key="eggboard_set_channel"),
+        threshold=app.locale_str("threshold", key="eggboard_set_threshold"),
+    )
+    @app.describe(
+        channel=app.locale_str("The text channel to post Eggboard Eggs in.", key="eggboard_set_channel_description"),
+        threshold=app.locale_str("How many 🥚 reactions a message needs (1-1000).", key="eggboard_set_threshold_description"),
+    )
+    @app.checks.has_permissions(manage_guild=True)
+    @utils.ratelimit("read")
+    async def eggboard_set(
+        self,
+        ctx: discord.Interaction,
+        channel: discord.TextChannel,
+        threshold: app.Range[int, 1, 1000] | None = None,
+    ):
+        myloc, guild = await self.guild_setting(ctx, "eggboard")
+
+        perms = channel.permissions_for(ctx.guild.me)
+        if not (perms.view_channel and perms.send_messages and perms.embed_links and perms.attach_files):
+            await ctx.followup.send(myloc["missing_perms"].format(channel=channel.mention), ephemeral=True)
+            return
+
+        if channel.id == guild.eggboard_channel_id and (threshold is None or threshold == guild.eggboard_threshold):
+            await ctx.followup.send(myloc["already"], ephemeral=True)
+            return
+
+        fields: dict = {"eggboard_channel_id": channel.id}
+        if threshold is not None:
+            fields["eggboard_threshold"] = threshold
+
+        updated = await self.bot.api.update_guild(ctx.guild.id, **fields)
+        self._invalidate_eggboard_cache(ctx.guild.id)
+
+        await ctx.followup.send(
+            myloc["set_success"].format(channel=channel.mention, threshold=updated.eggboard_threshold),
+            ephemeral=True,
+        )
+
+    @eggboard.command(
+        name=app.locale_str("threshold", key="eggboard_threshold"),
+        description=app.locale_str("Change how many 🥚 reactions a message needs.", key="eggboard_threshold_description"),
+    )
+    @app.rename(count=app.locale_str("count", key="eggboard_threshold_count"))
+    @app.describe(count=app.locale_str("Number of 🥚 reactions required (1-1000).", key="eggboard_threshold_count_description"))
+    @app.checks.has_permissions(manage_guild=True)
+    @utils.ratelimit("read")
+    async def eggboard_threshold(self, ctx: discord.Interaction, count: app.Range[int, 1, 1000]):
+        myloc, guild = await self.guild_setting(ctx, "eggboard")
+
+        if guild.eggboard_threshold == count:
+            await ctx.followup.send(myloc["already"], ephemeral=True)
+            return
+
+        updated = await self.bot.api.update_guild(ctx.guild.id, eggboard_threshold=count)
+        self._invalidate_eggboard_cache(ctx.guild.id)
+
+        key = "threshold_success" if updated.eggboard_channel_id else "threshold_success_disabled"
+        await ctx.followup.send(myloc[key].format(threshold=updated.eggboard_threshold), ephemeral=True)
+
+    @eggboard.command(
+        name=app.locale_str("disable", key="eggboard_disable"),
+        description=app.locale_str("Disable the Eggboard in this server.", key="eggboard_disable_description"),
+    )
+    @app.checks.has_permissions(manage_guild=True)
+    @utils.ratelimit("read")
+    async def eggboard_disable(self, ctx: discord.Interaction):
+        myloc, guild = await self.guild_setting(ctx, "eggboard")
+
+        if guild.eggboard_channel_id is None:
+            await ctx.followup.send(myloc["already_disabled"], ephemeral=True)
+            return
+
+        await self.bot.api.update_guild(ctx.guild.id, eggboard_channel_id=None)
+        self._invalidate_eggboard_cache(ctx.guild.id)
+
+        await ctx.followup.send(myloc["disabled_success"], ephemeral=True)
 
 
 async def setup(bot: commands.Bot):

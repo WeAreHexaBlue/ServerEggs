@@ -89,6 +89,7 @@ class Egg:
     lang: str = "en"
     rating: Rating = Rating.SAFE
     secret: bool = False
+    eggboard: bool = False
     pending_scan: bool = False
     creator_id: int | None = None
     creator_public: bool = False
@@ -118,6 +119,7 @@ class Egg:
             lang=data.get("lang") or "en",
             rating=Rating(data.get("rating", Rating.SAFE)),
             secret=bool(data.get("secret", False)),
+            eggboard=bool(data.get("eggboard", False)),
             pending_scan=bool(data.get("pending_scan", False)),
             creator_id=_opt_int(data.get("creator_id")),
             creator_public=bool(data.get("creator_public", False)),
@@ -146,6 +148,8 @@ class Guild:
     channel_ratings: dict = field(default_factory=default_rated_channels)
     logch: int | None = None
     battle_time: timedelta = field(default_factory=lambda: timedelta(minutes=10))
+    eggboard_channel_id: int | None = None
+    eggboard_threshold: int = 5
     egg_count: int | None = None
     filtered_count: int | None = None
 
@@ -174,8 +178,37 @@ class Guild:
             channel_ratings=channel_ratings,
             logch=_opt_int(data.get("logch")),
             battle_time=timedelta(microseconds=battle_us),
+            eggboard_channel_id=_opt_int(data.get("eggboard_channel_id")),
+            eggboard_threshold=int(data.get("eggboard_threshold", 5)),
             egg_count=_opt_int(data.get("egg_count")),
             filtered_count=_opt_int(data.get("filtered_count")),
+        )
+
+
+@dataclass
+class EggboardEntry:
+    id: int
+    guild_id: int
+    source_channel_id: int
+    source_message_id: int
+    board_channel_id: int
+    board_message_id: int | None = None
+    egg_id: int | None = None
+    reaction_count: int = 0
+    created_at: datetime | None = None
+
+    @classmethod
+    def from_api(cls, data: dict) -> "EggboardEntry":
+        return cls(
+            id=int(data["id"]),
+            guild_id=int(data["guild_id"]),
+            source_channel_id=int(data["source_channel_id"]),
+            source_message_id=int(data["source_message_id"]),
+            board_channel_id=int(data["board_channel_id"]),
+            board_message_id=_opt_int(data.get("board_message_id")),
+            egg_id=_opt_int(data.get("egg_id")),
+            reaction_count=int(data.get("reaction_count", 0)),
+            created_at=_parse_dt(data.get("created_at")),
         )
 
 

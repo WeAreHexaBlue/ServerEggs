@@ -5,7 +5,7 @@ from urllib.parse import quote
 import aiohttp
 import discord
 
-from schema import Battle, Egg, EmbedHost, Guild, Presence, Rating, Report, UploadedFile, User
+from schema import Battle, Egg, EggboardEntry, EmbedHost, Guild, Presence, Rating, Report, UploadedFile, User
 
 from . import misc
 
@@ -116,10 +116,10 @@ class ApiClient:
     async def update_guild(self, guild_id: int, **fields) -> Guild:
         body = {}
         for key, value in fields.items():
-            if key == "logch":
-                body["logch"] = _str_id(value)
-            elif key == "battle_time_minutes":
-                body["battle_time_minutes"] = int(value)
+            if key in ("logch", "eggboard_channel_id"):
+                body[key] = _str_id(value)
+            elif key in ("battle_time_minutes", "eggboard_threshold"):
+                body[key] = int(value)
             elif key == "ratings" and isinstance(value, dict):
                 body["ratings"] = {
                     k: [r.value if isinstance(r, Rating) else str(r) for r in vals]
@@ -143,6 +143,83 @@ class ApiClient:
     async def toggle_guild_filter(self, guild_id: int, egg_id: int) -> bool:
         payload = await self._request("POST", f"/api/v1/guilds/{guild_id}/filter/{egg_id}")
         return bool(payload.get("filtered", False))
+
+    # Eggboard
+    async def get_eggboard_entry(
+        self,
+        guild_id: int,
+        source_message_id: int,
+    ) -> tuple[EggboardEntry, Egg | None] | None:
+        try:
+            payload = await self._request(
+                "GET", f"/api/v1/guilds/{guild_id}/eggboard/{source_message_id}"
+            )
+        except ApiError as err:
+            if err.status == 404:
+                return None
+            raise
+
+        egg_data = payload.get("egg")
+        return EggboardEntry.from_api(payload["entry"]), (Egg.from_api(egg_data) if egg_data else None)
+
+    async def record_eggboard_message(
+        self,
+        guild_id: int,
+        *,
+        source_channel_id: int,
+        source_message_id: int,
+        board_channel_id: int,
+        source_is_nsfw: bool,
+        board_is_nsfw: bool,
+        creator_id: int,
+        reaction_count: int,
+        parent_channel_id: int | None = None,
+        raw_text: str | None = None,
+        stripped_text: str | None = None,
+        file: discord.Attachment | UploadedFile | None = None,
+        link: str | None = None,
+    ) -> tuple[bool, EggboardEntry, Egg | None]:
+        fields = {
+            "source_channel_id": str(source_channel_id),
+            "parent_channel_id": _str_id(parent_channel_id),
+            "source_message_id": str(source_message_id),
+            "board_channel_id": str(board_channel_id),
+            "source_is_nsfw": source_is_nsfw,
+            "board_is_nsfw": board_is_nsfw,
+            "creator_id": str(creator_id),
+            "reaction_count": int(reaction_count),
+            "raw_text": raw_text,
+            "stripped_text": stripped_text,
+            "link": link,
+        }
+        payload = await self._send_egg_form("POST", f"/api/v1/guilds/{guild_id}/eggboard", fields, file)
+        egg_data = payload.get("egg")
+        return (
+            bool(payload.get("created", False)),
+            EggboardEntry.from_api(payload["entry"]),
+            Egg.from_api(egg_data) if egg_data else None,
+        )
+
+    async def update_eggboard_entry(
+        self,
+        guild_id: int,
+        source_message_id: int,
+        *,
+        board_message_id: int | None = None,
+        reaction_count: int | None = None,
+    ) -> EggboardEntry:
+        body: dict = {}
+        if board_message_id is not None:
+            body["board_message_id"] = str(board_message_id)
+        if reaction_count is not None:
+            body["reaction_count"] = int(reaction_count)
+
+        payload = await self._request(
+            "PATCH",
+            f"/api/v1/guilds/{guild_id}/eggboard/{source_message_id}",
+            json=body,
+        )
+        return EggboardEntry.from_api(payload["entry"])
 
     # Users
     async def get_user(self, user_id: int, *, ensure: bool = False) -> User | None:
