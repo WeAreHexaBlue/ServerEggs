@@ -389,11 +389,19 @@ class Eggs(commands.Cog):
     async def send_egg(self, ctx: discord.Interaction, lines: dict, egg, guild, *, collected: bool = False):
         creator = await utils.get_or_fetch_user(self.bot, egg.creator_id)
 
-        container, sfile = await utils.get_egg_layout(self.bot, lines, egg, creator, collected)
+        container, sfile = await utils.get_egg_layout(
+            self.bot,
+            lines,
+            egg,
+            creator,
+            collected,
+            guild=guild,
+            include_links=True,
+        )
 
         await ctx.followup.send(
             file=sfile or discord.utils.MISSING,
-            view=views.GetEgg(self.bot, lines, egg, guild, creator, container),
+            view=views.GetEgg(self.bot, lines, egg, container, collected=collected),
         )
 
     async def send(self, ctx: discord.Interaction, id: int | None, rating: Rating | None):

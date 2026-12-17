@@ -96,6 +96,7 @@ class Egg:
     origin_description: str | None = None
     origin_invite: str | None = None
     collections_count: int = 0
+    vote_score: int = 0
     battle_wins_count: int = 0
     battle_losses_count: int = 0
     battle_ties_count: int = 0
@@ -124,6 +125,7 @@ class Egg:
             origin_description=data.get("origin_description"),
             origin_invite=data.get("origin_invite"),
             collections_count=int(data.get("collections_count", 0)),
+            vote_score=int(data.get("vote_score", 0)),
             battle_wins_count=int(data.get("battle_wins_count", 0)),
             battle_losses_count=int(data.get("battle_losses_count", 0)),
             battle_ties_count=int(data.get("battle_ties_count", 0)),

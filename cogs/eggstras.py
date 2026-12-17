@@ -60,10 +60,12 @@ class Eggstras(commands.Cog):
             await ctx.followup.send(myloc["empty"])
             return
 
+        guild = await self.bot.api.get_guild(guild_id) if guild_id else None
+
         eggs = collections.deque(loop)
         eggs.rotate(random.randint(0, len(eggs)))
 
-        view = await views.EggLoop.create(self.bot, lines, myloc, ctx.user, eggs)
+        view = await views.EggLoop.create(self.bot, lines, myloc, ctx.user, eggs, guild=guild)
         sfile = view.sfile or discord.utils.MISSING
 
         await ctx.followup.send(file=sfile, view=view)
@@ -102,9 +104,11 @@ class Eggstras(commands.Cog):
             await ctx.followup.send(myloc["empty"].format(query=query))
             return
 
+        guild = await self.bot.api.get_guild(guild_id) if guild_id else None
+
         loop = collections.deque(eggs)
 
-        view = await views.EggLoop.create(self.bot, lines, myloc, ctx.user, loop)
+        view = await views.EggLoop.create(self.bot, lines, myloc, ctx.user, loop, guild=guild)
 
         await ctx.followup.send(
             file=view.sfile or discord.utils.MISSING,
@@ -171,6 +175,10 @@ class Eggstras(commands.Cog):
     async def lb_battlers(self, ctx: discord.Interaction):
         await self.send_leaderboard(ctx, "battlers", "battlers", self.resolve_user_name, ctx.user.id)
 
+    @leaderboard.command(name="leaderboard_votes", description="leaderboard_votes_description")
+    async def lb_votes(self, ctx: discord.Interaction):
+        await self.send_leaderboard(ctx, "votes", "votes", self.resolve_egg_name, None)
+
     @app.command(name="stats", description="stats_description")
     @app.rename(user="stats_user")
     @app.describe(user="stats_user_description")
@@ -235,6 +243,7 @@ class Eggstras(commands.Cog):
                 secret=utils.format_count(data["created_secret"]),
                 times_collected=utils.format_count(data["times_collected"]),
                 egg_wins=utils.format_count(data["egg_wins"]),
+                total_votes=utils.format_count(data.get("total_vote_score", 0)),
                 rank=fmt_rank(data["created_rank"]),
             ),
             inline=True,
@@ -262,6 +271,11 @@ class Eggstras(commands.Cog):
             highlights.append(myloc["most_wins"].format(
                 egg_id=data["top_winner"]["id"],
                 count=utils.format_count(data["top_winner"]["count"]),
+            ))
+        if data.get("top_voted"):
+            highlights.append(myloc["highest_voted"].format(
+                egg_id=data["top_voted"]["id"],
+                score=utils.format_count(data["top_voted"]["score"]),
             ))
 
         if highlights:

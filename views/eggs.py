@@ -506,6 +506,171 @@ class EggDraftView(discord.ui.LayoutView):
         self.draft.file = None
 
 
+def _restore_media_gallery_attachments(view: discord.ui.LayoutView, message: discord.Message) -> None:
+    url_to_name: dict[str, str] = {}
+    for att in getattr(message, "attachments", ()) or ():
+        filename = getattr(att, "filename", None)
+        if not filename:
+            continue
+        url = getattr(att, "url", None)
+        proxy_url = getattr(att, "proxy_url", None)
+        if url:
+            url_to_name[url.split("?", 1)[0]] = filename
+        if proxy_url:
+            url_to_name[proxy_url.split("?", 1)[0]] = filename
+
+    if not url_to_name:
+        return
+
+    for child in view.walk_children():
+        if isinstance(child, discord.ui.MediaGallery):
+            for item in child.items:
+                media = getattr(item, "media", None)
+                media_url = getattr(media, "url", None)
+                if not media_url or media_url.startswith("attachment://"):
+                    continue
+                filename = url_to_name.get(media_url.split("?", 1)[0])
+                if filename:
+                    media.url = f"attachment://{filename}"
+
+
+def _sync_egg_stats(target: Egg, updated_egg: Egg, vote_score: int) -> None:
+    target.vote_score = vote_score
+    target.collections_count = updated_egg.collections_count
+    target.battle_wins_count = updated_egg.battle_wins_count
+    target.battle_losses_count = updated_egg.battle_losses_count
+    target.battle_ties_count = updated_egg.battle_ties_count
+
+
+class EggVoteButton(
+    discord.ui.DynamicItem[discord.ui.Button],
+    template=r"seggs:egg:vote:(?P<egg_id>\d+):(?P<dir>up|down)",
+):
+    def __init__(
+        self,
+        egg_id: int,
+        direction: str,
+        *,
+        style: discord.ButtonStyle = discord.ButtonStyle.secondary,
+    ):
+        self.egg_id = egg_id
+        self.direction = direction
+        emoji = "⬆️" if direction == "up" else "⬇️"
+        super().__init__(
+            discord.ui.Button(
+                emoji=emoji,
+                style=style,
+                custom_id=f"seggs:egg:vote:{egg_id}:{direction}",
+            )
+        )
+
+    @classmethod
+    async def from_custom_id(
+        cls,
+        interaction: discord.Interaction,
+        item: discord.ui.Button,
+        match: re.Match[str],
+    ):
+        return cls(
+            int(match["egg_id"]),
+            match["dir"],
+            style=item.style,
+        )
+
+    async def callback(self, ctx: discord.Interaction):
+        if not await utils.ensure_not_ratelimited(ctx, "interact"):
+            return
+
+        _, send_loc = await ctx.client.get_section(ctx, "eggs/send")
+
+        value = 1 if self.direction == "up" else -1
+        try:
+            updated_egg, vote_score, _my_vote, action = await ctx.client.api.vote_egg(
+                self.egg_id,
+                voter_id=ctx.user.id,
+                value=value,
+            )
+        except ApiError as err:
+            msg = send_loc["not_found"].format(egg_id=self.egg_id) if err.code == "not_found" else err.message
+            await ctx.response.send_message(msg, ephemeral=True)
+            return
+
+        confirm_key = {
+            "upvoted": "vote_upvoted",
+            "downvoted": "vote_downvoted",
+            "removed": "vote_removed",
+        }.get(action, "vote_upvoted")
+        confirm_msg = send_loc[confirm_key].format(egg_id=self.egg_id, score=vote_score)
+
+        parent_view = getattr(self, "view", None)
+        if isinstance(parent_view, GetEgg):
+            _sync_egg_stats(parent_view.egg, updated_egg, vote_score)
+            stats_item = parent_view.find_item(utils.EGG_STATS_COMPONENT_ID)
+            if isinstance(stats_item, discord.ui.TextDisplay):
+                stats_item.content = utils.egg_stats_block(
+                    parent_view.myloc,
+                    updated_egg,
+                    collected=parent_view.collected,
+                )
+                edited = False
+                try:
+                    await ctx.response.edit_message(view=parent_view)
+                    edited = True
+                except discord.DiscordException:
+                    pass
+                if edited:
+                    await ctx.followup.send(confirm_msg, ephemeral=True)
+                    return
+
+        if isinstance(parent_view, EggLoop):
+            for item in parent_view.items:
+                if item.id == self.egg_id:
+                    _sync_egg_stats(item, updated_egg, vote_score)
+
+            if parent_view.items and parent_view.items[0].id == self.egg_id:
+                stats_item = parent_view.find_item(utils.EGG_STATS_COMPONENT_ID)
+                if isinstance(stats_item, discord.ui.TextDisplay):
+                    stats_item.content = utils.egg_stats_block(parent_view.send_loc, updated_egg)
+                    edited = False
+                    try:
+                        await ctx.response.edit_message(view=parent_view)
+                        edited = True
+                    except discord.DiscordException:
+                        pass
+                    if edited:
+                        await ctx.followup.send(confirm_msg, ephemeral=True)
+                        return
+            else:
+                if not ctx.response.is_done():
+                    await ctx.response.send_message(confirm_msg, ephemeral=True)
+                else:
+                    await ctx.followup.send(confirm_msg, ephemeral=True)
+                return
+
+        if ctx.message is not None and not ctx.response.is_done():
+            edited = False
+            try:
+                rebuilt = discord.ui.LayoutView.from_message(ctx.message, timeout=None)
+                _restore_media_gallery_attachments(rebuilt, ctx.message)
+                stats_item = rebuilt.find_item(utils.EGG_STATS_COMPONENT_ID)
+                if isinstance(stats_item, discord.ui.TextDisplay):
+                    new_content = utils.update_stats_vote_score(stats_item.content, vote_score)
+                    if new_content is not None:
+                        stats_item.content = new_content
+                        await ctx.response.edit_message(view=rebuilt)
+                        edited = True
+            except discord.DiscordException:
+                pass
+            if edited:
+                await ctx.followup.send(confirm_msg, ephemeral=True)
+                return
+
+        if not ctx.response.is_done():
+            await ctx.response.send_message(confirm_msg, ephemeral=True)
+        else:
+            await ctx.followup.send(confirm_msg, ephemeral=True)
+
+
 class EggReportButton(
     discord.ui.DynamicItem[discord.ui.Button],
     template=r"seggs:egg:report:(?P<egg_id>\d+)",
@@ -735,52 +900,86 @@ class Eggify(discord.ui.Modal):
 
 
 class GetEgg(discord.ui.LayoutView):
-    def __init__(self, bot: commands.Bot, lines: dict, egg, guild, creator: discord.User | None, container: discord.ui.Container):
+    def __init__(
+        self,
+        bot: commands.Bot,
+        lines: dict,
+        egg,
+        container: discord.ui.Container,
+        *,
+        collected: bool = False,
+    ):
         super().__init__(timeout=None)
 
         self.bot = bot
         self.lines = lines
         self.myloc = bot.get_lines("eggs/send", lines)
         self.egg = egg
+        self.collected = collected
 
-        buttons = [EggReportButton(egg.id, self.myloc["button"]["report"])]
-
-        origin_invite = egg.origin_invite if egg.origin_id else None
-
-        if origin_invite is not None and (guild.view_join_button if guild else True):
-            buttons.append(discord.ui.Button(
-                label=self.myloc["button"]["origin"],
-                url=origin_invite,
-            ))
-
-        if creator is not None and egg.creator_id is not None and egg.creator_public:
-            buttons.append(discord.ui.Button(
-                label=self.myloc["button"]["creator"],
-                url=f"https://discord.com/users/{creator.id}",
-            ))
+        buttons = [
+            EggVoteButton(egg.id, "up"),
+            EggVoteButton(egg.id, "down"),
+            EggReportButton(egg.id, self.myloc["button"]["report"]),
+        ]
 
         self.add_item(container)
         self.add_item(discord.ui.ActionRow(*buttons))
 
 
 class EggLoop(LoopView):
-    def __init__(self, bot: commands.Bot, lines: dict, myloc: dict, user: discord.User, eggs: collections.deque):
+    def __init__(
+        self,
+        bot: commands.Bot,
+        lines: dict,
+        myloc: dict,
+        user: discord.User,
+        eggs: collections.deque,
+        *,
+        guild=None,
+    ):
         super().__init__(user, eggs, myloc["not_yours"])
 
         self.bot = bot
         self.lines = lines
         self.myloc = myloc
+        self.send_loc = bot.get_lines("eggs/send", lines)
+        self.guild = guild
         self.sfile = None
 
     @classmethod
-    async def create(cls, bot: commands.Bot, lines: dict, myloc: dict, user: discord.User, eggs: collections.deque):
-        self = cls(bot, lines, myloc, user, eggs)
+    async def create(
+        cls,
+        bot: commands.Bot,
+        lines: dict,
+        myloc: dict,
+        user: discord.User,
+        eggs: collections.deque,
+        *,
+        guild=None,
+    ):
+        self = cls(bot, lines, myloc, user, eggs, guild=guild)
         await self.refresh()
         return self
 
+    async def interaction_check(self, ctx: discord.Interaction) -> bool:
+        custom_id = ctx.data.get("custom_id") if isinstance(ctx.data, dict) else None
+        if isinstance(custom_id, str) and custom_id.startswith("seggs:egg:vote:"):
+            return True
+
+        return await super().interaction_check(ctx)
+
     async def refresh(self) -> discord.File | None:
         egg = self.items[0]
-        container, sfile = await utils.get_egg_layout(self.bot, self.lines, egg)
+        creator = await utils.get_or_fetch_user(self.bot, egg.creator_id)
+        container, sfile = await utils.get_egg_layout(
+            self.bot,
+            self.lines,
+            egg,
+            creator,
+            guild=self.guild,
+            include_links=True,
+        )
 
         self.sfile = sfile
 
@@ -789,7 +988,14 @@ class EggLoop(LoopView):
         prev, next_btn = self.pager_buttons()
 
         self.add_item(container)
-        self.add_item(discord.ui.ActionRow(prev, next_btn))
+        self.add_item(
+            discord.ui.ActionRow(
+                prev,
+                next_btn,
+                EggVoteButton(egg.id, "up"),
+                EggVoteButton(egg.id, "down"),
+            )
+        )
 
         return sfile
 

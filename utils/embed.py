@@ -1,3 +1,5 @@
+import re
+
 import discord
 from discord.ext import commands
 
@@ -10,6 +12,8 @@ HEADER_EMOJI = BRAND["emojis"]["header"]
 FOOTER_EMOJI = BRAND["emojis"]["footer"]
 
 CV2_TEXT_LIMIT = 4000
+EGG_STATS_COMPONENT_ID = 5000
+_VOTE_LINE_RE = re.compile(r"^(\*\s+\*\*.+?\*\*:\s*)-?\d+(\s*)$")
 
 
 def egg_title(egg, base: str) -> str:
@@ -138,7 +142,7 @@ def build_link_preview_items(
 
 def egg_container(
     color: discord.Color,
-    body: list[str],
+    body: list[str | discord.ui.Item],
     media=None,
     *,
     preview_items: list[discord.ui.Item] | None = None,
@@ -146,8 +150,8 @@ def egg_container(
 ) -> discord.ui.Container:
     container = discord.ui.Container(accent_color=color)
 
-    for text in body:
-        container.add_item(discord.ui.TextDisplay(text))
+    for entry in body:
+        container.add_item(entry if isinstance(entry, discord.ui.Item) else discord.ui.TextDisplay(entry))
 
     if preview_items:
         for item in preview_items:
@@ -203,7 +207,36 @@ def egg_data_block(
     return "\n".join(lines)
 
 
+def egg_link_buttons(
+    myloc: dict,
+    egg,
+    guild,
+    creator: discord.User | None,
+) -> list[discord.ui.Button]:
+    buttons: list[discord.ui.Button] = []
+
+    origin_invite = egg.origin_invite if egg.origin_id else None
+    if origin_invite is not None and (guild.view_join_button if guild else True):
+        buttons.append(
+            discord.ui.Button(
+                label=myloc["button"]["origin"],
+                url=origin_invite,
+            )
+        )
+
+    if creator is not None and egg.creator_id is not None and egg.creator_public:
+        buttons.append(
+            discord.ui.Button(
+                label=myloc["button"]["creator"],
+                url=f"https://discord.com/users/{creator.id}",
+            )
+        )
+
+    return buttons
+
+
 def egg_stats_block(myloc: dict, egg, *, collected: bool = False) -> str:
+    votes_line = f"* **{myloc['votes_label']}**: {egg.vote_score}"
     collections_line = f"* **{myloc['collections_label']}**: {egg.collections_count}"
     if collected:
         collections_line += f" {myloc['new_to_you']}"
@@ -215,7 +248,20 @@ def egg_stats_block(myloc: dict, egg, *, collected: bool = False) -> str:
     )
     battles_line = f"* **{myloc['battles_label']}**: {battles_record}"
 
-    return "\n".join([f"### {myloc['stats_heading']}", collections_line, battles_line])
+    return "\n".join([f"### {myloc['stats_heading']}", votes_line, collections_line, battles_line])
+
+
+def update_stats_vote_score(content: str, vote_score: int) -> str | None:
+    lines = content.splitlines()
+    if len(lines) < 2:
+        return None
+
+    match = _VOTE_LINE_RE.match(lines[1])
+    if match is None:
+        return None
+
+    lines[1] = f"{match.group(1)}{vote_score}{match.group(2)}"
+    return "\n".join(lines)
 
 
 async def get_egg_layout(
@@ -226,6 +272,8 @@ async def get_egg_layout(
     collected=False,
     include_id=False,
     *,
+    guild=None,
+    include_links: bool = False,
     title: str | None = None,
     created: bool = False,
     intro: str | None = None
@@ -239,23 +287,20 @@ async def get_egg_layout(
 
     media, sfile, link_preview = await attach.get_media(egg, bot)
 
-    fields = [
-        egg_data_block(
-            myloc,
-            egg,
-            creator,
-            origin,
-            public=egg.creator_public,
-            include_id=include_id,
-            include_origin=not created,
-        )
-    ]
-
-    if not created:
-        fields.append(egg_stats_block(myloc, egg, collected=collected))
+    data_text = egg_data_block(
+        myloc,
+        egg,
+        creator,
+        origin,
+        public=egg.creator_public,
+        include_id=include_id,
+        include_origin=not created,
+    )
+    link_buttons = egg_link_buttons(myloc, egg, guild, creator) if (include_links and not created) else []
+    stats_text = egg_stats_block(myloc, egg, collected=collected) if not created else None
 
     preview_items = None
-    fixed_texts = [*([intro] if intro else []), *fields]
+    fixed_texts = [*([intro] if intro else []), data_text, *([stats_text] if stats_text else [])]
     if link_preview is not None:
         preview_items, preview_text = build_link_preview_items(myloc, *link_preview)
         fixed_texts.append(preview_text)
@@ -268,8 +313,13 @@ async def get_egg_layout(
 
     description = fit_text(egg.text, header, footer, *fixed_texts)
 
-    body = [intro] if intro else []
-    body += [f"{header}\n\n{description}" if description else header, *fields]
+    body: list[str | discord.ui.Item] = [intro] if intro else []
+    body.append(f"{header}\n\n{description}" if description else header)
+    body.append(data_text)
+    if link_buttons:
+        body.append(discord.ui.ActionRow(*link_buttons))
+    if stats_text is not None:
+        body.append(discord.ui.TextDisplay(stats_text, id=EGG_STATS_COMPONENT_ID))
 
     return (
         egg_container(
