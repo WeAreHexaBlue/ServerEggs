@@ -10,6 +10,7 @@ PERSISTENT_DYNAMIC_ITEMS = (
     EggVoteButton,
     EggReportButton,
     BattleVoteButton,
+    BattleStealButton,
     ModLogActionButton,
     ReportActionButton,
     ExplicitConsentButton,

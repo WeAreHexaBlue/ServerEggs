@@ -44,7 +44,17 @@ async def build_battle_message(bot: commands.Bot, lines: dict, myloc: dict, egg_
     return [await battle_side(bot, lines, myloc, egg_a, "A"), await battle_side(bot, lines, myloc, egg_b, "B")]
 
 
-def result_layout(lines: dict, myloc: dict, winner_id: int | None, count_a: int, count_b: int) -> discord.ui.LayoutView:
+def result_layout(
+    lines: dict,
+    myloc: dict,
+    battle: Battle,
+    *,
+    steal_note: str | None = None,
+) -> discord.ui.LayoutView:
+    winner_id = battle.winner_id
+    count_a = battle.votes_a
+    count_b = battle.votes_b
+
     if winner_id is not None:
         color = discord.Color.gold()
         title = myloc["result_win_title"].format(egg_id=winner_id)
@@ -53,6 +63,12 @@ def result_layout(lines: dict, myloc: dict, winner_id: int | None, count_a: int,
             votes=max(count_a, count_b),
             opponent_votes=min(count_a, count_b),
         )
+        if steal_note:
+            description = f"{description}\n\n{steal_note}"
+        elif battle.stealable_egg_id is not None:
+            description = f"{description}\n\n{myloc['steal_available'].format(egg_id=battle.stealable_egg_id)}"
+        elif battle.winner_already_collected:
+            description = f"{description}\n\n{myloc['steal_already_owned_note']}"
     else:
         color = discord.Color.blurple()
         title = myloc["result_tie_title"]
@@ -62,6 +78,18 @@ def result_layout(lines: dict, myloc: dict, winner_id: int | None, count_a: int,
 
     view = discord.ui.LayoutView(timeout=None)
     view.add_item(embed.egg_container(color, body, lines=lines))
+
+    if steal_note is None and battle.stealable_egg_id is not None:
+        from views.battles import BattleStealButton
+
+        view.add_item(
+            discord.ui.ActionRow(
+                BattleStealButton(
+                    battle.id,
+                    myloc["steal_button"].format(egg_id=battle.stealable_egg_id),
+                )
+            )
+        )
 
     return view
 
@@ -84,7 +112,7 @@ async def finalize_battle_message(bot: commands.Bot, battle: Battle):
         return
 
     try:
-        await message.edit(view=result_layout(lines, myloc, battle.winner_id, battle.votes_a, battle.votes_b))
+        await message.edit(view=result_layout(lines, myloc, battle))
     except discord.HTTPException:
         pass
 
