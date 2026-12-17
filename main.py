@@ -310,7 +310,13 @@ async def eggify(ctx: discord.Interaction, message: discord.Message):
 
     content = utils.truncate(content, 4000)
 
-    await ctx.followup.send(content=myloc["ready"], view=views.PreEggify(bot, lines, content, file, link), ephemeral=True)
+    guild = await bot.api.get_guild(ctx.guild.id, ensure=True) if ctx.guild else None
+
+    await ctx.followup.send(
+        content=myloc["ready"],
+        view=views.PreEggify(bot, lines, content, file, link, guild=guild, channel=ctx.channel),
+        ephemeral=True,
+    )
 
 
 if __name__ == "__main__":

@@ -42,6 +42,13 @@ def _parse_dt(value: str | datetime | None) -> datetime | None:
 
 
 @dataclass
+class UploadedFile:
+    filename: str
+    content_type: str | None
+    data: bytes
+
+
+@dataclass
 class EmbedPreview:
     url: str
     title: str | None = None

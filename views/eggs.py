@@ -1,14 +1,509 @@
 import collections
+from dataclasses import dataclass
 import re
 
 import discord
 from discord.ext import commands
 
 import utils
-from schema import Rating
+from schema import Egg, Guild, Rating, UploadedFile
 from utils.api import ApiError
 
 from .base import LoopView, action_button, text_view
+
+
+SERVER_DEFAULT_VALUE = "server_default"
+
+
+def clip_modal(text: str | None, limit: int) -> str | None:
+    if text is None or len(text) <= limit:
+        return text
+    return f"{text[: limit - 1]}…"
+
+
+@dataclass
+class EggDraft:
+    egg_id: int | None = None
+    existing: Egg | None = None
+    guild: Guild | None = None
+    channel: object | None = None
+    text: str | None = None
+    file: UploadedFile | None = None
+    link: str | None = None
+    rating: Rating = Rating.SAFE
+    secret: bool = False
+    credit: str | None = None
+    lang: str | None = None
+    clear_attachment: bool = False
+    server_default_label: str = "Server Default"
+
+
+def build_lang_options(
+    bot: commands.Bot,
+    guild: Guild | None,
+    *,
+    current_lang: str | None,
+    server_default: str,
+    is_edit: bool,
+) -> list[discord.SelectOption]:
+    locales = getattr(bot, "locales", {}) or {}
+    guild_base = utils.lang_base(guild.lang) if guild is not None and not guild.allow_ext_lang else None
+
+    if is_edit:
+        selected = current_lang
+        if guild_base is not None:
+            codes = [code for code in sorted(locales) if utils.lang_base(code) == guild_base]
+            if selected and selected not in codes:
+                codes.insert(0, selected)
+        else:
+            codes = sorted(locales)
+            if selected and selected not in codes:
+                codes.insert(0, selected)
+
+        if selected and selected in codes[25:]:
+            codes = [selected] + [c for c in codes if c != selected]
+
+        return [
+            discord.SelectOption(
+                label=clip_modal((locales.get(code) or {}).get("language_name", code), 100) or code,
+                value=code,
+                default=(code == selected),
+            )
+            for code in codes[:25]
+        ]
+
+    options = [
+        discord.SelectOption(
+            label=clip_modal(server_default, 100) or "Server Default",
+            value=SERVER_DEFAULT_VALUE,
+            default=(current_lang is None),
+        )
+    ]
+
+    if guild_base is not None:
+        codes = [code for code in sorted(locales) if utils.lang_base(code) == guild_base]
+    else:
+        codes = sorted(locales)
+
+    if current_lang and current_lang in codes[24:]:
+        codes = [current_lang] + [c for c in codes if c != current_lang]
+
+    for code in codes[:24]:
+        data = locales.get(code) or {}
+        options.append(
+            discord.SelectOption(
+                label=clip_modal(data.get("language_name", code), 100) or code,
+                value=code,
+                default=(code == current_lang),
+            )
+        )
+
+    return options
+
+
+def validate_draft(bot: commands.Bot, draft: EggDraft, create_edit_loc: dict) -> str | None:
+    if draft.file is not None and draft.link is not None:
+        return create_edit_loc["toomanyattach"]
+
+    if draft.egg_id is None:
+        if draft.text is None and draft.file is None and draft.link is None:
+            return create_edit_loc["empty_create"]
+    else:
+        has_kept_existing = bool(
+            draft.existing is not None
+            and not draft.clear_attachment
+            and (draft.existing.attach_path or draft.existing.attach_link)
+        )
+        has_media = draft.file is not None or draft.link is not None or has_kept_existing
+        if draft.text is None and not has_media:
+            return create_edit_loc["empty_create"]
+
+    locales = getattr(bot, "locales", {}) or {}
+    if draft.lang is not None and draft.lang not in locales:
+        return create_edit_loc["bad_lang"]
+
+    return None
+
+
+def _rating_label(modal_loc: dict, rating: Rating) -> str:
+    return {
+        Rating.SAFE: modal_loc["rating_safe"],
+        Rating.QUESTIONABLE: modal_loc["rating_questionable"],
+        Rating.EXPLICIT: modal_loc["rating_explicit"],
+    }[rating]
+
+
+class EggStep1Modal(discord.ui.Modal):
+    def __init__(self, bot: commands.Bot, lines: dict, draft: EggDraft, *, from_draft: bool = False):
+        self.bot = bot
+        self.lines = lines
+        self.draft = draft
+        self.from_draft = from_draft
+        self.myloc = bot.get_lines("eggs/modal", lines)
+
+        raw_title = (
+            self.myloc["create_title"]
+            if draft.egg_id is None
+            else self.myloc["edit_title"].format(egg_id=draft.egg_id)
+        )
+        super().__init__(title=clip_modal(raw_title, 45) or "Egg")
+
+        current_rating = draft.rating if (draft.egg_id is not None or from_draft) else None
+        allowed_ratings, selected_rating = utils.modal_rating_options(
+            draft.guild, draft.channel, current_rating=current_rating
+        )
+
+        is_edit = draft.egg_id is not None
+
+        self.text_input = discord.ui.TextInput(
+            style=discord.TextStyle.paragraph,
+            placeholder=clip_modal(self.myloc["text_placeholder"], 100),
+            default=draft.text or None,
+            required=False,
+            max_length=4000,
+        )
+        self.file_input = discord.ui.FileUpload(
+            required=False,
+            min_values=0,
+            max_values=1,
+        )
+        self.link_input = discord.ui.TextInput(
+            style=discord.TextStyle.short,
+            placeholder=clip_modal(self.myloc["link_placeholder"], 100),
+            default=draft.link or None,
+            required=False,
+            max_length=2000,
+        )
+        self.rating_select = discord.ui.Select(
+            placeholder=clip_modal(self.myloc["rating_placeholder"], 100),
+            options=[
+                discord.SelectOption(
+                    label=clip_modal(_rating_label(self.myloc, r), 100) or r.value,
+                    value=r.value,
+                    default=(r == selected_rating),
+                )
+                for r in allowed_ratings
+            ],
+            min_values=1,
+            max_values=1,
+        )
+        self.secret_checkbox = discord.ui.Checkbox(default=bool(draft.secret))
+
+        self.add_item(
+            discord.ui.Label(
+                text=clip_modal(self.myloc["text"], 45) or "Text",
+                description=clip_modal(self.myloc["text_desc"], 100),
+                component=self.text_input,
+            )
+        )
+        self.add_item(
+            discord.ui.Label(
+                text=clip_modal(self.myloc["file"], 45) or "File",
+                description=clip_modal(
+                    self.myloc["file_desc_edit" if is_edit else "file_desc"], 100
+                ),
+                component=self.file_input,
+            )
+        )
+        self.add_item(
+            discord.ui.Label(
+                text=clip_modal(self.myloc["link"], 45) or "Link",
+                description=clip_modal(
+                    self.myloc["link_desc_edit" if is_edit else "link_desc"], 100
+                ),
+                component=self.link_input,
+            )
+        )
+        self.add_item(
+            discord.ui.Label(
+                text=clip_modal(self.myloc["rating"], 45) or "Rating",
+                description=clip_modal(self.myloc["rating_desc"], 100),
+                component=self.rating_select,
+            )
+        )
+        self.add_item(
+            discord.ui.Label(
+                text=clip_modal(self.myloc["secret"], 45) or "Secret",
+                description=clip_modal(self.myloc["secret_desc"], 100),
+                component=self.secret_checkbox,
+            )
+        )
+
+    async def on_submit(self, ctx: discord.Interaction):
+        if self.from_draft:
+            await ctx.response.defer()
+        else:
+            await ctx.response.defer(ephemeral=True, thinking=True)
+
+        create_edit_loc = self.bot.get_lines("eggs/create_edit", self.lines)
+        text = (self.text_input.value or "").strip() or None
+        raw_link = (self.link_input.value or "").strip() or None
+        rating = Rating(self.rating_select.values[0])
+        secret = bool(self.secret_checkbox.value)
+
+        uploaded = self.file_input.values[0] if self.file_input.values else None
+        file_error: str | None = None
+
+        if uploaded is not None:
+            content_type = utils.get_content_type(uploaded)
+            if not uploaded.content_type or content_type not in {"image", "video", "audio"}:
+                file_error = create_edit_loc["supported_only"]
+            elif uploaded.size and uploaded.size > utils.UPLOAD_LIMIT:
+                file_error = create_edit_loc["too_big"]
+            else:
+                try:
+                    data = await uploaded.read()
+                except discord.HTTPException:
+                    file_error = create_edit_loc["could_not_scan"]
+                else:
+                    if len(data) > utils.UPLOAD_LIMIT:
+                        file_error = create_edit_loc["too_big"]
+                    else:
+                        self.draft.file = UploadedFile(
+                            filename=uploaded.filename or "upload.bin",
+                            content_type=uploaded.content_type,
+                            data=data,
+                        )
+                        self.draft.clear_attachment = False
+                        if (
+                            self.draft.existing is not None
+                            and self.draft.existing.attach_link
+                            and raw_link == self.draft.existing.attach_link
+                        ):
+                            raw_link = None
+
+        if raw_link is None:
+            self.draft.link = None
+            if (
+                uploaded is None
+                and self.draft.file is None
+                and self.draft.existing is not None
+                and self.draft.existing.attach_link
+            ):
+                self.draft.clear_attachment = True
+        else:
+            self.draft.link = raw_link
+            self.draft.clear_attachment = False
+
+        self.draft.text = text
+        self.draft.rating = rating
+        self.draft.secret = secret
+
+        err = file_error or validate_draft(self.bot, self.draft, create_edit_loc)
+        view = EggDraftView(self.bot, self.lines, self.draft, error=err, can_submit=(err is None))
+        await ctx.edit_original_response(view=view)
+
+
+class EggStep2Modal(discord.ui.Modal):
+    def __init__(self, bot: commands.Bot, lines: dict, draft: EggDraft):
+        self.bot = bot
+        self.lines = lines
+        self.draft = draft
+        self.myloc = bot.get_lines("eggs/modal", lines)
+
+        super().__init__(title=clip_modal(self.myloc["step2_title"], 45) or "Credit & Language")
+
+        is_edit = draft.egg_id is not None
+
+        self.credit_input = discord.ui.TextInput(
+            style=discord.TextStyle.short,
+            placeholder=clip_modal(self.myloc["credit_placeholder"], 100),
+            default=draft.credit or None,
+            required=False,
+            max_length=300,
+        )
+        self.lang_select = discord.ui.Select(
+            placeholder=clip_modal(self.myloc["lang_placeholder"], 100),
+            options=build_lang_options(
+                bot,
+                draft.guild,
+                current_lang=draft.lang,
+                server_default=draft.server_default_label,
+                is_edit=is_edit,
+            ),
+            min_values=1,
+            max_values=1,
+        )
+
+        self.add_item(
+            discord.ui.Label(
+                text=clip_modal(self.myloc["credit"], 45) or "Media Credit",
+                description=clip_modal(self.myloc["credit_desc"], 100),
+                component=self.credit_input,
+            )
+        )
+        self.add_item(
+            discord.ui.Label(
+                text=clip_modal(self.myloc["lang"], 45) or "Language",
+                description=clip_modal(self.myloc["lang_desc"], 100),
+                component=self.lang_select,
+            )
+        )
+
+        has_existing_media = bool(
+            draft.existing is not None
+            and (draft.existing.attach_path or draft.existing.attach_link)
+        )
+        replacing_media = bool(
+            draft.file is not None
+            or (
+                draft.link is not None
+                and (draft.existing is None or draft.link != draft.existing.attach_link)
+            )
+        )
+        self.remove_checkbox: discord.ui.Checkbox | None = None
+        if is_edit and has_existing_media and not replacing_media:
+            self.remove_checkbox = discord.ui.Checkbox(default=bool(draft.clear_attachment))
+            self.add_item(
+                discord.ui.Label(
+                    text=clip_modal(self.myloc["remove_attach"], 45) or "Remove Attachment",
+                    description=clip_modal(self.myloc["remove_attach_desc"], 100),
+                    component=self.remove_checkbox,
+                )
+            )
+
+    async def on_submit(self, ctx: discord.Interaction):
+        create_edit_loc = self.bot.get_lines("eggs/create_edit", self.lines)
+        self.draft.credit = (self.credit_input.value or "").strip() or None
+
+        lang_raw = (
+            self.lang_select.values[0] if self.lang_select.values else SERVER_DEFAULT_VALUE
+        )
+        self.draft.lang = None if lang_raw in ("", SERVER_DEFAULT_VALUE) else lang_raw
+
+        if self.remove_checkbox is not None:
+            if self.remove_checkbox.value:
+                self.draft.clear_attachment = True
+                self.draft.file = None
+                self.draft.link = None
+            else:
+                self.draft.clear_attachment = False
+                if (
+                    self.draft.file is None
+                    and self.draft.link is None
+                    and self.draft.existing is not None
+                    and self.draft.existing.attach_link
+                ):
+                    self.draft.link = self.draft.existing.attach_link
+
+        err = validate_draft(self.bot, self.draft, create_edit_loc)
+        if err:
+            view = EggDraftView(self.bot, self.lines, self.draft, error=err, can_submit=False)
+            await ctx.response.edit_message(view=view)
+            return
+
+        cog = self.bot.get_cog("Eggs")
+        if cog is None:
+            await ctx.response.edit_message(view=EggDraftView(self.bot, self.lines, self.draft))
+            return
+
+        await cog.submit_draft(ctx, self.lines, self.draft)
+
+
+class EggDraftView(discord.ui.LayoutView):
+    def __init__(
+        self,
+        bot: commands.Bot,
+        lines: dict,
+        draft: EggDraft,
+        *,
+        error: str | None = None,
+        can_submit: bool = True,
+    ):
+        super().__init__(timeout=300)
+        self.bot = bot
+        self.lines = lines
+        self.draft = draft
+        self.myloc = bot.get_lines("eggs/modal", lines)
+
+        is_edit = draft.egg_id is not None
+        publish_label = self.myloc["save" if is_edit else "publish"]
+        title_base = (
+            self.myloc["draft_edit_title"].format(egg_id=draft.egg_id)
+            if is_edit
+            else self.myloc["draft_create_title"]
+        )
+
+        text_val = utils.truncate(draft.text, 400) if draft.text else self.myloc["draft_none"]
+
+        if draft.file is not None:
+            attach_val = f"📎 `{draft.file.filename}`"
+        elif draft.link is not None:
+            attach_val = f"🔗 {clip_modal(draft.link, 120)}"
+        elif draft.clear_attachment:
+            attach_val = self.myloc["draft_remove_attach"]
+        elif draft.existing is not None and draft.existing.attach_path:
+            attach_val = self.myloc["draft_keep_attach"]
+        else:
+            attach_val = self.myloc["draft_none"]
+
+        locales = getattr(bot, "locales", {}) or {}
+        if draft.lang is None:
+            lang_val = draft.server_default_label
+        else:
+            lang_val = (locales.get(draft.lang) or {}).get("language_name", draft.lang)
+
+        credit_val = clip_modal(draft.credit, 150) if draft.credit else self.myloc["draft_none"]
+        secret_val = self.myloc["yes"] if draft.secret else self.myloc["no"]
+        rating_val = _rating_label(self.myloc, draft.rating)
+
+        summary_lines = [
+            f"* **{self.myloc['draft_text']}**: {text_val}",
+            f"* **{self.myloc['draft_attachment']}**: {attach_val}",
+            f"* **{self.myloc['draft_rating']}**: {rating_val}",
+            f"* **{self.myloc['draft_secret']}**: {secret_val}",
+            f"* **{self.myloc['draft_credit']}**: {credit_val}",
+            f"* **{self.myloc['draft_lang']}**: {lang_val}",
+        ]
+
+        container = discord.ui.Container(accent_color=utils.get_egg_color(draft))
+        container.add_item(discord.ui.TextDisplay(utils.brand_header(lines, utils.egg_title(draft, title_base))))
+        if error:
+            container.add_item(discord.ui.TextDisplay(f"⚠️ {error}"))
+        container.add_item(discord.ui.TextDisplay("\n".join(summary_lines)))
+        container.add_item(
+            discord.ui.TextDisplay(
+                f"-# {self.myloc['draft_hint'].format(publish=publish_label, extra=self.myloc['extra'])}"
+            )
+        )
+        container.add_item(discord.ui.TextDisplay(utils.brand_footer(lines)))
+
+        publish_btn = discord.ui.Button(
+            label=publish_label,
+            style=discord.ButtonStyle.primary,
+            disabled=not can_submit,
+        )
+        publish_btn.callback = self.on_publish
+
+        extra_btn = action_button(self.myloc["extra"], discord.ButtonStyle.secondary, self.on_extra)
+        edit1_btn = action_button(self.myloc["edit_step1"], discord.ButtonStyle.secondary, self.on_edit_step1)
+        cancel_btn = action_button(self.myloc["cancel"], discord.ButtonStyle.danger, self.on_cancel)
+
+        self.add_item(container)
+        self.add_item(discord.ui.ActionRow(publish_btn, extra_btn, edit1_btn, cancel_btn))
+
+    async def on_publish(self, ctx: discord.Interaction):
+        cog = self.bot.get_cog("Eggs")
+        if cog is None:
+            return
+        await cog.submit_draft(ctx, self.lines, self.draft)
+
+    async def on_extra(self, ctx: discord.Interaction):
+        await ctx.response.send_modal(EggStep2Modal(self.bot, self.lines, self.draft))
+
+    async def on_edit_step1(self, ctx: discord.Interaction):
+        await ctx.response.send_modal(
+            EggStep1Modal(self.bot, self.lines, self.draft, from_draft=True)
+        )
+
+    async def on_cancel(self, ctx: discord.Interaction):
+        self.draft.file = None
+        msg = self.myloc["cancelled_edit" if self.draft.egg_id is not None else "cancelled"]
+        await ctx.response.edit_message(attachments=[], view=text_view(msg))
+        self.stop()
+
+    async def on_timeout(self):
+        self.draft.file = None
 
 
 class EggReportButton(
@@ -60,7 +555,17 @@ class CreateEgg(discord.ui.LayoutView):
 
 
 class PreEggify(discord.ui.View):
-    def __init__(self, bot: commands.Bot, lines: dict, text: str | None, file: discord.Attachment | None, link: str | None):
+    def __init__(
+        self,
+        bot: commands.Bot,
+        lines: dict,
+        text: str | None,
+        file: discord.Attachment | None,
+        link: str | None,
+        *,
+        guild: Guild | None = None,
+        channel=None,
+    ):
         super().__init__(timeout=None)
 
         self.bot = bot
@@ -69,6 +574,8 @@ class PreEggify(discord.ui.View):
         self.text = text
         self.file = file
         self.link = link
+        self.guild = guild
+        self.channel = channel
 
         self.confirm.label = self.myloc["confirm"]
         self.cancel.label = self.myloc["cancel"]
@@ -79,7 +586,18 @@ class PreEggify(discord.ui.View):
             return
 
         default_name = utils.pick_locale(self.bot.locales, ctx.locale.value).get("lang_default", "Server Default")
-        await ctx.response.send_modal(Eggify(self.bot, self.lines, self.text, self.file, self.link, server_default=default_name))
+        await ctx.response.send_modal(
+            Eggify(
+                self.bot,
+                self.lines,
+                self.text,
+                self.file,
+                self.link,
+                server_default=default_name,
+                guild=self.guild,
+                channel=self.channel,
+            )
+        )
 
     @discord.ui.button(style=discord.ButtonStyle.secondary)
     async def cancel(self, ctx: discord.Interaction, button: discord.ui.Button):
@@ -87,9 +605,20 @@ class PreEggify(discord.ui.View):
 
 
 class Eggify(discord.ui.Modal):
-    SERVER_DEFAULT_VALUE = "server_default"
+    SERVER_DEFAULT_VALUE = SERVER_DEFAULT_VALUE
 
-    def __init__(self, bot: commands.Bot, lines: dict, text: str | None, file: discord.Attachment | None, link: str | None, *, server_default: str = "Server Default"):
+    def __init__(
+        self,
+        bot: commands.Bot,
+        lines: dict,
+        text: str | None,
+        file: discord.Attachment | None,
+        link: str | None,
+        *,
+        server_default: str = "Server Default",
+        guild: Guild | None = None,
+        channel=None,
+    ):
         self.bot = bot
         self.lines = lines
         self.myloc = bot.get_lines("eggs/eggify", lines)
@@ -98,60 +627,78 @@ class Eggify(discord.ui.Modal):
         self.file = file
         self.link = link
 
-        super().__init__(title=self.myloc["title"])
+        super().__init__(title=clip_modal(self.myloc["title"], 45) or "Create Egg")
+
+        allowed_ratings, default_rating = utils.modal_rating_options(guild, channel)
+        rating_names = {
+            Rating.SAFE: self.myloc["rating_safe"],
+            Rating.QUESTIONABLE: self.myloc["rating_questionable"],
+            Rating.EXPLICIT: self.myloc["rating_explicit"],
+        }
 
         self.eggtext = discord.ui.TextInput(
-            label=self.myloc["text"],
-            placeholder=self.myloc["text_placeholder"],
+            placeholder=clip_modal(self.myloc["text_placeholder"], 100),
             default=text,
             required=False,
             style=discord.TextStyle.paragraph,
         )
 
         self.credit = discord.ui.TextInput(
-            label=self.myloc["credit"],
-            placeholder=self.myloc["credit_placeholder"],
+            placeholder=clip_modal(self.myloc["credit_placeholder"], 100),
             required=False,
             max_length=300,
             style=discord.TextStyle.short,
         )
 
         self.secret = discord.ui.Label(
-            text=self.myloc["secret"],
-            description=self.myloc["secret_desc"],
+            text=clip_modal(self.myloc["secret"], 45) or "Secret",
+            description=clip_modal(self.myloc["secret_desc"], 100),
             component=discord.ui.Checkbox(),
         )
 
         self.rating = discord.ui.Label(
-            text=self.myloc["rating"],
-            description=self.myloc["rating_desc"],
+            text=clip_modal(self.myloc["rating"], 45) or "Rating",
+            description=clip_modal(self.myloc["rating_desc"], 100),
             component=discord.ui.Select(
-                placeholder=self.myloc["rating_placeholder"],
+                placeholder=clip_modal(self.myloc["rating_placeholder"], 100),
                 options=[
-                    discord.SelectOption(label=self.myloc["rating_safe"], value=Rating.SAFE.value),
-                    discord.SelectOption(label=self.myloc["rating_questionable"], value=Rating.QUESTIONABLE.value),
-                    discord.SelectOption(label=self.myloc["rating_explicit"], value=Rating.EXPLICIT.value),
+                    discord.SelectOption(
+                        label=clip_modal(rating_names[r], 100) or r.value,
+                        value=r.value,
+                        default=(r == default_rating),
+                    )
+                    for r in allowed_ratings
                 ],
             ),
         )
 
         self.lang = discord.ui.Label(
-            text=self.myloc["lang"],
-            description=self.myloc["lang_desc"],
+            text=clip_modal(self.myloc["lang"], 45) or "Language",
+            description=clip_modal(self.myloc["lang_desc"], 100),
             component=discord.ui.Select(
-                placeholder=self.myloc["lang_placeholder"],
-                options=[
-                    discord.SelectOption(label=server_default, value=self.SERVER_DEFAULT_VALUE, default=True),
-                    *[
-                        discord.SelectOption(label=data.get("language_name", code), value=code)
-                        for code, data in sorted(bot.locales.items())
-                    ][:24],
-                ],
+                placeholder=clip_modal(self.myloc["lang_placeholder"], 100),
+                options=build_lang_options(
+                    bot,
+                    guild,
+                    current_lang=None,
+                    server_default=server_default,
+                    is_edit=False,
+                ),
             ),
         )
 
-        self.add_item(self.eggtext)
-        self.add_item(self.credit)
+        self.add_item(
+            discord.ui.Label(
+                text=clip_modal(self.myloc["text"], 45) or "Text",
+                component=self.eggtext,
+            )
+        )
+        self.add_item(
+            discord.ui.Label(
+                text=clip_modal(self.myloc["credit"], 45) or "Media Credit",
+                component=self.credit,
+            )
+        )
         self.add_item(self.secret)
         self.add_item(self.rating)
         self.add_item(self.lang)

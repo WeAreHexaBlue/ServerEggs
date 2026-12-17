@@ -5,7 +5,7 @@ from urllib.parse import quote
 import aiohttp
 import discord
 
-from schema import Battle, Egg, EmbedHost, Guild, Presence, Rating, Report, User
+from schema import Battle, Egg, EmbedHost, Guild, Presence, Rating, Report, UploadedFile, User
 
 from . import misc
 
@@ -223,10 +223,10 @@ class ApiClient:
         method: str,
         path: str,
         fields: dict,
-        file: discord.Attachment | None,
+        file: discord.Attachment | UploadedFile | None,
     ) -> dict:
         if file is not None:
-            file_bytes = await file.read()
+            file_bytes = file.data if isinstance(file, UploadedFile) else await file.read()
             form = aiohttp.FormData()
             form.add_field("payload", jsonlib.dumps(fields), content_type="application/json")
             form.add_field(
@@ -247,7 +247,7 @@ class ApiClient:
         channel_id: int | None = None,
         is_nsfw: bool = False,
         text: str | None = None,
-        file: discord.Attachment | None = None,
+        file: discord.Attachment | UploadedFile | None = None,
         link: str | None = None,
         media_credit: str | None = None,
         rating: Rating | None = None,
@@ -281,8 +281,9 @@ class ApiClient:
         is_nsfw: bool = False,
         text: str | None = None,
         has_text: bool = False,
-        file: discord.Attachment | None = None,
+        file: discord.Attachment | UploadedFile | None = None,
         link: str | None = None,
+        clear_attachment: bool = False,
         media_credit: str | None = None,
         has_media_credit: bool = False,
         rating: Rating | None = None,
@@ -301,6 +302,8 @@ class ApiClient:
             fields["text"] = text
         if link is not None:
             fields["link"] = link
+        if clear_attachment:
+            fields["clear_attachment"] = True
         if has_media_credit or media_credit is not None:
             fields["media_credit"] = media_credit
         if rating is not None:
@@ -320,6 +323,7 @@ class ApiClient:
         guild_id: int | None = None,
         is_nsfw: bool = False,
         allow_secret: bool = False,
+        skip_preview: bool = False,
     ) -> Egg:
         params: dict[str, str] = {"context": context}
         if guild_id is not None:
@@ -328,6 +332,8 @@ class ApiClient:
             params["is_nsfw"] = "true"
         if allow_secret:
             params["allow_secret"] = "true"
+        if skip_preview:
+            params["skip_preview"] = "true"
 
         payload = await self._request("GET", f"/api/v1/eggs/{egg_id}", params=params)
         return Egg.from_api(payload["egg"])

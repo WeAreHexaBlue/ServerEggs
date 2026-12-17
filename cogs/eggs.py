@@ -1,3 +1,5 @@
+import asyncio
+
 import discord
 from discord import app_commands as app
 from discord.ext import commands
@@ -9,9 +11,6 @@ from utils.api import ApiError
 
 RATING_CHOICES = utils.RATING_CHOICES
 
-CREATE_RENAMES = {"text": "create_text", "file": "create_file", "link": "create_link", "credit": "create_credit", "rating": "create_rating", "secret": "create_secret", "lang": "create_lang"}
-CREATE_DESCRIBES = {"text": "create_text_description", "file": "create_file_description", "link": "create_link_description", "credit": "create_credit_description", "rating": "create_rating_description", "secret": "create_secret_description", "lang": "create_lang_description"}
-
 SEND_RENAMES = {"id": "get_id", "rating": "get_rating"}
 SEND_DESCRIBES = {"id": "get_id_description", "rating": "get_rating_description"}
 
@@ -19,14 +18,55 @@ DELETE_RENAMES = {"id": "delete_id"}
 DELETE_DESCRIBES = {"id": "delete_id_description"}
 
 
+def build_edit_payload_diff(draft: views.EggDraft) -> dict | None:
+    existing = draft.existing
+    if existing is None:
+        return None
+
+    diff: dict = {}
+
+    norm_text = (draft.text or "").strip() or None
+    if norm_text != existing.text:
+        diff["text"] = norm_text
+        diff["has_text"] = True
+
+    has_new_file = draft.file is not None
+    if has_new_file:
+        diff["file"] = draft.file
+
+    norm_link = (draft.link or "").strip() or None
+    if norm_link is not None and (norm_link != existing.attach_link or has_new_file):
+        diff["link"] = norm_link
+
+    if (
+        draft.clear_attachment
+        and not has_new_file
+        and norm_link is None
+        and (existing.attach_path or existing.attach_link)
+    ):
+        diff["clear_attachment"] = True
+
+    norm_credit = (draft.credit or "").strip() or None
+    if norm_credit != existing.media_credit:
+        diff["media_credit"] = norm_credit
+        diff["has_media_credit"] = True
+
+    if draft.rating != existing.rating:
+        diff["rating"] = draft.rating
+
+    if draft.secret != existing.secret:
+        diff["secret"] = draft.secret
+
+    if draft.lang is not None and draft.lang != existing.lang:
+        diff["lang"] = draft.lang
+
+    return diff or None
+
+
 def create_command(name: str):
     def apply(fn):
         fn = app.allowed_contexts(guilds=True, dms=False, private_channels=False)(fn)
         fn = app.allowed_installs(guilds=True, users=False)(fn)
-        fn = app.autocomplete(lang=utils.lang_autocomplete)(fn)
-        fn = app.choices(rating=list(RATING_CHOICES))(fn)
-        fn = app.describe(**CREATE_DESCRIBES)(fn)
-        fn = app.rename(**CREATE_RENAMES)(fn)
         return app.command(name=name, description="create_description")(fn)
 
     return apply
@@ -209,51 +249,142 @@ class Eggs(commands.Cog):
             view=views.CreateEgg(container),
         )
 
-    @create_command("create")
-    async def create(
-        self,
-        ctx: discord.Interaction,
-        text: str | None,
-        file: discord.Attachment | None,
-        link: str | None,
-        credit: str | None,
-        rating: Rating | None,
-        secret: bool | None,
-        lang: str | None,
-    ):
-        await self.create_or_edit(
-            ctx,
-            text=text,
-            file=file,
-            link=link,
-            rating=rating,
-            secret=secret,
-            lang=lang,
-            credit=credit,
+    async def open_create_modal(self, ctx: discord.Interaction):
+        if not await utils.ensure_not_ratelimited_peek(ctx, "create"):
+            return
+
+        if ctx.guild is not None:
+            (lines, _), guild = await asyncio.gather(
+                self.bot.get_section(ctx, "eggs/create_edit"),
+                self.bot.api.get_guild(ctx.guild.id, ensure=True),
+            )
+        else:
+            lines, _ = await self.bot.get_section(ctx, "eggs/create_edit")
+            guild = None
+
+        _, default_rating = utils.modal_rating_options(guild, ctx.channel)
+        server_default = utils.pick_locale(self.bot.locales, ctx.locale.value).get(
+            "lang_default", "Server Default"
+        )
+        draft = views.EggDraft(
+            guild=guild,
+            channel=ctx.channel,
+            rating=default_rating,
+            server_default_label=server_default,
+        )
+        await ctx.response.send_modal(views.EggStep1Modal(self.bot, lines, draft))
+
+    async def submit_draft(self, ctx: discord.Interaction, lines: dict, draft: views.EggDraft):
+        if not await utils.ensure_not_ratelimited(ctx, "create"):
+            return
+
+        myloc = self.bot.get_lines("eggs/create_edit", lines)
+        modal_loc = self.bot.get_lines("eggs/modal", lines)
+        is_edit = draft.egg_id is not None
+
+        err = views.validate_draft(self.bot, draft, myloc)
+        if err:
+            view = views.EggDraftView(self.bot, lines, draft, error=err, can_submit=False)
+            await ctx.response.edit_message(view=view)
+            return
+
+        if is_edit:
+            diff = build_edit_payload_diff(draft)
+            if diff is None:
+                view = views.EggDraftView(
+                    self.bot, lines, draft, error=myloc["empty_edit"], can_submit=True
+                )
+                await ctx.response.edit_message(view=view)
+                return
+        else:
+            diff = None
+
+        await ctx.response.edit_message(attachments=[], view=views.text_view(myloc["processing"]))
+
+        guild_id = ctx.guild.id if ctx.guild else None
+        channel_id = ctx.channel.id if ctx.channel else None
+        is_nsfw = utils.channel_is_nsfw(ctx.channel)
+
+        try:
+            if not is_edit:
+                egg, creator_egg_count = await self.bot.api.create_egg(
+                    creator_id=ctx.user.id,
+                    origin_id=guild_id,
+                    channel_id=channel_id,
+                    is_nsfw=is_nsfw,
+                    text=draft.text,
+                    file=draft.file,
+                    link=draft.link,
+                    media_credit=draft.credit,
+                    rating=draft.rating,
+                    secret=draft.secret,
+                    lang=draft.lang,
+                )
+                await utils.beg(myloc, ctx, creator_egg_count)
+            else:
+                existing = draft.existing
+                can_manage = await self.manage_check(ctx, existing)
+                if not can_manage:
+                    view = views.EggDraftView(
+                        self.bot, lines, draft, error=myloc["cannot"], can_submit=True
+                    )
+                    await ctx.edit_original_response(view=view)
+                    return
+
+                egg = await self.bot.api.edit_egg(
+                    draft.egg_id,
+                    actor_id=ctx.user.id,
+                    can_manage=can_manage,
+                    guild_id=guild_id,
+                    is_nsfw=is_nsfw,
+                    text=diff.get("text"),
+                    has_text=diff.get("has_text", False),
+                    file=diff.get("file"),
+                    link=diff.get("link"),
+                    clear_attachment=diff.get("clear_attachment", False),
+                    media_credit=diff.get("media_credit"),
+                    has_media_credit=diff.get("has_media_credit", False),
+                    rating=diff.get("rating"),
+                    secret=diff.get("secret"),
+                    lang=diff.get("lang"),
+                )
+        except ApiError as api_err:
+            err_text = self._format_create_edit_error(myloc, api_err, fallback_id=draft.egg_id)
+            view = views.EggDraftView(self.bot, lines, draft, error=err_text, can_submit=True)
+            await ctx.edit_original_response(view=view)
+            return
+
+        draft.file = None
+        done_key = "done_edit" if is_edit else "done_create"
+        await ctx.edit_original_response(
+            view=views.text_view(modal_loc[done_key].format(egg_id=egg.id))
         )
 
-    @create_command("lay")
-    async def lay(
-        self,
-        ctx: discord.Interaction,
-        text: str | None,
-        file: discord.Attachment | None,
-        link: str | None,
-        credit: str | None,
-        rating: Rating | None,
-        secret: bool | None,
-        lang: str | None,
-    ):
-        await self.create_or_edit(
-            ctx,
-            text=text,
-            file=file,
-            link=link,
-            rating=rating,
-            secret=secret,
-            lang=lang,
-            credit=credit,
+        container, resfile = await utils.get_egg_layout(
+            self.bot,
+            lines,
+            egg,
+            title=utils.egg_title(
+                egg,
+                myloc["title"].format(
+                    egg_id=egg.id, action=myloc["edited"] if is_edit else myloc["created"]
+                ),
+            ),
+            created=not is_edit,
         )
+
+        await ctx.followup.send(
+            file=resfile or discord.utils.MISSING,
+            view=views.CreateEgg(container),
+        )
+
+    @create_command("create")
+    async def create(self, ctx: discord.Interaction):
+        await self.open_create_modal(ctx)
+
+    @create_command("lay")
+    async def lay(self, ctx: discord.Interaction):
+        await self.open_create_modal(ctx)
 
     async def send_egg(self, ctx: discord.Interaction, lines: dict, egg, guild, *, collected: bool = False):
         creator = await utils.get_or_fetch_user(self.bot, egg.creator_id)
@@ -353,34 +484,56 @@ class Eggs(commands.Cog):
         await self.send_egg(ctx, lines, egg, guild)
 
     @app.command(name="edit", description="edit_description")
-    @app.rename(id="edit_id", text="edit_text", file="edit_file", link="edit_link", credit="edit_credit", rating="edit_rating", secret="edit_secret", lang="edit_lang")
-    @app.describe(id="edit_id_description", text="edit_text_description", file="edit_file_description", link="edit_link_description", credit="edit_credit_description", rating="edit_rating_description", secret="edit_secret_description", lang="edit_lang_description")
-    @app.choices(rating=list(RATING_CHOICES))
-    @app.autocomplete(lang=utils.lang_autocomplete)
+    @app.rename(id="edit_id")
+    @app.describe(id="edit_id_description")
     @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
-    async def edit(
-        self,
-        ctx: discord.Interaction,
-        id: int,
-        text: str | None,
-        file: discord.Attachment | None,
-        link: str | None,
-        credit: str | None,
-        rating: Rating | None,
-        secret: bool | None,
-        lang: str | None,
-    ):
-        await self.create_or_edit(
-            ctx,
-            id=id,
-            text=text,
-            file=file,
-            link=link,
-            rating=rating,
-            secret=secret,
-            lang=lang,
-            credit=credit,
+    async def edit(self, ctx: discord.Interaction, id: int):
+        if not await utils.ensure_not_ratelimited_peek(ctx, "create"):
+            return
+
+        try:
+            if ctx.guild is not None:
+                (lines, myloc), existing, guild = await asyncio.gather(
+                    self.bot.get_section(ctx, "eggs/create_edit"),
+                    self.bot.api.get_egg(id, skip_preview=True),
+                    self.bot.api.get_guild(ctx.guild.id, ensure=True),
+                )
+            else:
+                (lines, myloc), existing = await asyncio.gather(
+                    self.bot.get_section(ctx, "eggs/create_edit"),
+                    self.bot.api.get_egg(id, skip_preview=True),
+                )
+                guild = None
+        except ApiError as err:
+            _, err_loc = await self.bot.get_section(ctx, "eggs/create_edit")
+            msg = self._format_create_edit_error(err_loc, err, fallback_id=id)
+            await ctx.response.send_message(msg, ephemeral=True)
+            return
+
+        if not await self.manage_check(ctx, existing):
+            await ctx.response.send_message(myloc["cannot"], ephemeral=True)
+            return
+
+        _, default_rating = utils.modal_rating_options(
+            guild, ctx.channel, current_rating=existing.rating
         )
+        server_default = utils.pick_locale(self.bot.locales, ctx.locale.value).get(
+            "lang_default", "Server Default"
+        )
+        draft = views.EggDraft(
+            egg_id=existing.id,
+            existing=existing,
+            guild=guild,
+            channel=ctx.channel,
+            text=existing.text,
+            link=existing.attach_link,
+            rating=default_rating,
+            secret=existing.secret,
+            credit=existing.media_credit,
+            lang=existing.lang,
+            server_default_label=server_default,
+        )
+        await ctx.response.send_modal(views.EggStep1Modal(self.bot, lines, draft))
 
     async def confirm_flow(self, ctx: discord.Interaction, path: str, id: int, view_class, *, check_manage: bool = False):
         if not await utils.ensure_not_ratelimited(ctx, "report"):

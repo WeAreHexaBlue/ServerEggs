@@ -49,6 +49,48 @@ def channel_ratings(guild, channel) -> list[Rating]:
     return stored.get(key, default[key])
 
 
+def default_channel_rating(guild, channel) -> Rating:
+    allowed = channel_ratings(guild, channel)
+    if not allowed:
+        return Rating.SAFE
+
+    channel_id = getattr(channel, "id", None)
+    if guild is not None and channel_id is not None:
+        overrides = getattr(guild, "channel_ratings", None) or {}
+        for key, rating in (
+            ("safe", Rating.SAFE),
+            ("questionable", Rating.QUESTIONABLE),
+            ("explicit", Rating.EXPLICIT),
+        ):
+            if channel_id in overrides.get(key, []) and rating in allowed:
+                return rating
+
+    if Rating.SAFE in allowed:
+        return Rating.SAFE
+
+    return allowed[0]
+
+
+def modal_rating_options(
+    guild,
+    channel,
+    *,
+    current_rating: Rating | None = None,
+) -> tuple[list[Rating], Rating]:
+    order = (Rating.SAFE, Rating.QUESTIONABLE, Rating.EXPLICIT)
+    allowed_set = set(channel_ratings(guild, channel))
+    allowed = [r for r in order if r in allowed_set] or [Rating.SAFE]
+
+    if current_rating is not None:
+        coerced = coerce_rating(current_rating)
+        if coerced not in allowed:
+            allowed_set = set(allowed) | {coerced}
+            allowed = [r for r in order if r in allowed_set]
+        return allowed, coerced
+
+    return allowed, default_channel_rating(guild, channel)
+
+
 async def get_or_fetch_user(bot: commands.Bot, user_id: int | None):
     if not user_id:
         return None
