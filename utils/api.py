@@ -523,6 +523,18 @@ class ApiClient:
         )
         return Battle.from_api(payload["battle"])
 
+    async def steal_battle_egg(self, battle_id: int, *, actor_id: int) -> tuple[Battle, int, bool]:
+        payload = await self._request(
+            "POST",
+            f"/api/v1/battles/{battle_id}/steal",
+            json={"actor_id": str(actor_id)},
+        )
+        return (
+            Battle.from_api(payload["battle"]),
+            int(payload["stolen_egg_id"]),
+            bool(payload.get("removed_from_loser", True)),
+        )
+
     async def finalize_due_battles(self, limit: int = 10) -> tuple[list[Battle], bool]:
         payload = await self._request("POST", "/api/v1/battles/finalize-due", json={"limit": limit})
         battles = [Battle.from_api(row) for row in payload.get("finalized", [])]

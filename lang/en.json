@@ -25,7 +25,19 @@
                 "result_win": "**Egg #{egg_id}** claims victory with **{votes}** votes against **{opponent_votes}**!",
                 "result_tie_title": "Tied!",
                 "result_tie": "The battle ended **{votes_a} - {votes_b}**. No **Egg** claims victory.",
-                "finished": "**Battle finished**!"
+                "finished": "**Battle finished**!",
+                "steal_button": "Steal Egg #{egg_id}",
+                "steal_available": "The winner can **steal Egg #{egg_id}** from their opponent's collection below!",
+                "steal_already_owned_note": "-# The winner already had the opponent's **Egg** in their collection, so nothing can be stolen.",
+                "steal_result_stolen": "{winner} stole **Egg #{egg_id}** from {loser}'s collection!",
+                "steal_result_claimed": "{winner} claimed {loser}'s **Egg #{egg_id}** for their collection!",
+                "steal_success_stolen": "Stole **Egg #{egg_id}** from your opponent's collection!",
+                "steal_success_claimed": "Added your opponent's **Egg #{egg_id}** to your collection!",
+                "steal_not_winner": "Only the **battle winner** can steal the opponent's **Egg**.",
+                "steal_already": "The opponent's **Egg** from this battle has already been stolen.",
+                "steal_already_collected": "You already have **Egg #{egg_id}** in your collection, so nothing was stolen.",
+                "steal_egg_deleted": "The opponent's **Egg** no longer exists, so it cannot be stolen.",
+                "steal_unavailable": "You cannot steal an **Egg** from this battle."
             },
             "challenge": {
                 "self": "You cannot challenge yourself to a battle!",
@@ -35,7 +47,7 @@
                 "rating_not_allowed": "$eggstras.loop.rating_not_allowed",
                 "lang_not_allowed": "$eggstras.loop.lang_not_allowed",
                 "empty_pool": "You don't have any **Egg**s that can fight! Create or collect some first.",
-                "prompt": "{challenged}, you have been challenged to an **Egg battle** by **{challenger}**!\nAccept below, then choose which of your **Egg**s (created or collected) will fight, or leave it to chance.",
+                "prompt": "{challenged}, you have been challenged to an **Egg battle** by **{challenger}**!\nAccept below, then choose which of your **Egg**s (created or collected) will fight, or leave it to chance.\n\n-# ⚠️ The winner will be able to **steal the loser's Egg** from their collection!",
                 "sent": "Challenge sent successfully.",
                 "accept": "Accept",
                 "decline": "Decline",
@@ -506,6 +518,7 @@
     "challenge_against_description": "The user you want to challenge.",
     "challenge_using": "using",
     "challenge_using_description": "The ID of an Egg you've created or collected to bring into battle.",
+    "challenge_user": "Challenge",
 
     "config": "config",
     "config_description": "Configuration commands.",

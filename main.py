@@ -319,5 +319,25 @@ async def eggify(ctx: discord.Interaction, message: discord.Message):
     )
 
 
+@bot.tree.context_menu(name=app.locale_str("Challenge", key="challenge_user"))
+@app.allowed_installs(guilds=True, users=False)
+@app.allowed_contexts(guilds=True, dms=False, private_channels=False)
+async def challenge_user(ctx: discord.Interaction, user: discord.Member):
+    if not await utils.ensure_not_ratelimited_peek(ctx, "battle"):
+        return
+
+    lines, myloc = await bot.get_section(ctx, "battles/challenge")
+
+    if user.id == ctx.user.id:
+        await ctx.response.send_message(myloc["self"], ephemeral=True)
+        return
+
+    if user.bot:
+        await ctx.response.send_message(myloc["bot"], ephemeral=True)
+        return
+
+    await ctx.response.send_modal(views.ChallengeStartModal(bot, lines, user))
+
+
 if __name__ == "__main__":
     bot.run(os.getenv("DISCORD_TOKEN"))

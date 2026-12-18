@@ -1,3 +1,4 @@
+import asyncio
 import re
 
 import discord
@@ -5,6 +6,8 @@ from discord.ext import commands
 
 import utils
 from utils.api import ApiError
+
+from .eggs import clip_modal
 
 
 class BattleVoteButton(
@@ -97,6 +100,116 @@ class BattleVoteButton(
                 pass
 
         await ctx.response.send_message(myloc["voted"], ephemeral=True)
+
+
+class BattleStealButton(
+    discord.ui.DynamicItem[discord.ui.Button],
+    template=r"seggs:battle:steal:(?P<battle_id>\d+)",
+):
+    def __init__(
+        self,
+        battle_id: int,
+        label: str = "Steal Egg",
+        *,
+        style: discord.ButtonStyle = discord.ButtonStyle.success,
+    ):
+        self.battle_id = battle_id
+        super().__init__(
+            discord.ui.Button(
+                label=label,
+                style=style,
+                custom_id=f"seggs:battle:steal:{battle_id}",
+            )
+        )
+
+    @classmethod
+    async def from_custom_id(
+        cls,
+        interaction: discord.Interaction,
+        item: discord.ui.Button,
+        match: re.Match[str],
+    ):
+        return cls(
+            int(match["battle_id"]),
+            label=item.label or "Steal Egg",
+            style=item.style,
+        )
+
+    async def callback(self, ctx: discord.Interaction):
+        if not await utils.ensure_not_ratelimited(ctx, "interact"):
+            return
+
+        _, myloc = await ctx.client.get_section(ctx, "battles/battle")
+
+        try:
+            updated_battle, stolen_egg_id, removed_from_loser = await ctx.client.api.steal_battle_egg(
+                self.battle_id,
+                actor_id=ctx.user.id,
+            )
+        except ApiError as err:
+            if err.code == "not_winner":
+                msg = myloc["steal_not_winner"]
+            elif err.code == "already_stolen":
+                msg = myloc["steal_already"]
+            elif err.code == "already_collected":
+                msg = myloc["steal_already_collected"].format(egg_id=err.data.get("egg_id", ""))
+            elif err.code in ("egg_deleted", "not_found"):
+                msg = myloc["steal_egg_deleted"]
+            elif err.code in ("not_finished", "not_a_challenge", "no_winner"):
+                msg = myloc["steal_unavailable"]
+            else:
+                msg = err.message
+            await ctx.response.send_message(msg, ephemeral=True)
+            return
+
+        locale = utils.pick_locale(ctx.client.locales, updated_battle.guild_lang)
+        guild_lines = utils.resolve_tokens(
+            locale["lines"],
+            utils.token_resolvers(ctx.client.locales, updated_battle.guild_lang),
+        )
+        guild_myloc = ctx.client.get_lines("battles/battle", guild_lines)
+
+        async def _player_label(uid: int | None) -> str:
+            user = await utils.get_or_fetch_user(ctx.client, uid) if uid else None
+            if user is not None:
+                return f"**{discord.utils.escape_markdown(user.display_name)}**"
+            return guild_myloc["unknown_creator"].format(user_id=uid or "")
+
+        winner_label, loser_label = await asyncio.gather(
+            _player_label(updated_battle.winner_user_id),
+            _player_label(updated_battle.loser_user_id),
+        )
+
+        steal_key = "steal_result_stolen" if removed_from_loser else "steal_result_claimed"
+        steal_note = guild_myloc[steal_key].format(
+            winner=winner_label,
+            egg_id=stolen_egg_id,
+            loser=loser_label,
+        )
+
+        confirm_key = "steal_success_stolen" if removed_from_loser else "steal_success_claimed"
+        winner_confirm = myloc[confirm_key].format(egg_id=stolen_egg_id)
+
+        result_view = utils.result_layout(
+            guild_lines,
+            guild_myloc,
+            updated_battle,
+            steal_note=steal_note,
+        )
+
+        edited = False
+        try:
+            await ctx.response.edit_message(view=result_view)
+            edited = True
+        except discord.DiscordException:
+            pass
+
+        if edited:
+            await ctx.followup.send(winner_confirm, ephemeral=True)
+        elif not ctx.response.is_done():
+            await ctx.response.send_message(winner_confirm, ephemeral=True)
+        else:
+            await ctx.followup.send(winner_confirm, ephemeral=True)
 
 
 class BattleView(discord.ui.LayoutView):
@@ -199,19 +312,25 @@ class ChallengeModal(discord.ui.Modal):
         self.egg = egg
         self.challenge_view = challenge_view
 
-        super().__init__(title=self.myloc["modal_title"])
+        super().__init__(title=clip_modal(self.myloc["modal_title"], 45) or "Choose Egg")
 
         self.egg_id = discord.ui.TextInput(
-            label=self.myloc["modal_id"],
-            placeholder=self.myloc["modal_id_placeholder"],
+            placeholder=clip_modal(self.myloc["modal_id_placeholder"], 100),
             required=False,
             max_length=10,
         )
 
-        self.add_item(self.egg_id)
+        self.add_item(
+            discord.ui.Label(
+                text=clip_modal(self.myloc["modal_id"], 45) or "Egg ID",
+                component=self.egg_id,
+            )
+        )
 
     async def on_submit(self, ctx: discord.Interaction):
         cog = self.bot.get_cog("Battles")
+        if cog is None:
+            return
 
         await cog.accept_challenge(
             ctx,
@@ -222,3 +341,32 @@ class ChallengeModal(discord.ui.Modal):
             self.egg_id.value,
             self.challenge_view,
         )
+
+
+class ChallengeStartModal(discord.ui.Modal):
+    def __init__(self, bot: commands.Bot, lines: dict, target: discord.User):
+        self.bot = bot
+        self.myloc = bot.get_lines("battles/challenge", lines)
+        self.target = target
+
+        super().__init__(title=clip_modal(self.myloc["modal_title"], 45) or "Choose Egg")
+
+        self.egg_id = discord.ui.TextInput(
+            placeholder=clip_modal(self.myloc["modal_id_placeholder"], 100),
+            required=False,
+            max_length=10,
+        )
+
+        self.add_item(
+            discord.ui.Label(
+                text=clip_modal(self.myloc["modal_id"], 45) or "Egg ID",
+                component=self.egg_id,
+            )
+        )
+
+    async def on_submit(self, ctx: discord.Interaction):
+        cog = self.bot.get_cog("Battles")
+        if cog is None:
+            return
+
+        await cog.start_challenge_from_modal(ctx, self.target, self.egg_id.value)

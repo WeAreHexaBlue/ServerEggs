@@ -122,12 +122,7 @@ class Battles(commands.Cog):
 
         await self.start_battle(ctx, battle)
 
-    @app.command(name="challenge", description="challenge_description")
-    @app.rename(against="challenge_against", using="challenge_using")
-    @app.describe(against="challenge_against_description", using="challenge_using_description")
-    @app.allowed_installs(guilds=True, users=False)
-    @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
-    async def challenge(self, ctx: discord.Interaction, against: discord.User, using: int | None = None):
+    async def send_challenge(self, ctx: discord.Interaction, against: discord.User, using: int | None = None):
         if not await utils.ensure_not_ratelimited(ctx, "battle"):
             return
 
@@ -165,6 +160,35 @@ class Battles(commands.Cog):
 
         await ctx.followup.send(myloc["sent"], ephemeral=True)
 
+    async def start_challenge_from_modal(
+        self,
+        ctx: discord.Interaction,
+        against: discord.User,
+        egg_id_text: str | None,
+    ):
+        raw = (egg_id_text or "").strip()
+        chosen_id: int | None = None
+
+        if raw:
+            try:
+                chosen_id = int(raw)
+                if chosen_id <= 0:
+                    raise ValueError
+            except ValueError:
+                _, myloc = await self.bot.get_section(ctx, "battles/challenge")
+                await ctx.response.send_message(myloc["invalid_egg"].format(input=raw), ephemeral=True)
+                return
+
+        await self.send_challenge(ctx, against, chosen_id)
+
+    @app.command(name="challenge", description="challenge_description")
+    @app.rename(against="challenge_against", using="challenge_using")
+    @app.describe(against="challenge_against_description", using="challenge_using_description")
+    @app.allowed_installs(guilds=True, users=False)
+    @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
+    async def challenge(self, ctx: discord.Interaction, against: discord.User, using: int | None = None):
+        await self.send_challenge(ctx, against, using)
+
     async def accept_challenge(
         self,
         ctx: discord.Interaction,
@@ -194,6 +218,8 @@ class Battles(commands.Cog):
             if raw:
                 try:
                     chosen_id = int(raw)
+                    if chosen_id <= 0:
+                        raise ValueError
                 except ValueError:
                     await ctx.followup.send(myloc["invalid_egg"].format(input=raw), ephemeral=True)
                     return

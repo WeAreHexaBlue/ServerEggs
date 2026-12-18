@@ -214,6 +214,11 @@ class Battle:
     user_b_id: int | None = None
     winner_id: int | None = None
     winner_user_id: int | None = None
+    loser_user_id: int | None = None
+    stolen_egg_id: int | None = None
+    stolen_at: datetime | None = None
+    stealable_egg_id: int | None = None
+    winner_already_collected: bool = False
     votes_a: int = 0
     votes_b: int = 0
     egg_a: Egg | None = None
@@ -235,6 +240,11 @@ class Battle:
             user_b_id=_opt_int(data.get("user_b_id")),
             winner_id=_opt_int(data.get("winner_id")),
             winner_user_id=_opt_int(data.get("winner_user_id")),
+            loser_user_id=_opt_int(data.get("loser_user_id")),
+            stolen_egg_id=_opt_int(data.get("stolen_egg_id")),
+            stolen_at=_parse_dt(data.get("stolen_at")),
+            stealable_egg_id=_opt_int(data.get("stealable_egg_id")),
+            winner_already_collected=bool(data.get("winner_already_collected", False)),
             votes_a=int(data.get("votes_a", 0)),
             votes_b=int(data.get("votes_b", 0)),
             egg_a=Egg.from_api(data["egg_a"]) if data.get("egg_a") else None,
