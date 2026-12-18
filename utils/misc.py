@@ -26,7 +26,14 @@ def recursive_find(path: str, dictionary: dict):
 
 
 def channel_is_nsfw(channel) -> bool:
-    return bool(channel and hasattr(channel, "is_nsfw") and channel.is_nsfw())
+    if channel is None:
+        return False
+    if hasattr(channel, "is_nsfw"):
+        return bool(channel.is_nsfw())
+    parent = getattr(channel, "parent", None)
+    if parent is not None and hasattr(parent, "is_nsfw"):
+        return bool(parent.is_nsfw())
+    return False
 
 
 def coerce_rating(value):
@@ -55,15 +62,19 @@ def default_channel_rating(guild, channel) -> Rating:
         return Rating.SAFE
 
     channel_id = getattr(channel, "id", None)
-    if guild is not None and channel_id is not None:
+    parent_id = getattr(channel, "parent_id", None)
+    if guild is not None:
         overrides = getattr(guild, "channel_ratings", None) or {}
-        for key, rating in (
-            ("safe", Rating.SAFE),
-            ("questionable", Rating.QUESTIONABLE),
-            ("explicit", Rating.EXPLICIT),
-        ):
-            if channel_id in overrides.get(key, []) and rating in allowed:
-                return rating
+        for candidate_id in (channel_id, parent_id):
+            if candidate_id is None:
+                continue
+            for key, rating in (
+                ("safe", Rating.SAFE),
+                ("questionable", Rating.QUESTIONABLE),
+                ("explicit", Rating.EXPLICIT),
+            ):
+                if candidate_id in overrides.get(key, []) and rating in allowed:
+                    return rating
 
     if Rating.SAFE in allowed:
         return Rating.SAFE

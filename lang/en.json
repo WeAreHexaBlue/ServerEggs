@@ -117,7 +117,21 @@
             "channel-rating": {
                 "already": "$common.already",
                 "success": "Successfully set the default rating for {channel} to `{rating}`."
+            },
+            "eggboard": {
+                "already": "$common.already",
+                "already_disabled": "The **Eggboard** is already **disabled** in this server.",
+                "missing_perms": "I don't have permission to post in {channel}! Make sure I have **View Channel**, **Send Messages**, **Embed Links**, and **Attach Files** there.",
+                "set_success": "{channel} is now the **Eggboard** for this server (threshold: `{threshold}` 🥚 reactions).",
+                "threshold_success": "Successfully set the **Eggboard** threshold to `{threshold}` 🥚 reactions.",
+                "threshold_success_disabled": "Saved **Eggboard** threshold `{threshold}`.\n\n-# Note: Eggboard is currently disabled. Enable it with `/{command_config} {command_eggboard} {command_eggboard_set}`.",
+                "secret_enabled": "Eggboard **Egg**s will now become **Secret** when they reach **2×** the reaction threshold.",
+                "secret_disabled": "Eggboard **Egg**s will no longer automatically become **Secret** at **2×** the reaction threshold.",
+                "disabled_success": "**Eggboard** is now **disabled** in this server."
             }
+        },
+        "eggboard": {
+            "jump_button": "Jump to Message"
         },
         "eggs": {
             "create_edit": {
@@ -423,9 +437,13 @@
                     "title": "About Egg Stats",
                     "desc": "**Commands**: `/{command_stats}`\n\nUsing this command, you can **view Egg stats** for yourself or another user, including collection progress, created **Egg**s, battle record, leaderboard ranks, and top-performing **Egg**s.\n\n**Parameters**:\n- `{param_stats_user}`: [Optional] The user whose stats you want to view. Defaults to yourself."
                 },
+                "eggboard": {
+                    "title": "About the Eggboard",
+                    "desc": "**Commands**: `/{command_config} {command_eggboard} {command_eggboard_set}`, `/{command_config} {command_eggboard} {command_eggboard_threshold}`, `/{command_config} {command_eggboard} {command_eggboard_secret}`, `/{command_config} {command_eggboard} {command_eggboard_disable}`\n\nWhen enabled in a server, messages that receive enough **🥚** reactions are automatically turned into **Egg**s (Eggboard **Egg**s have a **Teal** card border and a **🍳** badge) and showcased in the configured **Eggboard** channel!\n\nIf a post reaches **2×** the reaction threshold (unless disabled via `/{command_config} {command_eggboard} {command_eggboard_secret}`), the Egg is promoted to **Secret** (**Diamond Cyan** card border and **🍳 ⭐** badge) and remains Secret even if reactions later drop.\n\n**Rules**:\n- Bot/webhook messages, posts inside the Eggboard channel, and the author's own **🥚** reactions are ignored.\n- NSFW channel messages are skipped if the Eggboard channel is SFW.\n- Reaction counts update live on the Eggboard post."
+                },
                 "config": {
                     "title": "About Configuring {brand_name}",
-                    "desc": "**Commands**: `/{command_config} {command_lang}`, `/{command_config} {command_allow-ext-lang}`, `/{command_config} {command_privacy}`, `/{command_config} {command_log}`, `/{command_config} {command_allowed-ratings}`, `/{command_config} {command_join-button}`, `/{command_config} {command_battle-time}`, `/{command_config} {command_channel-rating}`\n\nThe configuration commands allow Server Managers to set up **{brand_name}** the way they see fit.\n\n- `/{command_config} {command_lang}`: Sets the bot's **response language** in this server (or for a user, if ran in DMs).\n  - `{param_lang_language}` parameter: The language to set.\n- `/{command_config} {command_allow-ext-lang}`: Permit usage of **user-specified languages** in this server.\n  - `{param_allow-ext-lang_allow}` parameter: True or False.\n- `/{command_config} {command_privacy}`: Change the **privacy setting** for this server (or for a user, if ran in DMs).\n  - `{param_privacy_public}` parameter: True or False.\n    - **In servers**: Allow **anyone** to **join this server** through **Egg**s created in it.\n    - **In DMs**: Allow anyone who **views one of your Eggs** to see your **username** and **profile**.\n- `/{command_config} {command_log}`: Set a **log channel** for **Egg creations and edits** that happen in this server.\n  - `{param_log_channel}` parameter: The log channel to use.\n- `/{command_config} {command_allowed-ratings} {command_allowed-ratings_normal}`: Change which **ratings** are allowed in **SFW channels**.\n  - `{param_allowed-ratings_normal_s}`, `{param_allowed-ratings_normal_q}`, `{param_allowed-ratings_normal_e}` parameters: Whether each rating is allowed. Omitted ones keep their current value.\n- `/{command_config} {command_allowed-ratings} {command_allowed-ratings_nsfw}`: Change which **ratings** are allowed in **NSFW channels**.\n  - `{param_allowed-ratings_nsfw_s}`, `{param_allowed-ratings_nsfw_q}`, `{param_allowed-ratings_nsfw_e}` parameters: Whether each rating is allowed. Omitted ones keep their current value.\n- `/{command_config} {command_join-button}`: Change whether the **\"Join Origin Server\"** button appears on **Egg**s gotten here.\n  - `{param_join-button_viewable}` parameter: True or False.\n- `/{command_config} {command_battle-time}`: Change how **long battles** last before they expire.\n  - `{param_battle-time_minutes}` parameter: How many minutes a battle should last.\n- `/{command_config} {command_channel-rating}`: Set the **default rating** for **Egg**s created in a channel.\n  - `{param_channel-rating_channel}` parameter: The channel to set the rating for.\n  - `{param_channel-rating_rating}` parameter: The new default rating for that channel."
+                    "desc": "**Commands**: `/{command_config} {command_lang}`, `/{command_config} {command_allow-ext-lang}`, `/{command_config} {command_privacy}`, `/{command_config} {command_log}`, `/{command_config} {command_allowed-ratings}`, `/{command_config} {command_join-button}`, `/{command_config} {command_battle-time}`, `/{command_config} {command_channel-rating}`, `/{command_config} {command_eggboard}`\n\nThe configuration commands allow Server Managers to set up **{brand_name}** the way they see fit.\n\n- `/{command_config} {command_lang}`: Sets the bot's **response language** in this server (or for a user, if ran in DMs).\n  - `{param_lang_language}` parameter: The language to set.\n- `/{command_config} {command_allow-ext-lang}`: Permit usage of **user-specified languages** in this server.\n  - `{param_allow-ext-lang_allow}` parameter: True or False.\n- `/{command_config} {command_privacy}`: Change the **privacy setting** for this server (or for a user, if ran in DMs).\n  - `{param_privacy_public}` parameter: True or False.\n    - **In servers**: Allow **anyone** to **join this server** through **Egg**s created in it.\n    - **In DMs**: Allow anyone who **views one of your Eggs** to see your **username** and **profile**.\n- `/{command_config} {command_log}`: Set a **log channel** for **Egg creations and edits** that happen in this server.\n  - `{param_log_channel}` parameter: The log channel to use.\n- `/{command_config} {command_allowed-ratings} {command_allowed-ratings_normal}`: Change which **ratings** are allowed in **SFW channels**.\n  - `{param_allowed-ratings_normal_s}`, `{param_allowed-ratings_normal_q}`, `{param_allowed-ratings_normal_e}` parameters: Whether each rating is allowed. Omitted ones keep their current value.\n- `/{command_config} {command_allowed-ratings} {command_allowed-ratings_nsfw}`: Change which **ratings** are allowed in **NSFW channels**.\n  - `{param_allowed-ratings_nsfw_s}`, `{param_allowed-ratings_nsfw_q}`, `{param_allowed-ratings_nsfw_e}` parameters: Whether each rating is allowed. Omitted ones keep their current value.\n- `/{command_config} {command_join-button}`: Change whether the **\"Join Origin Server\"** button appears on **Egg**s gotten here.\n  - `{param_join-button_viewable}` parameter: True or False.\n- `/{command_config} {command_battle-time}`: Change how **long battles** last before they expire.\n  - `{param_battle-time_minutes}` parameter: How many minutes a battle should last.\n- `/{command_config} {command_channel-rating}`: Set the **default rating** for **Egg**s created in a channel.\n  - `{param_channel-rating_channel}` parameter: The channel to set the rating for.\n  - `{param_channel-rating_rating}` parameter: The new default rating for that channel.\n- `/{command_config} {command_eggboard}` (`{command_eggboard_set}`, `{command_eggboard_threshold}`, `{command_eggboard_secret}`, `{command_eggboard_disable}`): Configure the server **Eggboard** channel, **🥚** threshold, and **2×** auto-Secret promotion."
                 },
                 "filter": {
                     "title": "About Filtering Eggs",
@@ -586,6 +604,25 @@
     "channel-rating_channel_description": "The channel to set the rating for.",
     "channel-rating_rating": "rating",
     "channel-rating_rating_description": "The new default rating for that channel.",
+
+    "eggboard": "eggboard",
+    "eggboard_description": "Configure the server Eggboard.",
+    "eggboard_set": "set",
+    "eggboard_set_description": "Enable or move the Eggboard to a text channel.",
+    "eggboard_set_channel": "channel",
+    "eggboard_set_channel_description": "The text channel to post Eggboard Eggs in.",
+    "eggboard_set_threshold": "threshold",
+    "eggboard_set_threshold_description": "How many 🥚 reactions a message needs (1-1000).",
+    "eggboard_threshold": "threshold",
+    "eggboard_threshold_description": "Change how many 🥚 reactions a message needs.",
+    "eggboard_threshold_count": "count",
+    "eggboard_threshold_count_description": "Number of 🥚 reactions required (1-1000).",
+    "eggboard_secret": "secret",
+    "eggboard_secret_description": "Toggle making Eggboard Eggs secret at 2x the threshold.",
+    "eggboard_secret_enabled": "enabled",
+    "eggboard_secret_enabled_description": "Make Eggboard Eggs secret when they reach 2x the reaction threshold.",
+    "eggboard_disable": "disable",
+    "eggboard_disable_description": "Disable the Eggboard in this server.",
 
     "create": "create",
     "create_description": "Create an Egg.",

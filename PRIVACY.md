@@ -2,7 +2,7 @@
 
 *(**Disclaimer**: This policy was drafted with AI assistance because the developers don't have the resources to hire a lawyer for a hobby Discord bot. It is written to describe what the code actually does, but it is not legal advice.)*
 
-**Last Updated:** September 30, 2026
+**Last Updated:** December 18, 2026
 
 This Privacy Policy explains what **Server Eggs** ("the Bot", "we", "us", or "our") collects, why it collects it, who can see it, how long we keep it, and what rights you have over it. It applies when you add the Bot to a Discord server, when a server admin configures it, and when you interact with any of its features.
 
@@ -35,6 +35,7 @@ When the Bot is added to a server, and whenever an admin runs `/config`:
 *   **Language settings**, including whether **Egg**s in other languages are allowed.
 *   **Content-rating configuration** (which ratings are allowed, and which channels map to which rating).
 *   **A log channel ID**, if the admin sets one via `/config log`.
+*   **Eggboard configuration** (an optional Eggboard channel ID and `🥚` reaction threshold, set via `/config eggboard` or the web dashboard).
 *   **A join-button setting** and **battle timing**.
 *   **The server's blocklist** of **Egg**s (set via `/filter`).
 
@@ -46,6 +47,7 @@ When the Bot is added to a server, and whenever an admin runs `/config`:
 *   **A content rating** (SAFE / QUESTIONABLE / EXPLICIT).
 *   **Creator and origin-server references**, plus creation and edit timestamps.
 *   **A `secret` flag**, if you mark the **Egg** as secret.
+*   **Eggboard records** (when a server enables the opt-in Eggboard and a message reaches its `🥚` reaction threshold): the message author's user ID and the message's text, supported media/link, source channel ID, source message ID, posted Eggboard message ID, and live `🥚` reaction count.
 
 ### 2.4 Activity data
 *   **Battles:** the two **Egg**s involved, the challenger's user ID, the channel and message IDs, timing, and outcome.
@@ -53,7 +55,8 @@ When the Bot is added to a server, and whenever an admin runs `/config`:
 *   **Reports:** your user ID, the reported **Egg**'s ID, and your reason (up to 200 characters).
 
 ### 2.5 Data we do **not** collect
-*   **We do not read your messages.** The Bot runs without Discord's message-content intent and has no message listener. The only exception is the `eggify` right-click context menu, which reads the single message you explicitly choose to convert.
+*   **We do not monitor, log, or bulk-read your messages.** While the Bot enables Discord's `MESSAGE_CONTENT` intent so it can support the opt-in **Eggboard** feature, it has **no message listener** (`on_message`) and never reads or stores ordinary chat messages. Message content is only read for a **single specific message** when: (a) a user explicitly invokes the `eggify` right-click context menu on that message, or (b) a Server Manager has opted the server into the Eggboard (`/config eggboard set`) and a non-bot message outside the Eggboard channel reaches the configured `🥚` reaction threshold.
+*   **Author self-reactions and bot reactions** do not trigger or count toward the Eggboard.
 *   We do not collect your email, phone number, real name, IP address, or payment details.
 *   We do not use third-party analytics, tracking, or advertising SDKs.
 *   We do not build profiles of you beyond the **Egg**-creation, collection, battle, and report records described above.
@@ -71,6 +74,7 @@ Under the GDPR, each purpose needs its own legal basis under Article 6. Ours are
 |---|---|---|
 | Providing the Bot: creating, editing, deleting, searching and retrieving **Egg**s, battles, configuration | User ID, guild config, **Egg** content, activity data | **Art. 6(1)(b)** — performance of a contract, i.e. the service you asked for |
 | Displaying attribution, leaderboards, and cross-server sharing | User ID; display name/username read live from Discord | **Art. 6(1)(f)** — legitimate interest in making the sharing feature function as advertised |
+| Opt-in Eggboard (converting reacted messages into **Egg**s and showing them in a server's Eggboard channel) | User ID, source channel/message IDs, reacted message content/attachment, reaction count | **Art. 6(1)(f)** — legitimate interest in operating the opt-in community highlight board configured by Server Managers; can be switched off at any time with `/config eggboard disable` |
 | Server discovery (origin server name + invite link on an **Egg**) | Guild name, invite link | **Art. 6(1)(f)** — legitimate interest; can be switched off with `/config privacy public:False` |
 | Moderation: reports, bans, filtering, moderator review | Reports, ban flag, guild blocklist | **Art. 6(1)(f)** — legitimate interest in keeping the service safe |
 | Scanning uploaded media for child sexual abuse material | Your media bytes, sent to Arachnid Shield | **Art. 6(1)(c)** legal obligation and **Art. 6(1)(d)** vital interests; such material is special-category data processed under **Art. 9(2)** on those grounds |
@@ -100,6 +104,7 @@ This is the part most policies hide. Here is exactly what leaves our server:
 *   **Egg**s are **globally visible.** Any user on any server where the Bot is installed can retrieve any non-secret **Egg** you create, along with your **display name**, **username**, a link to your **Discord profile**, your **server's name**, and (unless disabled) your **server's invite link**.
 *   **Leaderboards** (`/leaderboard`) publicly show your **display name**. Your **username** is only included if you set your profile to public.
 *   **Log channels.** If a server admin runs `/config log`, every create/edit action is posted to that channel, including your display name, username, and the **Egg** ID. This is visible to everyone with access to that channel.
+*   **Eggboard channels.** If a server admin opts into the Eggboard (`/config eggboard set`), non-NSFW messages (or NSFW messages when both source and Eggboard channels are NSFW) that reach the `🥚` threshold are posted to the server's Eggboard channel and stored as public **Egg**s (unless deleted).
 *   **Report channel.** Reports are sent to a private channel visible only to the Bot's moderators, including your **username, user ID, and reason**. This is required so moderators can contact you about the outcome.
 *   **Moderators of the developers' server** can view all reports and act on them. Server managers can act on reports relayed to their own log channel.
 
@@ -120,6 +125,7 @@ The first two categories are service messages tied to an action you took. The th
 *   **Hide your server's invite link:** `/config privacy public:False` (requires Manage Server). The invite button will stop appearing on **Egg**s from your server.
 *   **Hide your username from leaderboards:** `/config privacy public:False` run as a personal command. Your display name still appears.
 *   **Restrict ratings:** `/config allowed-ratings` and `/config channel-rating` control which content ratings can be created and where they can be retrieved.
+*   **Configure or disable the Eggboard:** `/config eggboard set`, `/config eggboard threshold`, and `/config eggboard disable` (requires Manage Server), or use the web dashboard. Disabling the Eggboard stops the Bot from fetching or converting reacted messages in your server.
 *   Block specific **Egg**s in your server with `/filter`.
 *   **Decline or withdraw explicit-content consent:** the Supporter daily-**Egg** prompt has a "No" option, and you can withdraw consent at any time by contacting us. Withdrawing stops explicit **Egg**s appearing in your daily DMs.
 *   **Opt out of promotional DMs:** see Section 6.
@@ -136,7 +142,7 @@ We keep data for as long as it serves the purpose it was collected for, which fo
 *   **Your user record** (ID, language, flags, collections) is kept so that **Egg**s remain attributable and searchable, and so leaderboards and collections stay consistent.
 *   **Battles and votes** are kept as battle history and leaderboard data.
 *   **Reports** are kept as a moderation record, so we can show why a decision was made.
-*   **Server configuration is deleted automatically** the moment the Bot leaves your server — the invite link, log channel, ratings, filter list, and description are erased at that point. *(Note: **Egg**s created in that server are not automatically deleted with it.)*
+*   **Server configuration is deleted automatically** the moment the Bot leaves your server — the invite link, log channel, Eggboard configuration and entries, ratings, filter list, and description are erased at that point. *(Note: **Egg**s created in that server are not automatically deleted with it.)*
 
 If you stop using the Bot, your data is not erased automatically, because the records above are still needed for the reasons listed. You can end that at any time by exercising your right to erasure below.
 

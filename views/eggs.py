@@ -506,7 +506,7 @@ class EggDraftView(discord.ui.LayoutView):
         self.draft.file = None
 
 
-def _restore_media_gallery_attachments(view: discord.ui.LayoutView, message: discord.Message) -> None:
+def restore_media_gallery_attachments(view: discord.ui.LayoutView, message: discord.Message) -> None:
     url_to_name: dict[str, str] = {}
     for att in getattr(message, "attachments", ()) or ():
         filename = getattr(att, "filename", None)
@@ -532,6 +532,9 @@ def _restore_media_gallery_attachments(view: discord.ui.LayoutView, message: dis
                 filename = url_to_name.get(media_url.split("?", 1)[0])
                 if filename:
                     media.url = f"attachment://{filename}"
+
+
+_restore_media_gallery_attachments = restore_media_gallery_attachments
 
 
 def _sync_egg_stats(target: Egg, updated_egg: Egg, vote_score: int) -> None:
@@ -925,6 +928,39 @@ class GetEgg(discord.ui.LayoutView):
 
         self.add_item(container)
         self.add_item(discord.ui.ActionRow(*buttons))
+
+
+class EggboardView(discord.ui.LayoutView):
+    def __init__(
+        self,
+        bot: commands.Bot,
+        lines: dict,
+        egg: Egg,
+        container: discord.ui.Container,
+        *,
+        source_channel_id: int,
+        reaction_count: int,
+        jump_url: str,
+    ):
+        super().__init__(timeout=None)
+        send_loc = bot.get_lines("eggs/send", lines)
+        board_loc = bot.get_lines("eggboard", lines)
+
+        self.add_item(
+            discord.ui.TextDisplay(
+                utils.eggboard_header_text(reaction_count, source_channel_id),
+                id=utils.EGGBOARD_HEADER_COMPONENT_ID,
+            )
+        )
+        self.add_item(container)
+        self.add_item(
+            discord.ui.ActionRow(
+                EggVoteButton(egg.id, "up"),
+                EggVoteButton(egg.id, "down"),
+                discord.ui.Button(label=board_loc["jump_button"], url=jump_url),
+                EggReportButton(egg.id, send_loc["button"]["report"]),
+            )
+        )
 
 
 class EggLoop(LoopView):

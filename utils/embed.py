@@ -13,18 +13,24 @@ FOOTER_EMOJI = BRAND["emojis"]["footer"]
 
 CV2_TEXT_LIMIT = 4000
 EGG_STATS_COMPONENT_ID = 5000
+EGGBOARD_HEADER_COMPONENT_ID = 5001
+EGGBOARD_ACCENT_COLOR = 0x1ABC9C
+EGGBOARD_SECRET_ACCENT_COLOR = 0x00E5FF
 _VOTE_LINE_RE = re.compile(r"^(\*\s+\*\*.+?\*\*:\s*)-?\d+(\s*)$")
 
 
 def egg_title(egg, base: str) -> str:
+    badges: list[str] = []
+    if getattr(egg, "eggboard", False):
+        badges.append("🍳")
+    if getattr(egg, "secret", False):
+        badges.append("⭐")
     if egg.rating == Rating.EXPLICIT:
-        marker = "🌶️"
+        badges.append("🌶️")
     elif egg.rating == Rating.QUESTIONABLE:
-        marker = "⚠️"
-    else:
-        marker = ""
+        badges.append("⚠️")
 
-    return base + (" ⭐" if egg.secret else " ") + marker
+    return f"{base} {' '.join(badges)}" if badges else base
 
 
 def brand_embed(e: discord.Embed, lines: dict | None = None):
@@ -41,18 +47,36 @@ def brand_embed(e: discord.Embed, lines: dict | None = None):
 
 
 def get_egg_color(egg):
-    color = discord.Color.blurple()
-
     if egg.secret and egg.rating == Rating.EXPLICIT:
-        color = discord.Color.fuchsia()
-    elif egg.secret:
-        color = discord.Color.gold()
-    elif egg.rating == Rating.EXPLICIT:
-        color = discord.Color.red()
-    elif egg.rating == Rating.QUESTIONABLE:
-        color = discord.Color.orange()
+        return discord.Color.fuchsia()
+    if egg.secret and getattr(egg, "eggboard", False):
+        return discord.Color(EGGBOARD_SECRET_ACCENT_COLOR)
+    if egg.secret:
+        return discord.Color.gold()
+    if egg.rating == Rating.EXPLICIT:
+        return discord.Color.red()
+    if egg.rating == Rating.QUESTIONABLE:
+        return discord.Color.orange()
+    if getattr(egg, "eggboard", False):
+        return discord.Color(EGGBOARD_ACCENT_COLOR)
 
-    return color
+    return discord.Color.blurple()
+
+
+def update_card_title_for_egg(content: str, egg, base_title: str) -> str | None:
+    lines = content.splitlines()
+    new_heading = f"# {egg_title(egg, base_title)}"
+    for idx, line in enumerate(lines):
+        if line.startswith("# "):
+            if line == new_heading:
+                return None
+            lines[idx] = new_heading
+            return "\n".join(lines)
+    return None
+
+
+def eggboard_header_text(reaction_count: int, source_channel_id: int) -> str:
+    return f"🥚 **{reaction_count}** · <#{source_channel_id}>"
 
 
 def brand_header(lines: dict | None = None, title: str = "") -> str:
