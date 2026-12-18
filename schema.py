@@ -50,6 +50,7 @@ class Egg:
     media_url: str | None = None
     attach_hash: str | None = None
     attach_link: str | None = None
+    media_credit: str | None = None
     lang: str = "en"
     rating: Rating = Rating.SAFE
     secret: bool = False
@@ -61,6 +62,8 @@ class Egg:
     origin_invite: str | None = None
     collections_count: int = 0
     battle_wins_count: int = 0
+    battle_losses_count: int = 0
+    battle_ties_count: int = 0
     created_at: datetime | None = None
     edited_at: datetime | None = None
 
@@ -74,6 +77,7 @@ class Egg:
             media_url=data.get("media_url"),
             attach_hash=data.get("attach_hash"),
             attach_link=data.get("attach_link"),
+            media_credit=data.get("media_credit"),
             lang=data.get("lang") or "en",
             rating=Rating(data.get("rating", Rating.SAFE)),
             secret=bool(data.get("secret", False)),
@@ -85,6 +89,8 @@ class Egg:
             origin_invite=data.get("origin_invite"),
             collections_count=int(data.get("collections_count", 0)),
             battle_wins_count=int(data.get("battle_wins_count", 0)),
+            battle_losses_count=int(data.get("battle_losses_count", 0)),
+            battle_ties_count=int(data.get("battle_ties_count", 0)),
             created_at=_parse_dt(data.get("created_at")),
             edited_at=_parse_dt(data.get("edited_at")),
         )

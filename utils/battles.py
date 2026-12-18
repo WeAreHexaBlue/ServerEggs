@@ -14,16 +14,11 @@ async def battle_side(bot: commands.Bot, lines: dict, myloc: dict, egg, side: st
     header = embed.brand_header(lines, embed.egg_title(egg, myloc["eggn"].format(egg_id=egg.id, side=side)))
     footer = embed.brand_footer(lines)
 
-    description = embed.fit_text(egg.text, header, footer)
+    fields = [embed.egg_data_block(myloc, egg, creator, public=egg.creator_public, include_origin=False)]
 
-    body = [f"{header}\n\n{description}" if description else header]
+    description = embed.fit_text(egg.text, header, footer, *fields)
 
-    if creator is not None:
-        value = misc.format_user_display(creator, username=creator.name)
-    else:
-        value = myloc["unknown_creator"].format(user_id=egg.creator_id)
-
-    body.append(f"### {myloc['creator']}\n{value}")
+    body = [f"{header}\n\n{description}" if description else header, *fields]
 
     container = embed.egg_container(embed.get_egg_color(egg), body, media, lines=lines)
 

@@ -249,6 +249,7 @@ class ApiClient:
         text: str | None = None,
         file: discord.Attachment | None = None,
         link: str | None = None,
+        media_credit: str | None = None,
         rating: Rating | None = None,
         secret: bool | None = None,
         lang: str | None = None,
@@ -260,6 +261,7 @@ class ApiClient:
             "is_nsfw": is_nsfw,
             "text": text,
             "link": link,
+            "media_credit": media_credit,
             "rating": rating.value if isinstance(rating, Rating) else rating,
             "secret": secret,
             "lang": lang,
@@ -281,6 +283,8 @@ class ApiClient:
         has_text: bool = False,
         file: discord.Attachment | None = None,
         link: str | None = None,
+        media_credit: str | None = None,
+        has_media_credit: bool = False,
         rating: Rating | None = None,
         secret: bool | None = None,
         lang: str | None = None,
@@ -297,6 +301,8 @@ class ApiClient:
             fields["text"] = text
         if link is not None:
             fields["link"] = link
+        if has_media_credit or media_credit is not None:
+            fields["media_credit"] = media_credit
         if rating is not None:
             fields["rating"] = rating.value if isinstance(rating, Rating) else rating
         if secret is not None:

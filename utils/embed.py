@@ -92,31 +92,63 @@ def egg_container(color: discord.Color, body: list[str], media=None, lines: dict
     return container
 
 
-def egg_creator_block(myloc: dict, egg, creator, *, public=False, include_id=False) -> str:
+def egg_creator_value(myloc: dict, egg, creator, *, public=False, include_id=False) -> str:
     if creator is not None:
-        value = misc.format_user_display(
+        return misc.format_user_display(
             creator,
             username=creator.name if public or include_id else None,
             user_id=creator.id if include_id else None,
         )
-    else:
-        value = myloc["unknown_creator"].format(user_id=egg.creator_id or "")
 
-    return f"### {myloc['creator']}\n{value}"
+    return myloc["unknown_creator"].format(user_id=egg.creator_id or "")
 
 
-def egg_origin_block(myloc: dict, egg, origin) -> str:
-    if origin is None:
-        value = myloc["unknown_origin"].format(guild_id=egg.origin_id or "")
-    else:
-        parts = [f"**{myloc['origin_name']}**: {discord.utils.escape_markdown(origin.name)}"]
+def egg_data_block(
+    myloc: dict,
+    egg,
+    creator,
+    origin=None,
+    *,
+    public: bool = False,
+    include_id: bool = False,
+    include_origin: bool = True,
+) -> str:
+    creator_value = egg_creator_value(myloc, egg, creator, public=public, include_id=include_id)
+    lines = [
+        f"### {myloc['data_heading']}",
+        f"**{myloc['creator_label']}**: {creator_value}",
+    ]
 
-        if egg.origin_description:
-            parts.append(f"**{myloc['origin_desc']}**: {egg.origin_description}")
+    if include_origin:
+        if origin is None:
+            lines.append(f"**{myloc['server_label']}**: {myloc['unknown_origin'].format(guild_id=egg.origin_id or '')}")
+        else:
+            lines.append(f"**{myloc['server_label']}**:")
+            lines.append(f"- **{myloc['origin_name']}**: {discord.utils.escape_markdown(origin.name)}")
+            if egg.origin_description:
+                lines.append(f"- **{myloc['origin_desc']}**: {egg.origin_description}")
 
-        value = "\n".join(parts)
+    if getattr(egg, "media_credit", None):
+        if include_origin:
+            lines.append("")
+        lines.append(f"**{myloc['media_credit']}**: {egg.media_credit}")
 
-    return f"### {myloc['origin']}\n{value}"
+    return "\n".join(lines)
+
+
+def egg_stats_block(myloc: dict, egg, *, collected: bool = False) -> str:
+    collections_line = f"* **{myloc['collections_label']}**: {egg.collections_count}"
+    if collected:
+        collections_line += f" {myloc['new_to_you']}"
+
+    battles_record = myloc["battles_record"].format(
+        wins=egg.battle_wins_count,
+        losses=egg.battle_losses_count,
+        ties=egg.battle_ties_count,
+    )
+    battles_line = f"* **{myloc['battles_label']}**: {battles_record}"
+
+    return "\n".join([f"### {myloc['stats_heading']}", collections_line, battles_line])
 
 
 async def get_egg_layout(
@@ -140,17 +172,20 @@ async def get_egg_layout(
 
     media, sfile, extrafile, extralink = await attach.get_media(egg, bot)
 
-    collections = egg.collections_count
-    wins = egg.battle_wins_count
-
     fields = [
-        egg_creator_block(myloc, egg, creator, public=egg.creator_public, include_id=include_id)
+        egg_data_block(
+            myloc,
+            egg,
+            creator,
+            origin,
+            public=egg.creator_public,
+            include_id=include_id,
+            include_origin=not created,
+        )
     ]
 
     if not created:
-        fields.append(egg_origin_block(myloc, egg, origin))
-        fields.append(f"### {myloc['collection_status']}\n{myloc['collected'].format(egg_id=egg.id, count=collections) if collected else myloc['collections'].format(egg_id=egg.id, count=collections)}")
-        fields.append(f"### {myloc['battle_wins']}\n{myloc['wins'].format(egg_id=egg.id, count=wins)}")
+        fields.append(egg_stats_block(myloc, egg, collected=collected))
 
     if title is None:
         title = egg_title(egg, myloc["eggn"].format(egg_id=egg.id))
