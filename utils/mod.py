@@ -14,14 +14,28 @@ def developer_guild() -> discord.Object | None:
     except ValueError:
         return None
 
-async def is_global_mod(bot, user_id: int) -> bool:
-    devguild = bot.get_guild(int(os.getenv("DEVELOPER_GUILD_ID")))
 
+def _env_int(name: str) -> int | None:
+    raw = os.getenv(name)
+    if not raw:
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
+async def is_global_mod(bot, user_id: int) -> bool:
+    dev_guild_id = _env_int("DEVELOPER_GUILD_ID")
+    mod_role_id = _env_int("MOD_ROLE_ID")
+    if dev_guild_id is None or mod_role_id is None:
+        return False
+
+    devguild = bot.get_guild(dev_guild_id)
     if devguild is None:
         return False
 
-    modrole = devguild.get_role(int(os.getenv("MOD_ROLE_ID")))
-
+    modrole = devguild.get_role(mod_role_id)
     if modrole is None:
         return False
 

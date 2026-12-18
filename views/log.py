@@ -1,70 +1,107 @@
+import re
+
 import discord
-from discord.ext import commands
 
 import utils
+from utils.api import ApiError
 
-from .base import (
-    ExtraAttachmentButton,
-    LangModal,
-    RatingModal,
-    action_button,
-    text_view,
-)
+from .base import LangModal, RatingModal, text_view
 from .eggs import ReportEgg
 
 
-class ModLogActions(discord.ui.LayoutView):
-    def __init__(self, bot: commands.Bot, lines: dict, egg, formats: dict, container: discord.ui.Container, file=None, link=None):
-        super().__init__(timeout=None)
+def _deleted_text(ctx: discord.Interaction, myloc: dict, egg_id: int) -> str:
+    deleted_line = myloc["deleted"].format(egg_id=egg_id)
+    if ctx.message and ctx.message.components:
+        intro = getattr(ctx.message.components[0], "content", None)
+        if intro:
+            return f"~~{intro}~~\n{deleted_line}"
+    return deleted_line
 
-        self.bot = bot
-        self.lines = lines
-        self.myloc = bot.get_lines("log", lines)
-        self.egg = egg
-        self.formats = formats
 
-        self.add_item(discord.ui.TextDisplay(self.myloc["log"].format(**self.formats)))
-        self.add_item(container)
+class ModLogActionButton(
+    discord.ui.DynamicItem[discord.ui.Button],
+    template=r"seggs:modlog:(?P<action>rating|lang|delete|report):(?P<egg_id>\d+)",
+):
+    def __init__(
+        self,
+        action: str,
+        egg_id: int,
+        label: str = "Action",
+        *,
+        style: discord.ButtonStyle = discord.ButtonStyle.primary,
+    ):
+        self.action = action
+        self.egg_id = egg_id
+        super().__init__(
+            discord.ui.Button(
+                label=label,
+                style=style,
+                custom_id=f"seggs:modlog:{action}:{egg_id}",
+            )
+        )
 
-        if file or link:
-            self.add_item(discord.ui.ActionRow(ExtraAttachmentButton(
-                self.myloc["show_extra_attachment"],
-                style=discord.ButtonStyle.primary,
-                file=file,
-                link=link
-            )))
+    @classmethod
+    async def from_custom_id(
+        cls,
+        interaction: discord.Interaction,
+        item: discord.ui.Button,
+        match: re.Match[str],
+    ):
+        return cls(
+            match["action"],
+            int(match["egg_id"]),
+            label=item.label or match["action"],
+            style=item.style,
+        )
 
-        self.add_item(discord.ui.ActionRow(
-            action_button(self.myloc["change_rating"], discord.ButtonStyle.primary, self.change_rating),
-            action_button(self.myloc["change_lang"], discord.ButtonStyle.primary, self.change_language),
-            action_button(self.myloc["delete"], discord.ButtonStyle.danger, self.delete),
-            action_button(self.myloc["report"], discord.ButtonStyle.danger, self.report),
-        ))
+    async def callback(self, ctx: discord.Interaction):
+        lines, myloc = await ctx.client.get_section(ctx, "log")
 
-    async def interaction_check(self, ctx: discord.Interaction):
         if not ctx.permissions.manage_guild:
-            await ctx.response.send_message(self.myloc["not_allowed"], ephemeral=True)
-            return False
+            await ctx.response.send_message(myloc["not_allowed"], ephemeral=True)
+            return
 
-        if utils.egg_is_deleted(self.egg.id):
-            await ctx.response.edit_message(attachments=[], view=text_view(self.myloc["afterdel"].format(**self.formats)))
-            return False
+        if self.action == "report":
+            await ctx.response.send_modal(ReportEgg(ctx.client, lines, self.egg_id, False))
+            return
 
-        return True
+        if self.action == "delete":
+            await ctx.response.defer(ephemeral=True)
 
-    async def change_rating(self, ctx: discord.Interaction):
-        await ctx.response.send_modal(RatingModal(self.bot.get_lines("rating", self.lines), self.egg))
+            try:
+                deleted = await utils.egg_delete(
+                    ctx.client,
+                    self.egg_id,
+                    actor_id=ctx.user.id,
+                    can_manage=True,
+                )
+            except ApiError as err:
+                await ctx.followup.send(err.message, ephemeral=True)
+                return
 
-    async def change_language(self, ctx: discord.Interaction):
-        await ctx.response.send_modal(LangModal(self.bot, self.bot.get_lines("lang", self.lines), self.egg))
+            if ctx.message is not None:
+                try:
+                    await ctx.message.edit(attachments=[], view=text_view(_deleted_text(ctx, myloc, self.egg_id)))
+                except discord.HTTPException:
+                    pass
 
-    async def delete(self, ctx: discord.Interaction):
-        await ctx.response.defer(ephemeral=True)
+            if deleted:
+                await ctx.followup.send(myloc["deleted"].format(egg_id=self.egg_id), ephemeral=True)
+            else:
+                not_found = ctx.client.get_lines("common/not_found", lines).format(egg_id=self.egg_id)
+                await ctx.followup.send(not_found, ephemeral=True)
+            return
 
-        await ctx.edit_original_response(attachments=[], view=text_view(self.myloc["afterdel"].format(**self.formats)))
+        try:
+            egg = await ctx.client.api.get_egg(self.egg_id)
+        except ApiError as err:
+            if err.status == 404:
+                await ctx.response.edit_message(attachments=[], view=text_view(_deleted_text(ctx, myloc, self.egg_id)))
+            else:
+                await ctx.response.send_message(err.message, ephemeral=True)
+            return
 
-        await ctx.followup.send(self.myloc["deleted"].format(egg_id=self.egg.id), ephemeral=True)
-        await utils.egg_delete(self.egg)
-
-    async def report(self, ctx: discord.Interaction):
-        await ctx.response.send_modal(ReportEgg(self.bot, self.lines, self.egg, False))
+        if self.action == "rating":
+            await ctx.response.send_modal(RatingModal(ctx.client, ctx.client.get_lines("rating", lines), egg))
+        elif self.action == "lang":
+            await ctx.response.send_modal(LangModal(ctx.client, ctx.client.get_lines("lang", lines), egg))

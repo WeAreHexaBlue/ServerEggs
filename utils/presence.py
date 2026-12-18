@@ -7,13 +7,15 @@ from jishaku.repl import AsyncCodeExecutor, Scope, wrap_code
 def validate_presence(code: str) -> None:
     wrap_code(code)
 
+
 def executor(bot, code: str) -> AsyncCodeExecutor:
     return AsyncCodeExecutor(
         code,
         scope=Scope(),
-        arg_dict={"_bot": bot},
+        arg_dict={"_bot": bot, "_api": bot.api},
         loop=asyncio.get_running_loop(),
     )
+
 
 async def run_code(bot, code: str) -> str:
     async def execute() -> str:
@@ -24,6 +26,7 @@ async def run_code(bot, code: str) -> str:
         return str(result)
 
     return await asyncio.wait_for(execute(), 10)
+
 
 async def run_presence(bot, presence) -> str:
     if not presence.code:
