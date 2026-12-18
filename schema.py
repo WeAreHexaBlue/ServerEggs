@@ -42,6 +42,33 @@ def _parse_dt(value: str | datetime | None) -> datetime | None:
 
 
 @dataclass
+class EmbedPreview:
+    url: str
+    title: str | None = None
+    description: str | None = None
+    site_name: str | None = None
+    author_name: str | None = None
+    thumbnail_url: str | None = None
+    direct_media_url: str | None = None
+    fetched_at: str | None = None
+    failed: bool = False
+
+    @classmethod
+    def from_api(cls, data: dict) -> "EmbedPreview":
+        return cls(
+            url=str(data.get("url") or ""),
+            title=data.get("title"),
+            description=data.get("description"),
+            site_name=data.get("site_name"),
+            author_name=data.get("author_name"),
+            thumbnail_url=data.get("thumbnail_url"),
+            direct_media_url=data.get("direct_media_url"),
+            fetched_at=data.get("fetched_at"),
+            failed=bool(data.get("failed", False)),
+        )
+
+
+@dataclass
 class Egg:
     id: int
     text: str | None = None
@@ -51,6 +78,7 @@ class Egg:
     attach_hash: str | None = None
     attach_link: str | None = None
     media_credit: str | None = None
+    embed_preview: EmbedPreview | None = None
     lang: str = "en"
     rating: Rating = Rating.SAFE
     secret: bool = False
@@ -78,6 +106,7 @@ class Egg:
             attach_hash=data.get("attach_hash"),
             attach_link=data.get("attach_link"),
             media_credit=data.get("media_credit"),
+            embed_preview=EmbedPreview.from_api(data["embed_preview"]) if data.get("embed_preview") else None,
             lang=data.get("lang") or "en",
             rating=Rating(data.get("rating", Rating.SAFE)),
             secret=bool(data.get("secret", False)),

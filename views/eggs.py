@@ -8,7 +8,7 @@ import utils
 from schema import Rating
 from utils.api import ApiError
 
-from .base import ExtraAttachmentButton, LoopView, action_button, text_view
+from .base import LoopView, action_button, text_view
 
 
 class EggReportButton(
@@ -53,15 +53,10 @@ class EggReportButton(
 
 
 class CreateEgg(discord.ui.LayoutView):
-    def __init__(self, myloc: dict, egg_id: int, container: discord.ui.Container, file=None, link=None):
+    def __init__(self, container: discord.ui.Container):
         super().__init__(timeout=None)
 
         self.add_item(container)
-
-        if file or link:
-            self.add_item(discord.ui.ActionRow(
-                ExtraAttachmentButton(egg_id, myloc["show_extra_attachment"], file=file, link=link)
-            ))
 
 
 class PreEggify(discord.ui.View):
@@ -193,7 +188,7 @@ class Eggify(discord.ui.Modal):
 
 
 class GetEgg(discord.ui.LayoutView):
-    def __init__(self, bot: commands.Bot, lines: dict, egg, guild, creator: discord.User | None, container: discord.ui.Container, file=None, link=None):
+    def __init__(self, bot: commands.Bot, lines: dict, egg, guild, creator: discord.User | None, container: discord.ui.Container):
         super().__init__(timeout=None)
 
         self.bot = bot
@@ -201,17 +196,7 @@ class GetEgg(discord.ui.LayoutView):
         self.myloc = bot.get_lines("eggs/send", lines)
         self.egg = egg
 
-        buttons = []
-
-        if file or link:
-            buttons.append(ExtraAttachmentButton(
-                egg.id,
-                self.myloc["button"]["show_extra_attachment"],
-                file=file,
-                link=link,
-            ))
-
-        buttons.append(EggReportButton(egg.id, self.myloc["button"]["report"]))
+        buttons = [EggReportButton(egg.id, self.myloc["button"]["report"])]
 
         origin_invite = egg.origin_invite if egg.origin_id else None
 
@@ -248,28 +233,16 @@ class EggLoop(LoopView):
 
     async def refresh(self) -> discord.File | None:
         egg = self.items[0]
-        container, sfile, vfile, vlink = await utils.get_egg_layout(self.bot, self.lines, egg)
+        container, sfile = await utils.get_egg_layout(self.bot, self.lines, egg)
 
         self.sfile = sfile
 
         self.reset_children()
 
         prev, next_btn = self.pager_buttons()
-        buttons = [prev]
-
-        if vfile or vlink:
-            buttons.append(ExtraAttachmentButton(
-                egg.id,
-                self.myloc["show_extra_attachment"],
-                style=discord.ButtonStyle.secondary,
-                file=vfile,
-                link=vlink,
-            ))
-
-        buttons.append(next_btn)
 
         self.add_item(container)
-        self.add_item(discord.ui.ActionRow(*buttons))
+        self.add_item(discord.ui.ActionRow(prev, next_btn))
 
         return sfile
 
@@ -285,25 +258,17 @@ class EggLoop(LoopView):
 
 
 class DeleteEgg(discord.ui.LayoutView):
-    def __init__(self, bot: commands.Bot, lines: dict, egg, container: discord.ui.Container, file=None, link=None):
+    def __init__(self, bot: commands.Bot, lines: dict, egg, container: discord.ui.Container):
         super().__init__(timeout=60)
 
         self.bot = bot
         self.myloc = bot.get_lines("eggs/delete", lines)
         self.egg = egg
 
-        buttons = [action_button(self.myloc["confirm"], discord.ButtonStyle.danger, self.confirm)]
-
-        if file or link:
-            buttons.append(ExtraAttachmentButton(
-                egg.id,
-                self.myloc["show_extra_attachment"],
-                style=discord.ButtonStyle.secondary,
-                file=file,
-                link=link,
-            ))
-
-        buttons.append(action_button(self.myloc["cancel"], discord.ButtonStyle.secondary, self.cancel))
+        buttons = [
+            action_button(self.myloc["confirm"], discord.ButtonStyle.danger, self.confirm),
+            action_button(self.myloc["cancel"], discord.ButtonStyle.secondary, self.cancel),
+        ]
 
         self.add_item(container)
         self.add_item(discord.ui.ActionRow(*buttons))
@@ -339,7 +304,7 @@ class DeleteEgg(discord.ui.LayoutView):
 
 
 class PreReportEgg(discord.ui.LayoutView):
-    def __init__(self, bot: commands.Bot, lines: dict, egg, container: discord.ui.Container, file=None, link=None):
+    def __init__(self, bot: commands.Bot, lines: dict, egg, container: discord.ui.Container):
         super().__init__(timeout=60)
 
         self.bot = bot
@@ -347,18 +312,10 @@ class PreReportEgg(discord.ui.LayoutView):
         self.myloc = bot.get_lines("eggs/report", lines)
         self.egg = egg
 
-        buttons = [action_button(self.myloc["confirm"], discord.ButtonStyle.danger, self.confirm)]
-
-        if file or link:
-            buttons.append(ExtraAttachmentButton(
-                egg.id,
-                self.myloc["show_extra_attachment"],
-                style=discord.ButtonStyle.secondary,
-                file=file,
-                link=link,
-            ))
-
-        buttons.append(action_button(self.myloc["cancel"], discord.ButtonStyle.secondary, self.cancel))
+        buttons = [
+            action_button(self.myloc["confirm"], discord.ButtonStyle.danger, self.confirm),
+            action_button(self.myloc["cancel"], discord.ButtonStyle.secondary, self.cancel),
+        ]
 
         self.add_item(container)
         self.add_item(discord.ui.ActionRow(*buttons))

@@ -1,7 +1,7 @@
 import discord
 from discord.ext import commands
 
-from schema import Rating
+from schema import EmbedPreview, Rating
 
 from . import attach, misc
 from .i18n import BRAND, brand_values, icon_url
@@ -78,11 +78,80 @@ def fit_text(description: str | None, *fixed: str) -> str | None:
     return description[:budget] + "…"
 
 
-def egg_container(color: discord.Color, body: list[str], media=None, lines: dict | None = None) -> discord.ui.Container:
+def escape_markdown_link_label(text: str) -> str:
+    return discord.utils.escape_markdown(text).replace("[", "\\[").replace("]", "\\]")
+
+
+def escape_markdown_link_url(url: str) -> str:
+    return url.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
+
+
+def build_link_preview_items(
+    myloc: dict,
+    url: str,
+    preview: EmbedPreview | None,
+) -> tuple[list[discord.ui.Item], str]:
+    preview_lines: list[str] = []
+
+    raw_title = (preview.title if preview and preview.title else None) or attach.normalize_host(url) or url
+    author = " ".join(preview.author_name.split()).strip() if preview and preview.author_name else None
+    if author == "@":
+        author = None
+    author_needle = author.lstrip("@").lower() if author else ""
+    include_author = bool(author and author_needle and author_needle not in raw_title.lower())
+
+    meta_parts: list[str] = []
+    if preview and preview.site_name:
+        meta_parts.append(f"**{discord.utils.escape_markdown(preview.site_name)}**")
+    if include_author and author:
+        meta_parts.append(discord.utils.escape_markdown(author))
+    if meta_parts:
+        preview_lines.append(f"-# {' · '.join(meta_parts)}")
+
+    title_link = f"**[{escape_markdown_link_label(raw_title)}]({escape_markdown_link_url(url)})**"
+    preview_lines.append(title_link)
+
+    if preview and preview.description:
+        desc = " ".join(preview.description.split())
+        if len(desc) > 160:
+            desc = f"{desc[:159]}…"
+        if desc and desc != preview.title:
+            preview_lines.append(f"-# {discord.utils.escape_markdown(desc)}")
+
+    text = "\n".join(preview_lines)
+    items: list[discord.ui.Item] = [
+        discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small)
+    ]
+
+    if len(url) <= 512:
+        items.append(
+            discord.ui.Section(
+                discord.ui.TextDisplay(text),
+                accessory=discord.ui.Button(label=myloc["open_link"], url=url),
+            )
+        )
+    else:
+        items.append(discord.ui.TextDisplay(text))
+
+    return items, text
+
+
+def egg_container(
+    color: discord.Color,
+    body: list[str],
+    media=None,
+    *,
+    preview_items: list[discord.ui.Item] | None = None,
+    lines: dict | None = None,
+) -> discord.ui.Container:
     container = discord.ui.Container(accent_color=color)
 
     for text in body:
         container.add_item(discord.ui.TextDisplay(text))
+
+    if preview_items:
+        for item in preview_items:
+            container.add_item(item)
 
     if media is not None:
         container.add_item(discord.ui.MediaGallery(media))
@@ -162,7 +231,7 @@ async def get_egg_layout(
     title: str | None = None,
     created: bool = False,
     intro: str | None = None
-) -> tuple[discord.ui.Container, discord.File | None, str | None, str | None]:
+) -> tuple[discord.ui.Container, discord.File | None]:
     myloc = bot.get_lines("eggs/send", lines)
 
     if creator is None:
@@ -170,7 +239,7 @@ async def get_egg_layout(
 
     origin = bot.get_guild(egg.origin_id) if egg.origin_id else None
 
-    media, sfile, extrafile, extralink = await attach.get_media(egg, bot)
+    media, sfile, link_preview = await attach.get_media(egg, bot)
 
     fields = [
         egg_data_block(
@@ -187,15 +256,30 @@ async def get_egg_layout(
     if not created:
         fields.append(egg_stats_block(myloc, egg, collected=collected))
 
+    preview_items = None
+    fixed_texts = [*([intro] if intro else []), *fields]
+    if link_preview is not None:
+        preview_items, preview_text = build_link_preview_items(myloc, *link_preview)
+        fixed_texts.append(preview_text)
+
     if title is None:
         title = egg_title(egg, myloc["eggn"].format(egg_id=egg.id))
 
     header = brand_header(lines, title)
     footer = brand_footer(lines)
 
-    description = fit_text(egg.text, header, footer, *([intro] if intro else []), *fields)
+    description = fit_text(egg.text, header, footer, *fixed_texts)
 
     body = [intro] if intro else []
     body += [f"{header}\n\n{description}" if description else header, *fields]
 
-    return egg_container(get_egg_color(egg), body, media, lines=lines), sfile, extrafile, extralink
+    return (
+        egg_container(
+            get_egg_color(egg),
+            body,
+            media,
+            preview_items=preview_items,
+            lines=lines,
+        ),
+        sfile,
+    )

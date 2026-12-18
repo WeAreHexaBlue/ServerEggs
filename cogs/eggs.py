@@ -192,7 +192,7 @@ class Eggs(commands.Cog):
             await processing.edit(content=self._format_create_edit_error(myloc, err, fallback_id=id))
             return
 
-        container, resfile, vfile, vlink = await utils.get_egg_layout(
+        container, resfile = await utils.get_egg_layout(
             self.bot,
             lines,
             egg,
@@ -206,7 +206,7 @@ class Eggs(commands.Cog):
         await processing.edit(
             content=None,
             attachments=[resfile] if resfile else [],
-            view=views.CreateEgg(myloc, egg.id, container, vfile, vlink),
+            view=views.CreateEgg(container),
         )
 
     @create_command("create")
@@ -258,11 +258,11 @@ class Eggs(commands.Cog):
     async def send_egg(self, ctx: discord.Interaction, lines: dict, egg, guild, *, collected: bool = False):
         creator = await utils.get_or_fetch_user(self.bot, egg.creator_id)
 
-        container, sfile, vfile, vlink = await utils.get_egg_layout(self.bot, lines, egg, creator, collected)
+        container, sfile = await utils.get_egg_layout(self.bot, lines, egg, creator, collected)
 
         await ctx.followup.send(
             file=sfile or discord.utils.MISSING,
-            view=views.GetEgg(self.bot, lines, egg, guild, creator, container, vfile, vlink),
+            view=views.GetEgg(self.bot, lines, egg, guild, creator, container),
         )
 
     async def send(self, ctx: discord.Interaction, id: int | None, rating: Rating | None):
@@ -407,11 +407,11 @@ class Eggs(commands.Cog):
             await ctx.followup.send(myloc["cannot"], ephemeral=True)
             return
 
-        container, sfile, vfile, vlink = await utils.get_egg_layout(self.bot, lines, egg)
+        container, sfile = await utils.get_egg_layout(self.bot, lines, egg)
 
         await ctx.followup.send(
             file=sfile or discord.utils.MISSING,
-            view=view_class(self.bot, lines, egg, container, vfile, vlink),
+            view=view_class(self.bot, lines, egg, container),
             ephemeral=True,
         )
 

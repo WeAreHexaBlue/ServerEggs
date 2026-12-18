@@ -7,7 +7,6 @@ from .mod import *
 from .supporter import *
 
 PERSISTENT_DYNAMIC_ITEMS = (
-    ExtraAttachmentButton,
     EggReportButton,
     BattleVoteButton,
     ModLogActionButton,

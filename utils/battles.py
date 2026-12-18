@@ -9,24 +9,34 @@ from . import attach, embed, i18n, log, misc
 async def battle_side(bot: commands.Bot, lines: dict, myloc: dict, egg, side: str) -> dict:
     creator = await misc.get_or_fetch_user(bot, egg.creator_id)
 
-    media, sfile, extrafile, extralink = await attach.get_media(egg, bot)
+    media, sfile, link_preview = await attach.get_media(egg, bot)
 
     header = embed.brand_header(lines, embed.egg_title(egg, myloc["eggn"].format(egg_id=egg.id, side=side)))
     footer = embed.brand_footer(lines)
 
     fields = [embed.egg_data_block(myloc, egg, creator, public=egg.creator_public, include_origin=False)]
 
-    description = embed.fit_text(egg.text, header, footer, *fields)
+    preview_items = None
+    fixed_texts = list(fields)
+    if link_preview is not None:
+        preview_items, preview_text = embed.build_link_preview_items(myloc, *link_preview)
+        fixed_texts.append(preview_text)
+
+    description = embed.fit_text(egg.text, header, footer, *fixed_texts)
 
     body = [f"{header}\n\n{description}" if description else header, *fields]
 
-    container = embed.egg_container(embed.get_egg_color(egg), body, media, lines=lines)
+    container = embed.egg_container(
+        embed.get_egg_color(egg),
+        body,
+        media,
+        preview_items=preview_items,
+        lines=lines,
+    )
 
     return {
         "container": container,
         "sfile": sfile,
-        "vfile": extrafile,
-        "vlink": extralink,
     }
 
 

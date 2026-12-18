@@ -45,48 +45,39 @@ def get_content_type(file: discord.Attachment | str) -> str | None:
 
 async def get_media(egg, bot):
     if egg.media_filename:
-        kind = get_content_type(egg.media_filename)
-
-        if kind in ("image", "video"):
-            try:
-                raw = await bot.api.download_media(egg.media_filename)
-            except (api.ApiError, aiohttp.ClientError, TimeoutError) as e:
-                await log.log_error(bot, f"ERROR: Failed to fetch media {egg.media_filename}: {e}")
-                return None, None, None, None
-
-            item = discord.MediaGalleryItem(media=f"attachment://{egg.media_filename}")
-            return item, discord.File(io.BytesIO(raw), filename=egg.media_filename), None, None
-
-        return None, None, egg.media_filename, None
-    elif getattr(egg, "attach_link", None) and egg.attach_link.startswith(("http://", "https://")):
-        if get_content_type(egg.attach_link) in ("image", "video"):
-            return discord.MediaGalleryItem(media=egg.attach_link), None, None, None
-
-        return None, None, None, egg.attach_link
-
-    return None, None, None, None
-
-
-async def send_extra(ctx: discord.Interaction, bot, media_filename: str | None, link: str | None):
-    if not ctx.response.is_done():
-        await ctx.response.defer(ephemeral=True)
-
-    extra = None
-    if media_filename:
         try:
-            raw = await bot.api.download_media(media_filename)
-            extra = discord.File(io.BytesIO(raw), filename=media_filename)
+            raw = await bot.api.download_media(egg.media_filename)
         except (api.ApiError, aiohttp.ClientError, TimeoutError) as e:
-            await log.log_error(bot, f"ERROR: Failed to fetch extra media {media_filename}: {e}")
-            if not link:
-                await ctx.followup.send("Failed to fetch extra attachment.", ephemeral=True)
-                return
+            await log.log_error(bot, f"ERROR: Failed to fetch media {egg.media_filename}: {e}")
+            return None, None, None
 
-    await ctx.followup.send(
-        content=link or discord.utils.MISSING,
-        file=extra or discord.utils.MISSING,
-        ephemeral=True,
-    )
+        item = discord.MediaGalleryItem(media=f"attachment://{egg.media_filename}")
+        return item, discord.File(io.BytesIO(raw), filename=egg.media_filename), None
+
+    if getattr(egg, "attach_link", None) and egg.attach_link.startswith(("http://", "https://")):
+        if get_content_type(egg.attach_link) in ("image", "video"):
+            return discord.MediaGalleryItem(media=egg.attach_link), None, None
+
+        existing_preview = getattr(egg, "embed_preview", None)
+        if (existing_preview is None or getattr(existing_preview, "failed", False)) and getattr(
+            bot, "api", None
+        ) is not None:
+            try:
+                refreshed = await bot.api.fetch_egg_preview(egg.id)
+                egg.embed_preview = refreshed.embed_preview
+            except (api.ApiError, aiohttp.ClientError, TimeoutError):
+                pass
+
+        preview = getattr(egg, "embed_preview", None)
+        media_url = (preview.direct_media_url or preview.thumbnail_url) if preview else None
+        media = (
+            discord.MediaGalleryItem(media=media_url)
+            if media_url and media_url.startswith(("http://", "https://"))
+            else None
+        )
+        return media, None, (egg.attach_link, preview)
+
+    return None, None, None
 
 
 def normalize_host(value: str) -> str:

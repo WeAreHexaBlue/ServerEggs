@@ -1,5 +1,4 @@
 import collections
-import re
 
 import discord
 
@@ -55,71 +54,6 @@ class LoopView(discord.ui.LayoutView):
 
     async def respond(self, ctx: discord.Interaction):
         raise NotImplementedError
-
-
-class ExtraAttachmentButton(
-    discord.ui.DynamicItem[discord.ui.Button],
-    template=r"seggs:egg:extra:(?P<egg_id>\d+)",
-):
-    def __init__(
-        self,
-        egg_id: int,
-        label: str = "Show Extra Attachment",
-        *,
-        style: discord.ButtonStyle = discord.ButtonStyle.primary,
-        file: str | None = None,
-        link: str | None = None,
-    ):
-        self.egg_id = egg_id
-        self.extrafile = file
-        self.extralink = link
-        super().__init__(
-            discord.ui.Button(
-                label=label,
-                style=style,
-                custom_id=f"seggs:egg:extra:{egg_id}",
-            )
-        )
-
-    @classmethod
-    async def from_custom_id(
-        cls,
-        interaction: discord.Interaction,
-        item: discord.ui.Button,
-        match: re.Match[str],
-    ):
-        return cls(
-            int(match["egg_id"]),
-            label=item.label or "Show Extra Attachment",
-            style=item.style,
-        )
-
-    async def callback(self, ctx: discord.Interaction):
-        if not await utils.ensure_not_ratelimited(ctx, "interact"):
-            return
-
-        await ctx.response.defer(ephemeral=True)
-
-        media_filename = self.extrafile
-        link = self.extralink
-
-        if not media_filename and not link:
-            try:
-                egg = await ctx.client.api.get_egg(self.egg_id)
-            except ApiError as err:
-                await ctx.followup.send(err.message, ephemeral=True)
-                return
-
-            if egg.media_filename and utils.get_content_type(egg.media_filename) not in ("image", "video"):
-                media_filename = egg.media_filename
-            if egg.attach_link and utils.get_content_type(egg.attach_link) not in ("image", "video"):
-                link = egg.attach_link
-
-        if not media_filename and not link:
-            await ctx.followup.send("No extra attachment found.", ephemeral=True)
-            return
-
-        await utils.send_extra(ctx, ctx.client, media_filename, link)
 
 
 def action_button(label: str, style, callback) -> discord.ui.Button:

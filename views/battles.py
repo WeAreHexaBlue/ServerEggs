@@ -6,8 +6,6 @@ from discord.ext import commands
 import utils
 from utils.api import ApiError
 
-from .base import ExtraAttachmentButton
-
 
 class BattleVoteButton(
     discord.ui.DynamicItem[discord.ui.Button],
@@ -111,21 +109,6 @@ class BattleView(discord.ui.LayoutView):
         self.battle = battle
         self.sides = sides
 
-        extras = []
-        side_eggs = (battle.egg_a_id, battle.egg_b_id)
-        for side_index, side_name in ((0, "A"), (1, "B")):
-            side = self.sides[side_index]
-            egg_id = side_eggs[side_index]
-
-            if egg_id is not None and (side["vfile"] or side["vlink"]):
-                extras.append(ExtraAttachmentButton(
-                    egg_id,
-                    self.myloc["show"].format(side=side_name),
-                    style=discord.ButtonStyle.secondary,
-                    file=side["vfile"],
-                    link=side["vlink"],
-                ))
-
         self.add_item(discord.ui.TextDisplay(intro))
         self.add_item(sides[0]["container"])
         self.add_item(sides[1]["container"])
@@ -134,9 +117,6 @@ class BattleView(discord.ui.LayoutView):
         self.vote_b_button = BattleVoteButton(battle.id, 1, self.myloc["vote"].format(side="B"))
 
         self.add_item(discord.ui.ActionRow(self.vote_a_button, self.vote_b_button))
-
-        if extras:
-            self.add_item(discord.ui.ActionRow(*extras))
 
 
 class ChallengeView(discord.ui.View):
