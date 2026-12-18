@@ -198,8 +198,6 @@ def egg_data_block(
                 lines.append(f"- **{myloc['origin_desc']}**: {egg.origin_description}")
 
     if getattr(egg, "media_credit", None):
-        if include_origin:
-            lines.append("")
         lines.append(f"**{myloc['media_credit']}**: {egg.media_credit}")
 
     return "\n".join(lines)

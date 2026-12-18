@@ -57,7 +57,7 @@ def prune(key: tuple[str, str, str], window: int, now: float) -> collections.deq
 
     return dq
 
-def check_and_consume(user_id: int, guild_id: int | None, tier: str, is_supporter: bool = False) -> tuple[bool, float, str]:
+def check(user_id: int, guild_id: int | None, tier: str, is_supporter: bool = False) -> tuple[bool, float, str]:
     limits = LIMITS[tier]
     now = time.monotonic()
 
@@ -74,7 +74,16 @@ def check_and_consume(user_id: int, guild_id: int | None, tier: str, is_supporte
         if len(guild_dq) >= guild_max:
             return False, max(0.0, guild_dq[0] + guild_window - now), "guild"
 
-    user_dq.append(now)
+    return True, 0.0, ""
+
+
+def check_and_consume(user_id: int, guild_id: int | None, tier: str, is_supporter: bool = False) -> tuple[bool, float, str]:
+    allowed, retry_after, scope = check(user_id, guild_id, tier, is_supporter=is_supporter)
+    if not allowed:
+        return False, retry_after, scope
+
+    now = time.monotonic()
+    buckets[("user", str(user_id), tier)].append(now)
     if guild_id is not None:
         buckets[("guild", str(guild_id), tier)].append(now)
     return True, 0.0, ""
@@ -118,6 +127,20 @@ async def consume(ctx: discord.Interaction, tier: str) -> tuple[bool, float, str
 
     guild_id = ctx.guild.id if ctx.guild else None
     return check_and_consume(ctx.user.id, guild_id, tier, is_supporter=await sku.is_ctx_supporter(ctx))
+
+async def ensure_not_ratelimited_peek(ctx: discord.Interaction, tier: str) -> bool:
+    if await is_bypassed(ctx.client, ctx.user.id):
+        return True
+
+    guild_id = ctx.guild.id if ctx.guild else None
+    is_supporter = await sku.is_ctx_supporter(ctx)
+    allowed, retry_after, _ = check(ctx.user.id, guild_id, tier, is_supporter=is_supporter)
+    if not allowed:
+        await send_ratelimited(ctx, retry_after)
+        return False
+
+    return True
+
 
 async def ensure_not_ratelimited(ctx: discord.Interaction, tier: str) -> bool:
     allowed, retry_after, _ = await consume(ctx, tier)
