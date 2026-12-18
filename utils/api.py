@@ -207,7 +207,7 @@ class ApiClient:
         *,
         board_message_id: int | None = None,
         reaction_count: int | None = None,
-    ) -> EggboardEntry:
+    ) -> tuple[EggboardEntry, Egg | None, bool]:
         body: dict = {}
         if board_message_id is not None:
             body["board_message_id"] = str(board_message_id)
@@ -219,7 +219,12 @@ class ApiClient:
             f"/api/v1/guilds/{guild_id}/eggboard/{source_message_id}",
             json=body,
         )
-        return EggboardEntry.from_api(payload["entry"])
+        egg_data = payload.get("egg")
+        return (
+            EggboardEntry.from_api(payload["entry"]),
+            Egg.from_api(egg_data) if egg_data else None,
+            bool(payload.get("promoted_secret", False)),
+        )
 
     # Users
     async def get_user(self, user_id: int, *, ensure: bool = False) -> User | None:

@@ -390,6 +390,29 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
         await ctx.followup.send(myloc[key].format(threshold=updated.eggboard_threshold), ephemeral=True)
 
     @eggboard.command(
+        name=app.locale_str("secret", key="eggboard_secret"),
+        description=app.locale_str("Toggle making Eggboard Eggs secret at 2x the threshold.", key="eggboard_secret_description"),
+    )
+    @app.rename(enabled=app.locale_str("enabled", key="eggboard_secret_enabled"))
+    @app.describe(enabled=app.locale_str("Make Eggboard Eggs secret when they reach 2x the reaction threshold.", key="eggboard_secret_enabled_description"))
+    @app.checks.has_permissions(manage_guild=True)
+    @utils.ratelimit("read")
+    async def eggboard_secret(self, ctx: discord.Interaction, enabled: bool):
+        myloc, guild = await self.guild_setting(ctx, "eggboard")
+
+        if guild.eggboard_secret_enabled == enabled:
+            await ctx.followup.send(myloc["already"], ephemeral=True)
+            return
+
+        await self.bot.api.update_guild(ctx.guild.id, eggboard_secret_enabled=enabled)
+        self._invalidate_eggboard_cache(ctx.guild.id)
+
+        await ctx.followup.send(
+            myloc["secret_enabled"] if enabled else myloc["secret_disabled"],
+            ephemeral=True,
+        )
+
+    @eggboard.command(
         name=app.locale_str("disable", key="eggboard_disable"),
         description=app.locale_str("Disable the Eggboard in this server.", key="eggboard_disable_description"),
     )

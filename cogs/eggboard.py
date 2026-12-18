@@ -7,7 +7,7 @@ from discord.ext import commands
 
 import utils
 import views
-from schema import Guild, UploadedFile
+from schema import Egg, Guild, UploadedFile
 from utils.api import ApiError
 
 EGG_EMOJI = "🥚"
@@ -83,12 +83,22 @@ class Eggboard(commands.Cog):
 
         return count
 
+    def _guild_lines(self, lang_code: str) -> dict:
+        locale = utils.pick_locale(self.bot.locales, lang_code)
+        return utils.resolve_tokens(
+            locale["lines"],
+            utils.token_resolvers(self.bot.locales, lang_code),
+        )
+
     async def _update_board_message_count(
         self,
         board_channel,
         board_message_id: int,
         source_channel_id: int,
         reaction_count: int,
+        *,
+        guild_cfg: Guild | None = None,
+        promoted_egg: Egg | None = None,
     ) -> None:
         if board_channel is None:
             return
@@ -104,15 +114,45 @@ class Eggboard(commands.Cog):
         except discord.DiscordException:
             return
 
+        changed = False
         header_item = rebuilt.find_item(utils.EGGBOARD_HEADER_COMPONENT_ID)
-        if not isinstance(header_item, discord.ui.TextDisplay):
+        if isinstance(header_item, discord.ui.TextDisplay):
+            new_header = utils.eggboard_header_text(reaction_count, source_channel_id)
+            if header_item.content != new_header:
+                header_item.content = new_header
+                changed = True
+
+        if promoted_egg is not None:
+            container = next(
+                (c for c in rebuilt.children if isinstance(c, discord.ui.Container)),
+                None,
+            )
+            if container is not None:
+                target_color = utils.get_egg_color(promoted_egg)
+                if container.accent_color != target_color:
+                    container.accent_color = target_color
+                    changed = True
+
+                lines = self._guild_lines(guild_cfg.lang if guild_cfg else "en")
+                send_loc = self.bot.get_lines("eggs/send", lines)
+                base_title = send_loc["eggn"].format(egg_id=promoted_egg.id)
+                first_text = next(
+                    (item for item in container.children if isinstance(item, discord.ui.TextDisplay)),
+                    None,
+                )
+                if first_text is not None:
+                    updated_title = utils.update_card_title_for_egg(
+                        first_text.content,
+                        promoted_egg,
+                        base_title,
+                    )
+                    if updated_title is not None:
+                        first_text.content = updated_title
+                        changed = True
+
+        if not changed:
             return
 
-        new_header = utils.eggboard_header_text(reaction_count, source_channel_id)
-        if header_item.content == new_header:
-            return
-
-        header_item.content = new_header
         try:
             await board_msg.edit(view=rebuilt)
         except (discord.NotFound, discord.Forbidden, discord.HTTPException):
@@ -129,11 +169,7 @@ class Eggboard(commands.Cog):
         egg,
         reaction_count: int,
     ) -> None:
-        locale = utils.pick_locale(self.bot.locales, guild_cfg.lang)
-        lines = utils.resolve_tokens(
-            locale["lines"],
-            utils.token_resolvers(self.bot.locales, guild_cfg.lang),
-        )
+        lines = self._guild_lines(guild_cfg.lang)
 
         container, sfile = await utils.get_egg_layout(
             self.bot,
@@ -229,12 +265,23 @@ class Eggboard(commands.Cog):
 
             if existing is not None:
                 entry, existing_egg = existing
-                if valid_count != entry.reaction_count:
-                    entry = await self.bot.api.update_eggboard_entry(
+                board_egg = existing_egg
+                needs_secret_promotion = bool(
+                    is_add
+                    and guild_cfg.eggboard_secret_enabled
+                    and existing_egg is not None
+                    and not existing_egg.secret
+                    and existing_egg.eggboard
+                    and valid_count >= guild_cfg.eggboard_threshold * 2
+                )
+                if valid_count != entry.reaction_count or needs_secret_promotion:
+                    entry, updated_egg, promoted_secret = await self.bot.api.update_eggboard_entry(
                         payload.guild_id,
                         payload.message_id,
                         reaction_count=valid_count,
                     )
+                    if updated_egg is not None:
+                        board_egg = updated_egg
                     if entry.board_message_id is not None:
                         live_board = await self._resolve_channel(discord_guild, entry.board_channel_id)
                         await self._update_board_message_count(
@@ -242,11 +289,14 @@ class Eggboard(commands.Cog):
                             entry.board_message_id,
                             payload.channel_id,
                             valid_count,
+                            guild_cfg=guild_cfg,
+                            promoted_egg=updated_egg if promoted_secret else None,
                         )
-                elif (
+
+                if (
                     entry.board_message_id is None
-                    and existing_egg is not None
-                    and not existing_egg.pending_scan
+                    and board_egg is not None
+                    and not board_egg.pending_scan
                     and is_add
                     and valid_count >= guild_cfg.eggboard_threshold
                 ):
@@ -266,7 +316,7 @@ class Eggboard(commands.Cog):
                                 payload.channel_id,
                                 payload.message_id,
                                 message.author,
-                                existing_egg,
+                                board_egg,
                                 valid_count,
                             )
                 return
@@ -342,13 +392,15 @@ class Eggboard(commands.Cog):
                 return
 
             if entry.board_message_id is not None:
-                if entry.reaction_count != valid_count:
+                if entry.reaction_count != valid_count or egg.secret:
                     live_board = await self._resolve_channel(discord_guild, entry.board_channel_id)
                     await self._update_board_message_count(
                         live_board,
                         entry.board_message_id,
                         payload.channel_id,
                         valid_count,
+                        guild_cfg=guild_cfg,
+                        promoted_egg=egg if egg.secret else None,
                     )
                 return
 
@@ -381,7 +433,7 @@ class Eggboard(commands.Cog):
             if entry.reaction_count == 0:
                 return
 
-            updated = await self.bot.api.update_eggboard_entry(
+            updated, _, _ = await self.bot.api.update_eggboard_entry(
                 guild_id,
                 message_id,
                 reaction_count=0,

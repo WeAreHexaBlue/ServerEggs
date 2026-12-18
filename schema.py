@@ -150,6 +150,7 @@ class Guild:
     battle_time: timedelta = field(default_factory=lambda: timedelta(minutes=10))
     eggboard_channel_id: int | None = None
     eggboard_threshold: int = 5
+    eggboard_secret_enabled: bool = True
     egg_count: int | None = None
     filtered_count: int | None = None
 
@@ -180,6 +181,7 @@ class Guild:
             battle_time=timedelta(microseconds=battle_us),
             eggboard_channel_id=_opt_int(data.get("eggboard_channel_id")),
             eggboard_threshold=int(data.get("eggboard_threshold", 5)),
+            eggboard_secret_enabled=bool(data.get("eggboard_secret_enabled", True)),
             egg_count=_opt_int(data.get("egg_count")),
             filtered_count=_opt_int(data.get("filtered_count")),
         )
