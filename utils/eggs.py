@@ -1,20 +1,11 @@
-import os
-import random
+import re
 
-from schema import Egg, Guild, Rating
+import discord
 
-from . import i18n, misc
+from . import attach
 
-deleted_egg_ids = set()
+TRAILING_URL_RE = re.compile(r"(?<!\]\()<?(https?://[^\s>]+)>?\s*$")
 
-def safe_remove(path: str | None) -> None:
-    if not path or not os.path.exists(path):
-        return
-
-    try:
-        os.remove(path)
-    except OSError:
-        print(f"log: failed to delete file {path}")
 
 def truncate(text: str | None, limit: int) -> str | None:
     if text is None:
@@ -22,58 +13,33 @@ def truncate(text: str | None, limit: int) -> str | None:
 
     return text[:limit] + ("…" if len(text) > limit else "")
 
-async def egg_delete(egg):
-    safe_remove(egg.attach_path)
 
-    await egg.delete()
-    deleted_egg_ids.add(egg.id)
+def extract_message_content(
+    message: discord.Message,
+) -> tuple[str | None, str | None, discord.Attachment | None, str | None]:
+    raw_content = (getattr(message, "content", None) or "").strip()
+    raw_text = truncate(raw_content, 4000) if raw_content else None
 
-def egg_is_deleted(id: int):
-    return id in deleted_egg_ids
+    picked_attachment: discord.Attachment | None = None
+    for att in getattr(message, "attachments", ()) or ():
+        kind = attach.get_content_type(att)
+        size = getattr(att, "size", 0) or 0
+        if kind in {"image", "video", "audio"} and size <= attach.UPLOAD_LIMIT:
+            picked_attachment = att
+            break
 
-async def random_egg(guild: Guild | None, channel, *, rating: Rating = None, exclude_ids = None, secret_chance: float = 0.0, allowed_ratings: list[Rating] | None = None):
-    filtered_ids: list[int] = []
-    if guild:
-        filtered_ids = list(await Egg.filter(filtered_in__id=guild.id).values_list("id", flat=True))
+    link: str | None = None
+    stripped_text = raw_text
 
-    def build_query(secret: bool):
-        query = Egg.all()
+    if picked_attachment is None and raw_content:
+        match = TRAILING_URL_RE.search(raw_content)
+        if match:
+            link = match.group(1)
+            stripped_part = raw_content[: match.start()].strip()
+            stripped_text = truncate(stripped_part, 4000) if stripped_part else None
 
-        query = query.filter(pending_scan=False)
+    return raw_text, stripped_text, picked_attachment, link
 
-        if guild:
-            if filtered_ids:
-                query = query.filter(id__not_in=filtered_ids)
 
-            if not guild.allow_ext_lang:
-                query = query.filter(lang=i18n.lang_base(guild.lang))
-
-        allowed = allowed_ratings if allowed_ratings is not None else misc.channel_ratings(guild, channel)
-
-        if rating:
-            query = query.filter(rating=rating)
-        else:
-            query = query.filter(rating__in=allowed)
-
-        query = query.filter(secret=secret)
-
-        if exclude_ids:
-            query = query.exclude(id__in=list(exclude_ids))
-
-        return query
-
-    async def pick(secret: bool):
-        query = build_query(secret)
-        count = await query.count()
-
-        if count == 0:
-            return None
-
-        return await query.offset(random.randint(0, count - 1)).prefetch_related("creator", "origin").first()
-
-    if secret_chance > 0 and random.random() < secret_chance:
-        secret_egg = await pick(True)
-        if secret_egg is not None:
-            return secret_egg
-
-    return await pick(False)
+async def egg_delete(bot, egg_id: int, *, actor_id: int, can_manage: bool = False) -> bool:
+    return await bot.api.delete_egg(egg_id, actor_id=actor_id, can_manage=can_manage)

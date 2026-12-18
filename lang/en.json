@@ -13,17 +13,31 @@
                 "begin_random": "## Battle started!\n**__A__**: **Egg #{egg_a}**\n**__B__**: **Egg #{egg_b}**",
                 "begin_challenge": "## Battle started!\n**__A__**: **Egg #{egg_a}**, fighting for {user_a}!\n**__B__**: **Egg #{egg_b}**, fighting for {user_b}!",
                 "eggn": "Egg #{egg_id} ({side})",
-                "creator": "$eggs.send.creator",
+                "data_heading": "$eggs.send.data_heading",
+                "creator_label": "$eggs.send.creator_label",
+                "media_credit": "$eggs.send.media_credit",
                 "unknown_creator": "$eggs.send.unknown_creator",
                 "vote": "Vote {side}",
                 "voted": "Your vote has been counted! You can switch sides until the battle ends.",
                 "ended": "This battle has already ended.",
-                "show": "Show Attachment for {side}",
+                "open_link": "$common.open_link",
                 "result_win_title": "Egg #{egg_id} wins!",
                 "result_win": "**Egg #{egg_id}** claims victory with **{votes}** votes against **{opponent_votes}**!",
                 "result_tie_title": "Tied!",
                 "result_tie": "The battle ended **{votes_a} - {votes_b}**. No **Egg** claims victory.",
-                "finished": "**Battle finished**!"
+                "finished": "**Battle finished**!",
+                "steal_button": "Steal Egg #{egg_id}",
+                "steal_available": "The winner can **steal Egg #{egg_id}** from their opponent's collection below!",
+                "steal_already_owned_note": "-# The winner already had the opponent's **Egg** in their collection, so nothing can be stolen.",
+                "steal_result_stolen": "{winner} stole **Egg #{egg_id}** from {loser}'s collection!",
+                "steal_result_claimed": "{winner} claimed {loser}'s **Egg #{egg_id}** for their collection!",
+                "steal_success_stolen": "Stole **Egg #{egg_id}** from your opponent's collection!",
+                "steal_success_claimed": "Added your opponent's **Egg #{egg_id}** to your collection!",
+                "steal_not_winner": "Only the **battle winner** can steal the opponent's **Egg**.",
+                "steal_already": "The opponent's **Egg** from this battle has already been stolen.",
+                "steal_already_collected": "You already have **Egg #{egg_id}** in your collection, so nothing was stolen.",
+                "steal_egg_deleted": "The opponent's **Egg** no longer exists, so it cannot be stolen.",
+                "steal_unavailable": "You cannot steal an **Egg** from this battle."
             },
             "challenge": {
                 "self": "You cannot challenge yourself to a battle!",
@@ -33,7 +47,7 @@
                 "rating_not_allowed": "$eggstras.loop.rating_not_allowed",
                 "lang_not_allowed": "$eggstras.loop.lang_not_allowed",
                 "empty_pool": "You don't have any **Egg**s that can fight! Create or collect some first.",
-                "prompt": "{challenged}, you have been challenged to an **Egg battle** by **{challenger}**!\nAccept below, then choose which of your **Egg**s (created or collected) will fight, or leave it to chance.",
+                "prompt": "{challenged}, you have been challenged to an **Egg battle** by **{challenger}**!\nAccept below, then choose which of your **Egg**s (created or collected) will fight, or leave it to chance.\n\n-# ⚠️ The winner will be able to **steal the loser's Egg** from their collection!",
                 "sent": "Challenge sent successfully.",
                 "accept": "Accept",
                 "decline": "Decline",
@@ -88,6 +102,7 @@
                 "already": "$common.already",
                 "no_changes": "You didn't specify any changes.",
                 "no_explicit_in_normal": "You may not allow **Explicit** **Egg**s in **SFW channels**.",
+                "at_least_one": "At least one **rating** must remain allowed.",
                 "success": "Applied your changes successfully."
             },
             "join-button": {
@@ -102,21 +117,35 @@
             "channel-rating": {
                 "already": "$common.already",
                 "success": "Successfully set the default rating for {channel} to `{rating}`."
+            },
+            "eggboard": {
+                "already": "$common.already",
+                "already_disabled": "The **Eggboard** is already **disabled** in this server.",
+                "missing_perms": "I don't have permission to post in {channel}! Make sure I have **View Channel**, **Send Messages**, **Embed Links**, and **Attach Files** there.",
+                "set_success": "{channel} is now the **Eggboard** for this server (threshold: `{threshold}` 🥚 reactions).",
+                "threshold_success": "Successfully set the **Eggboard** threshold to `{threshold}` 🥚 reactions.",
+                "threshold_success_disabled": "Saved **Eggboard** threshold `{threshold}`.\n\n-# Note: Eggboard is currently disabled. Enable it with `/{command_config} {command_eggboard} {command_eggboard_set}`.",
+                "secret_enabled": "Eggboard **Egg**s will now become **Secret** when they reach **2×** the reaction threshold.",
+                "secret_disabled": "Eggboard **Egg**s will no longer automatically become **Secret** at **2×** the reaction threshold.",
+                "disabled_success": "**Eggboard** is now **disabled** in this server."
             }
+        },
+        "eggboard": {
+            "jump_button": "Jump to Message"
         },
         "eggs": {
             "create_edit": {
                 "empty_create": "Cannot create an **empty Egg**.\nPlease try again and include some text, an attachment, or both.",
                 "empty_edit": "You didn't specify any edits.",
                 "rating_not_allowed": "Cannot create or edit an **Egg** with this **rating** in this channel.",
-                "toomanyattach": "You may not use both `{param_create_file}` and `{param_create_link}` at the same time.\nChoose between the two.",
+                "toomanyattach": "You may not use both a **File** and a **Link** at the same time.\nChoose between the two.",
                 "bad_lang": "This language is **not supported**.\nIf you would like to **contribute to {brand_name} localization**, you can **add it** on [Weblate]({link_weblate})!",
                 "lang_not_allowed": "You **may not** use a language other than **{language}** in this server.",
                 "banned": "You are **banned** from creating and editing **Egg**s.\nAppealing is not possible *at this time*.",
                 "not_found": "$common.not_found",
                 "cannot": "$common.cannot",
                 "supported_only": "You may **only** attach **images** (`gif`, `png`, `jpg`, `jpeg`, `webp`), **videos** (`mp4`, `webm`), or **audio** (`mp3`, `ogg`, `wav`, `opus`, `m4a`).",
-                "invalid_url": "The specified `{param_create_link}` parameter does *not* resolve to any **supported media format** (image, video, audio).",
+                "invalid_url": "The specified **Link** does *not* resolve to any **supported media format** (image, video, audio).",
                 "could_not_scan": "Failed to retrieve the media for the harmful content scan.",
                 "processing": "Processing your **Egg**...",
                 "too_big": "Your attachment is **too large**! The limit is **20 MB**.",
@@ -127,8 +156,7 @@
                 "beg_supporter": "Hey **{user}**! I know you're already **Support**ing us, and that's why you're receiving this message **less often**, but we just want to remind you that, at any time, you may **donate more** than you already are (which we're grateful for) on our [**Ko-fi page**]({link_kofi}).\n\n-# You are receiving this message because you've created several **Egg**s.",
                 "title": "Egg #{egg_id} {action}!",
                 "created": "created",
-                "edited": "edited",
-                "show_extra_attachment": "$common.show_extra_attachment"
+                "edited": "edited"
             },
             "eggify": {
                 "no_attach": "You may not **Eggify** a message without an **attachment** or **link**.",
@@ -139,6 +167,8 @@
                 "title": "Create Egg from Message",
                 "text": "Egg Text (optional)",
                 "text_placeholder": "Insert the Egg text here...",
+                "credit": "Media Credit (optional)",
+                "credit_placeholder": "Artist name, handle, or source link...",
                 "secret": "Mark as Secret",
                 "secret_desc": "Make this Egg only obtainable randomly?",
                 "rating": "$rating.rating",
@@ -152,6 +182,60 @@
                 "lang_placeholder": "$lang.lang_placeholder",
                 "continued": "Continued to **Egg** creation from this message."
             },
+            "modal": {
+                "create_title": "Create an Egg",
+                "edit_title": "Edit Egg #{egg_id}",
+                "step2_title": "Media Credit & Language",
+                "text": "Egg Text",
+                "text_desc": "Optional text included with the Egg.",
+                "text_placeholder": "Insert the Egg text here...",
+                "file": "Attachment (File)",
+                "file_desc": "Optional image, video, or audio (max 20 MB).",
+                "file_desc_edit": "Upload a new file to replace the current attachment (max 20 MB).",
+                "link": "Attachment (Link)",
+                "link_desc": "Optional media URL. Do not use together with File.",
+                "link_desc_edit": "Media URL. Clear to remove link, or upload a File to replace.",
+                "link_placeholder": "https://...",
+                "rating": "$rating.rating",
+                "rating_desc": "$rating.rating_desc",
+                "rating_placeholder": "$rating.rating_placeholder",
+                "rating_safe": "$rating.safe",
+                "rating_questionable": "$rating.questionable",
+                "rating_explicit": "$rating.explicit",
+                "secret": "Mark as Secret",
+                "secret_desc": "Make this Egg only obtainable randomly?",
+                "credit": "Media Credit",
+                "credit_desc": "Optional credit for the media's creator or source.",
+                "credit_placeholder": "Artist name, handle, or source link...",
+                "lang": "$lang.lang",
+                "lang_desc": "$lang.lang_desc",
+                "lang_placeholder": "$lang.lang_placeholder",
+                "remove_attach": "Remove Current Attachment",
+                "remove_attach_desc": "Remove the existing file or link from this Egg?",
+                "draft_create_title": "Egg Draft",
+                "draft_edit_title": "Edit Draft — Egg #{egg_id}",
+                "draft_hint": "Review your draft below. Click **{publish}** to finish now, or **{extra}** to set Media Credit or Language.",
+                "draft_text": "Text",
+                "draft_attachment": "Attachment",
+                "draft_rating": "Rating",
+                "draft_secret": "Secret",
+                "draft_credit": "Media Credit",
+                "draft_lang": "Language",
+                "draft_none": "*None*",
+                "draft_keep_attach": "*Keeping current attachment*",
+                "draft_remove_attach": "*Will be removed*",
+                "yes": "$common.affirm",
+                "no": "$common.negate",
+                "publish": "Publish Egg",
+                "save": "Save Changes",
+                "extra": "Credit & Language",
+                "edit_step1": "Edit Step 1",
+                "cancel": "$common.cancel",
+                "cancelled": "Egg creation cancelled.",
+                "cancelled_edit": "Egg edit cancelled.",
+                "done_create": "**Egg #{egg_id}** created!",
+                "done_edit": "**Egg #{egg_id}** edited!"
+            },
             "send": {
                 "not_found": "**Egg #{egg_id}** was not found.",
                 "pending_scan": "**Egg #{egg_id}** exists, but it was created very recently, and the **content scans** have **not finished yet**. Try again later.",
@@ -161,22 +245,28 @@
                 "lang_not_allowed": "**Egg #{egg_id}** exists, but it's not in **English**, which is the **only language allowed** by **this server**.",
                 "rating_not_allowed": "You may not search for **Egg**s with this **content rating** in this channel.",
                 "no_egg": "Could not find any **Egg**s.",
-                "collection_status": "Collection Status",
-                "collected": "You have **collected** **Egg #{egg_id}**!\nIt has now been collected **{count} times**.\n-# Check your collected **Egg**s with `/{command_collected}`!",
-                "collections": "**Egg #{egg_id}** was collected **{count} times**.",
-                "battle_wins": "Battle Wins",
-                "wins": "**Egg #{egg_id}** has won **{count} battles**.",
                 "eggn": "Egg #{egg_id}",
-                "creator": "Created by",
+                "data_heading": "Egg Data",
+                "creator_label": "Creator",
                 "unknown_creator": "Unknown User {user_id}",
-                "origin": "In server",
+                "server_label": "Server",
                 "unknown_origin": "Unknown Server {guild_id}",
                 "origin_name": "Name",
                 "origin_desc": "Description",
+                "media_credit": "Media Credit",
+                "stats_heading": "Egg Statistics",
+                "votes_label": "Votes",
+                "collections_label": "Collections",
+                "new_to_you": "**[New to you!]**",
+                "battles_label": "Battles",
+                "battles_record": "{wins} W, {losses} L, {ties} T",
+                "open_link": "$common.open_link",
+                "vote_upvoted": "Upvoted **Egg #{egg_id}**! (**Votes**: {score})",
+                "vote_downvoted": "Downvoted **Egg #{egg_id}**! (**Votes**: {score})",
+                "vote_removed": "Removed your vote on **Egg #{egg_id}**. (**Votes**: {score})",
                 "button": {
                     "origin": "Join Origin Server",
                     "creator": "View Creator Profile",
-                    "show_extra_attachment": "$common.show_extra_attachment",
                     "report": "$common.report"
                 }
             },
@@ -188,7 +278,6 @@
                     "question": "Are you sure you want to delete this **Egg**?"
                 },
                 "confirm": "Confirm Deletion",
-                "show_extra_attachment": "$common.show_extra_attachment",
                 "cancel": "$common.cancel",
                 "success": "**Egg #{egg_id}** was deleted successfully.",
                 "cancelled": "Deletion cancelled."
@@ -201,7 +290,6 @@
                     "question": "Are you sure you want to report this **Egg**?"
                 },
                 "confirm": "Start Report",
-                "show_extra_attachment": "$common.show_extra_attachment",
                 "cancel": "$common.cancel",
                 "cancelled": "Report cancelled.",
                 "title": "$eggs.report.ready.title",
@@ -239,12 +327,10 @@
                 "lang_not_allowed": "You have **Egg #{egg_id}**, but its **language** isn't allowed in this server.",
                 "rating_not_allowed_filter": "You can't filter by this **rating** in this channel.",
                 "empty": "No **Egg**s with this criteria!",
-                "show_extra_attachment": "$common.show_extra_attachment",
                 "not_yours": "$common.not_yours"
             },
             "search": {
                 "empty": "No **Egg**s match your search for **\"{query}\"**.",
-                "show_extra_attachment": "$common.show_extra_attachment",
                 "not_yours": "$common.not_yours"
             },
             "leaderboard": {
@@ -252,7 +338,8 @@
                 "collections": "Egg Collectors' Leaderboard",
                 "creations": "Egg Creators' Leaderboard",
                 "battles": "Most Winning Eggs' Leaderboard",
-                "battlers": "Most Winning Battlers' Leaderboard"
+                "battlers": "Most Winning Battlers' Leaderboard",
+                "votes": "Highest Voted Eggs' Leaderboard"
             },
             "stats": {
                 "bot": "Bots don't have **Egg** stats!",
@@ -261,12 +348,13 @@
                 "collection": "Collection",
                 "collection_value": "**Collected**: {collected} / {total} ({percent}%)\n**Secret Eggs**: {secret}\n**Rank**: {rank}",
                 "creations": "Creations",
-                "creations_value": "**Created**: {created} ({secret} secret)\n**Times Collected**: {times_collected}\n**Egg Battle Wins**: {egg_wins}\n**Rank**: {rank}",
+                "creations_value": "**Created**: {created} ({secret} secret)\n**Times Collected**: {times_collected}\n**Egg Battle Wins**: {egg_wins}\n**Total Votes**: {total_votes}\n**Rank**: {rank}",
                 "battles": "Battles",
                 "battles_value": "**Record**: {wins}W / {losses}L / {ties}T ({win_rate})\n**Votes Cast**: {votes}\n**Rank**: {rank}",
                 "highlights": "Top Eggs",
                 "most_collected": "**Most Collected**: **Egg #{egg_id}** ({count})",
                 "most_wins": "**Most Battle Wins**: **Egg #{egg_id}** ({count})",
+                "highest_voted": "**Highest Voted**: **Egg #{egg_id}** ({score})",
                 "unranked": "Unranked"
             }
         },
@@ -315,7 +403,7 @@
                 },
                 "create": {
                     "title": "About Creating Eggs",
-                    "desc": "**Commands**: `/{command_create}`, `/{command_lay}`\n\nUsing these commands, you may **create an Egg**. The **Egg** you create will then be available **anywhere that {brand_name} is**.\n\n**Parameters**:\n- `{param_create_text}`: [Optional] Add **text** to the **Egg**.\n  - It will appear as the description of the Embed.\n- `{param_create_file}`: [Optional] Add an **attachment** to the **Egg**, as a file.\n- `{param_create_link}`: [Optional] Add an **attachment** to the **Egg**, as a URL.\n  - Useful if you want to use GIF providers such as Klipy.\n  - ***Note**: You may not use both `{param_create_file}` and `{param_create_link}` at the same time.*\n- `{param_create_secret}`: [Optional] Mark an **Egg** as **Secret**!\n  - This means that it **won't be possible** to view this **Egg** by ID: only randomly!\n- `{param_create_rating}`: [Optional] The **content rating** of the **Egg**.\n  - `{choice_rating_safe}`, `{choice_rating_questionable}`, or `{choice_rating_explicit}`.\n    - **More explicit ratings** are only allowed in **NSFW channels**. It depends on the server's settings."
+                    "desc": "**Commands**: `/{command_create}`, `/{command_lay}`\n\nUsing these commands opens a **modal form** to create an **Egg**. The **Egg** you create will then be available **anywhere that {brand_name} is**.\n\n**Step 1**: Set optional **Text**, attach a **File** or a **Link** (not both), choose a **Rating** (`{choice_rating_safe}`, `{choice_rating_questionable}`, or `{choice_rating_explicit}`), and mark it as **Secret**.\n**Step 2 (Optional)**: Add a **Media Credit** and choose a **Language** before publishing from the draft screen."
                 },
                 "get": {
                     "title": "About Obtaining Eggs",
@@ -323,7 +411,7 @@
                 },
                 "edit": {
                     "title": "About Editing Eggs",
-                    "desc": "**Commands**: `/{command_edit}`\n\nUsing this command, you may **edit an Egg**. You must have permission to manage it: so you must either **be its creator** or **be a Server Manager where it was created**.\nYou **only override the parameters you select here**, meaning that, if you made a text-only **Egg** and wanted to make it Secret, you would only need to set `{param_edit_secret}` to `True` here, without touching `{param_edit_text}`.\n\n**Parameters**:\n- `{param_edit_id}`: The ID of the **Egg** you want to edit.\n- Other parameters are the same as `/{command_create}`/`/{command_lay}`."
+                    "desc": "**Commands**: `/{command_edit}`\n\nUsing this command opens a **modal form** prefilled with your **Egg**'s current values. You must have permission to manage it: either **be its creator** or **be a Server Manager where it was created**.\nOnly changed fields are updated, and Step 2 also lets you set a **Media Credit**, change **Language**, or remove an existing attachment.\n\n**Parameters**:\n- `{param_edit_id}`: The ID of the **Egg** you want to edit."
                 },
                 "report": {
                     "title": "About Reporting Eggs",
@@ -335,7 +423,7 @@
                 },
                 "eggify": {
                     "title": "About Eggifying Messages",
-                    "desc": "You may **turn a message into an Egg** by right-clicking it (or holding it, on mobile), going to the *Apps* menu, and choosing ***Eggify***.\nFrom there, you can **modify the text** (by default, it'll be the *original message's content*), set its **Secret** status, and choose its **rating**."
+                    "desc": "You may **turn a message into an Egg** by right-clicking it (or holding it, on mobile), going to the *Apps* menu, and choosing ***Eggify***.\nFrom there, you can **modify the text** (by default, it'll be the *original message's content*), optionally add a **media credit**, set its **Secret** status, and choose its **rating**."
                 },
                 "collected": {
                     "title": "About Egg Collections",
@@ -343,7 +431,15 @@
                 },
                 "leaderboard": {
                     "title": "About Leaderboards",
-                    "desc": "**Commands**: `/{command_leaderboard} {command_leaderboard_collections}`, `/{command_leaderboard} {command_leaderboard_creations}`, `/{command_leaderboard} {command_leaderboard_battles}`, `/{command_leaderboard} {command_leaderboard_battlers}`\n\nThe leaderboard commands allow you to view the **Top 15** of a certain category.\nThese categories are:\n- **Collections**: Users who have collected the most **Egg**s.\n- **Creations**: Users who have created the most **Egg**s.\n- **Battles**: **Egg**s that have won the most battles.\n- **Battlers**: Users who have won the most battles."
+                    "desc": "**Commands**: `/{command_leaderboard} {command_leaderboard_collections}`, `/{command_leaderboard} {command_leaderboard_creations}`, `/{command_leaderboard} {command_leaderboard_battles}`, `/{command_leaderboard} {command_leaderboard_battlers}`, `/{command_leaderboard} {command_leaderboard_votes}`\n\nThe leaderboard commands allow you to view the **Top 15** of a certain category.\nThese categories are:\n- **Collections**: Users who have collected the most **Egg**s.\n- **Creations**: Users who have created the most **Egg**s.\n- **Battles**: **Egg**s that have won the most battles.\n- **Battlers**: Users who have won the most battles.\n- **Votes**: **Egg**s with the highest vote score."
+                },
+                "stats": {
+                    "title": "About Egg Stats",
+                    "desc": "**Commands**: `/{command_stats}`\n\nUsing this command, you can **view Egg stats** for yourself or another user, including collection progress, created **Egg**s, battle record, leaderboard ranks, and top-performing **Egg**s.\n\n**Parameters**:\n- `{param_stats_user}`: [Optional] The user whose stats you want to view. Defaults to yourself."
+                },
+                "eggboard": {
+                    "title": "About the Eggboard",
+                    "desc": "**Commands**: `/{command_config} {command_eggboard} {command_eggboard_set}`, `/{command_config} {command_eggboard} {command_eggboard_threshold}`, `/{command_config} {command_eggboard} {command_eggboard_secret}`, `/{command_config} {command_eggboard} {command_eggboard_disable}`\n\nWhen enabled in a server, messages that receive enough **🥚** reactions are automatically turned into **Egg**s (Eggboard **Egg**s have a **Teal** card border and a **🍳** badge) and showcased in the configured **Eggboard** channel!\n\nIf a post reaches **2×** the reaction threshold (unless disabled via `/{command_config} {command_eggboard} {command_eggboard_secret}`), the Egg is promoted to **Secret** (**Diamond Cyan** card border and **🍳 ⭐** badge) and remains Secret even if reactions later drop.\n\n**Rules**:\n- Bot/webhook messages, posts inside the Eggboard channel, and the author's own **🥚** reactions are ignored.\n- NSFW channel messages are skipped if the Eggboard channel is SFW.\n- Reaction counts update live on the Eggboard post."
                 },
                 "stats": {
                     "title": "About Egg Stats",
@@ -351,7 +447,7 @@
                 },
                 "config": {
                     "title": "About Configuring {brand_name}",
-                    "desc": "**Commands**: `/{command_config} {command_lang}`, `/{command_config} {command_allow-ext-lang}`, `/{command_config} {command_privacy}`, `/{command_config} {command_log}`, `/{command_config} {command_allowed-ratings}`, `/{command_config} {command_join-button}`, `/{command_config} {command_battle-time}`, `/{command_config} {command_channel-rating}`\n\nThe configuration commands allow Server Managers to set up **{brand_name}** the way they see fit.\n\n- `/{command_config} {command_lang}`: Sets the bot's **response language** in this server (or for a user, if ran in DMs).\n  - `{param_lang_language}` parameter: The language to set.\n- `/{command_config} {command_allow-ext-lang}`: Permit usage of **user-specified languages** in this server.\n  - `{param_allow-ext-lang_allow}` parameter: True or False.\n- `/{command_config} {command_privacy}`: Change the **privacy setting** for this server (or for a user, if ran in DMs).\n  - `{param_privacy_public}` parameter: True or False.\n    - **In servers**: Allow **anyone** to **join this server** through **Egg**s created in it.\n    - **In DMs**: Allow anyone who **views one of your Eggs** to see your **username** and **profile**.\n- `/{command_config} {command_log}`: Set a **log channel** for **Egg creations and edits** that happen in this server.\n  - `{param_log_channel}` parameter: The log channel to use.\n- `/{command_config} {command_allowed-ratings} {command_allowed-ratings_normal}`: Change which **ratings** are allowed in **SFW channels**.\n  - `{param_allowed-ratings_normal_s}`, `{param_allowed-ratings_normal_q}`, `{param_allowed-ratings_normal_e}` parameters: Whether each rating is allowed. Omitted ones keep their current value.\n- `/{command_config} {command_allowed-ratings} {command_allowed-ratings_nsfw}`: Change which **ratings** are allowed in **NSFW channels**.\n  - `{param_allowed-ratings_nsfw_s}`, `{param_allowed-ratings_nsfw_q}`, `{param_allowed-ratings_nsfw_e}` parameters: Whether each rating is allowed. Omitted ones keep their current value.\n- `/{command_config} {command_join-button}`: Change whether the **\"Join Origin Server\"** button appears on **Egg**s gotten here.\n  - `{param_join-button_viewable}` parameter: True or False.\n- `/{command_config} {command_battle-time}`: Change how **long battles** last before they expire.\n  - `{param_battle-time_minutes}` parameter: How many minutes a battle should last.\n- `/{command_config} {command_channel-rating}`: Set the **default rating** for **Egg**s created in a channel.\n  - `{param_channel-rating_channel}` parameter: The channel to set the rating for.\n  - `{param_channel-rating_rating}` parameter: The new default rating for that channel."
+                    "desc": "**Commands**: `/{command_config} {command_lang}`, `/{command_config} {command_allow-ext-lang}`, `/{command_config} {command_privacy}`, `/{command_config} {command_log}`, `/{command_config} {command_allowed-ratings}`, `/{command_config} {command_join-button}`, `/{command_config} {command_battle-time}`, `/{command_config} {command_channel-rating}`, `/{command_config} {command_eggboard}`\n\nThe configuration commands allow Server Managers to set up **{brand_name}** the way they see fit.\n\n- `/{command_config} {command_lang}`: Sets the bot's **response language** in this server (or for a user, if ran in DMs).\n  - `{param_lang_language}` parameter: The language to set.\n- `/{command_config} {command_allow-ext-lang}`: Permit usage of **user-specified languages** in this server.\n  - `{param_allow-ext-lang_allow}` parameter: True or False.\n- `/{command_config} {command_privacy}`: Change the **privacy setting** for this server (or for a user, if ran in DMs).\n  - `{param_privacy_public}` parameter: True or False.\n    - **In servers**: Allow **anyone** to **join this server** through **Egg**s created in it.\n    - **In DMs**: Allow anyone who **views one of your Eggs** to see your **username** and **profile**.\n- `/{command_config} {command_log}`: Set a **log channel** for **Egg creations and edits** that happen in this server.\n  - `{param_log_channel}` parameter: The log channel to use.\n- `/{command_config} {command_allowed-ratings} {command_allowed-ratings_normal}`: Change which **ratings** are allowed in **SFW channels**.\n  - `{param_allowed-ratings_normal_s}`, `{param_allowed-ratings_normal_q}`, `{param_allowed-ratings_normal_e}` parameters: Whether each rating is allowed. Omitted ones keep their current value.\n- `/{command_config} {command_allowed-ratings} {command_allowed-ratings_nsfw}`: Change which **ratings** are allowed in **NSFW channels**.\n  - `{param_allowed-ratings_nsfw_s}`, `{param_allowed-ratings_nsfw_q}`, `{param_allowed-ratings_nsfw_e}` parameters: Whether each rating is allowed. Omitted ones keep their current value.\n- `/{command_config} {command_join-button}`: Change whether the **\"Join Origin Server\"** button appears on **Egg**s gotten here.\n  - `{param_join-button_viewable}` parameter: True or False.\n- `/{command_config} {command_battle-time}`: Change how **long battles** last before they expire.\n  - `{param_battle-time_minutes}` parameter: How many minutes a battle should last.\n- `/{command_config} {command_channel-rating}`: Set the **default rating** for **Egg**s created in a channel.\n  - `{param_channel-rating_channel}` parameter: The channel to set the rating for.\n  - `{param_channel-rating_rating}` parameter: The new default rating for that channel.\n- `/{command_config} {command_eggboard}` (`{command_eggboard_set}`, `{command_eggboard_threshold}`, `{command_eggboard_secret}`, `{command_eggboard_disable}`): Configure the server **Eggboard** channel, **🥚** threshold, and **2×** auto-Secret promotion."
                 },
                 "filter": {
                     "title": "About Filtering Eggs",
@@ -363,7 +459,6 @@
             "log": "**{actor}** ({username}) {action} **Egg #{egg_id}**",
             "afterdel": "**{actor}** ({username}) had {action} **Egg #{egg_id}**, but it was deleted.",
             "not_allowed": "Only **Server Managers** can execute actions.",
-            "show_extra_attachment": "$common.show_extra_attachment",
             "change_rating": "$rating.title",
             "change_lang": "$lang.title",
             "delete": "Delete",
@@ -415,7 +510,7 @@
             "success": "Changed **Egg #{egg_id}**'s language to **{value}**."
         },
         "common": {
-            "show_extra_attachment": "Show Extra Attachment",
+            "open_link": "Open",
             "cancel": "Cancel",
             "not_found": "**Egg #{egg_id}** does not exist.",
             "cannot": "You don't have permission to manage this **Egg**.",
@@ -445,6 +540,7 @@
     "challenge_against_description": "The user you want to challenge.",
     "challenge_using": "using",
     "challenge_using_description": "The ID of an Egg you've created or collected to bring into battle.",
+    "challenge_user": "Challenge",
 
     "config": "config",
     "config_description": "Configuration commands.",
@@ -513,20 +609,32 @@
     "channel-rating_rating": "rating",
     "channel-rating_rating_description": "The new default rating for that channel.",
 
+    "eggboard": "eggboard",
+    "eggboard_description": "Configure the server Eggboard.",
+    "eggboard_set": "set",
+    "eggboard_set_description": "Enable or move the Eggboard to a text channel.",
+    "eggboard_set_channel": "channel",
+    "eggboard_set_channel_description": "The text channel to post Eggboard Eggs in.",
+    "eggboard_set_threshold": "threshold",
+    "eggboard_set_threshold_description": "How many 🥚 reactions a message needs (1-1000).",
+    "eggboard_threshold": "threshold",
+    "eggboard_threshold_description": "Change how many 🥚 reactions a message needs.",
+    "eggboard_threshold_count": "count",
+    "eggboard_threshold_count_description": "Number of 🥚 reactions required (1-1000).",
+    "eggboard_secret": "secret",
+    "eggboard_secret_description": "Toggle making Eggboard Eggs secret at 2x the threshold.",
+    "eggboard_secret_enabled": "enabled",
+    "eggboard_secret_enabled_description": "Make Eggboard Eggs secret when they reach 2x the reaction threshold.",
+    "eggboard_disable": "disable",
+    "eggboard_disable_description": "Disable the Eggboard in this server.",
+
     "create": "create",
     "create_description": "Create an Egg.",
     "create_text": "text",
-    "create_text_description": "The text included with the Egg.",
     "create_file": "file",
-    "create_file_description": "The attachment included with the Egg as a file.",
     "create_link": "link",
-    "create_link_description": "The attachment included with the Egg as a URL.",
     "create_rating": "rating",
-    "create_rating_description": "The content rating of the Egg.",
     "create_secret": "secret",
-    "create_secret_description": "This Egg should only appear randomly.",
-    "create_lang": "language",
-    "create_lang_description": "The language used by the Egg's content.",
 
     "lay": "lay",
 
@@ -556,17 +664,7 @@
     "edit_id": "id",
     "edit_id_description": "The ID of the Egg to edit.",
     "edit_text": "text",
-    "edit_text_description": "The new text included with the Egg.",
-    "edit_file": "file",
-    "edit_file_description": "The new attachment included with the Egg as a file.",
-    "edit_link": "link",
-    "edit_link_description": "The new attachment included with the Egg as a URL.",
-    "edit_rating": "rating",
-    "edit_rating_description": "The content rating of the Egg.",
     "edit_secret": "secret",
-    "edit_secret_description": "This Egg should only appear randomly.",
-    "edit_lang": "language",
-    "edit_lang_description": "The language used by the Egg's content.",
 
     "report": "report",
     "report_description": "Report an Egg.",
@@ -617,6 +715,9 @@
 
     "leaderboard_battlers": "battlers",
     "leaderboard_battlers_description": "See who has won the most battles.",
+
+    "leaderboard_votes": "votes",
+    "leaderboard_votes_description": "See which Eggs have the highest vote score.",
 
     "stats": "stats",
     "stats_description": "View Egg stats for yourself or another user.",
