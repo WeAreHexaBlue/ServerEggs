@@ -212,6 +212,7 @@ class Battles(commands.Cog):
                     guild_id=guild_id,
                     is_nsfw=is_nsfw,
                     exclude_ids=[egg_a.id],
+                    target_vote_score=egg_a.vote_score if chosen_id is None else None,
                 )
                 battle = await self.bot.api.create_battle(
                     guild_id=guild_id,

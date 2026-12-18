@@ -7,6 +7,7 @@ from .mod import *
 from .supporter import *
 
 PERSISTENT_DYNAMIC_ITEMS = (
+    EggVoteButton,
     EggReportButton,
     BattleVoteButton,
     ModLogActionButton,

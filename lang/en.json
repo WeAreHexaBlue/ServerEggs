@@ -229,11 +229,15 @@
                 "origin_desc": "Description",
                 "media_credit": "Media Credit",
                 "stats_heading": "Egg Statistics",
+                "votes_label": "Votes",
                 "collections_label": "Collections",
                 "new_to_you": "**[New to you!]**",
                 "battles_label": "Battles",
                 "battles_record": "{wins} W, {losses} L, {ties} T",
                 "open_link": "$common.open_link",
+                "vote_upvoted": "Upvoted **Egg #{egg_id}**! (**Votes**: {score})",
+                "vote_downvoted": "Downvoted **Egg #{egg_id}**! (**Votes**: {score})",
+                "vote_removed": "Removed your vote on **Egg #{egg_id}**. (**Votes**: {score})",
                 "button": {
                     "origin": "Join Origin Server",
                     "creator": "View Creator Profile",
@@ -308,7 +312,8 @@
                 "collections": "Egg Collectors' Leaderboard",
                 "creations": "Egg Creators' Leaderboard",
                 "battles": "Most Winning Eggs' Leaderboard",
-                "battlers": "Most Winning Battlers' Leaderboard"
+                "battlers": "Most Winning Battlers' Leaderboard",
+                "votes": "Highest Voted Eggs' Leaderboard"
             },
             "stats": {
                 "bot": "Bots don't have **Egg** stats!",
@@ -317,12 +322,13 @@
                 "collection": "Collection",
                 "collection_value": "**Collected**: {collected} / {total} ({percent}%)\n**Secret Eggs**: {secret}\n**Rank**: {rank}",
                 "creations": "Creations",
-                "creations_value": "**Created**: {created} ({secret} secret)\n**Times Collected**: {times_collected}\n**Egg Battle Wins**: {egg_wins}\n**Rank**: {rank}",
+                "creations_value": "**Created**: {created} ({secret} secret)\n**Times Collected**: {times_collected}\n**Egg Battle Wins**: {egg_wins}\n**Total Votes**: {total_votes}\n**Rank**: {rank}",
                 "battles": "Battles",
                 "battles_value": "**Record**: {wins}W / {losses}L / {ties}T ({win_rate})\n**Votes Cast**: {votes}\n**Rank**: {rank}",
                 "highlights": "Top Eggs",
                 "most_collected": "**Most Collected**: **Egg #{egg_id}** ({count})",
                 "most_wins": "**Most Battle Wins**: **Egg #{egg_id}** ({count})",
+                "highest_voted": "**Highest Voted**: **Egg #{egg_id}** ({score})",
                 "unranked": "Unranked"
             }
         },
@@ -399,7 +405,7 @@
                 },
                 "leaderboard": {
                     "title": "About Leaderboards",
-                    "desc": "**Commands**: `/{command_leaderboard} {command_leaderboard_collections}`, `/{command_leaderboard} {command_leaderboard_creations}`, `/{command_leaderboard} {command_leaderboard_battles}`, `/{command_leaderboard} {command_leaderboard_battlers}`\n\nThe leaderboard commands allow you to view the **Top 15** of a certain category.\nThese categories are:\n- **Collections**: Users who have collected the most **Egg**s.\n- **Creations**: Users who have created the most **Egg**s.\n- **Battles**: **Egg**s that have won the most battles.\n- **Battlers**: Users who have won the most battles."
+                    "desc": "**Commands**: `/{command_leaderboard} {command_leaderboard_collections}`, `/{command_leaderboard} {command_leaderboard_creations}`, `/{command_leaderboard} {command_leaderboard_battles}`, `/{command_leaderboard} {command_leaderboard_battlers}`, `/{command_leaderboard} {command_leaderboard_votes}`\n\nThe leaderboard commands allow you to view the **Top 15** of a certain category.\nThese categories are:\n- **Collections**: Users who have collected the most **Egg**s.\n- **Creations**: Users who have created the most **Egg**s.\n- **Battles**: **Egg**s that have won the most battles.\n- **Battlers**: Users who have won the most battles.\n- **Votes**: **Egg**s with the highest vote score."
                 },
                 "stats": {
                     "title": "About Egg Stats",
@@ -655,6 +661,9 @@
 
     "leaderboard_battlers": "battlers",
     "leaderboard_battlers_description": "See who has won the most battles.",
+
+    "leaderboard_votes": "votes",
+    "leaderboard_votes_description": "See which Eggs have the highest vote score.",
 
     "stats": "stats",
     "stats_description": "View Egg stats for yourself or another user.",

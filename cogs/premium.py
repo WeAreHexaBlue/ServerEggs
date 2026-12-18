@@ -52,6 +52,8 @@ class Premium(commands.Cog):
             egg,
             creator,
             collected,
+            guild=None,
+            include_links=True,
             title=utils.egg_title(egg, myloc["title"].format(egg_id=egg.id)),
             intro=myloc["text"].format(date=now.strftime("%d/%m/%Y")),
         )
@@ -59,7 +61,7 @@ class Premium(commands.Cog):
         try:
             await user.send(
                 file=sfile or discord.utils.MISSING,
-                view=views.GetEgg(self.bot, lines, egg, None, creator, container),
+                view=views.GetEgg(self.bot, lines, egg, container, collected=collected),
             )
         except discord.Forbidden as e:
             await self.bot.api.update_user(dbuser.id, last_daily_at=now)

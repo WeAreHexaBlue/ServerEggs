@@ -202,13 +202,16 @@ class ApiClient:
         guild_id: int | None = None,
         is_nsfw: bool = False,
         exclude_ids: list[int] | None = None,
+        target_vote_score: int | None = None,
     ) -> Egg:
-        body = {
+        body: dict = {
             "egg_id": egg_id,
             "guild_id": _str_id(guild_id),
             "is_nsfw": is_nsfw,
             "exclude_ids": exclude_ids,
         }
+        if target_vote_score is not None:
+            body["target_vote_score"] = int(target_vote_score)
         payload = await self._request("POST", f"/api/v1/users/{user_id}/fight-pool", json=body)
         return Egg.from_api(payload["egg"])
 
@@ -438,6 +441,19 @@ class ApiClient:
 
         payload = await self._request("GET", "/api/v1/eggs/search", params=params)
         return [Egg.from_api(row) for row in payload.get("eggs", [])]
+
+    async def vote_egg(self, egg_id: int, *, voter_id: int, value: int) -> tuple[Egg, int, int, str]:
+        payload = await self._request(
+            "POST",
+            f"/api/v1/eggs/{egg_id}/vote",
+            json={"voter_id": str(voter_id), "value": int(value)},
+        )
+        return (
+            Egg.from_api(payload["egg"]),
+            int(payload["vote_score"]),
+            int(payload["my_vote"]),
+            str(payload["action"]),
+        )
 
     async def delete_egg(self, egg_id: int, *, actor_id: int, can_manage: bool = False) -> bool:
         try:
