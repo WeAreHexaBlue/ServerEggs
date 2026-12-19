@@ -4,6 +4,8 @@ import discord
 import dotenv
 from discord.ext import commands
 
+from .log import log_error
+
 dotenv.load_dotenv()
 
 user_supporter_env = os.getenv("USER_SUPPORTER_SKU_ID", "0")
@@ -60,17 +62,20 @@ async def grant_dev_entitlements(bot: commands.Bot) -> None:
     if role is None:
         return
 
-    entitled = await fetch_supporter_ids(bot)
-    sku_obj = discord.Object(id=USER_SUPPORTER_SKU_ID)
+    try:
+        entitled = await fetch_supporter_ids(bot)
+    except (discord.Forbidden, discord.HTTPException) as err:
+        await log_error(bot, f"Failed to fetch supporter entitlements: {err}")
+        return
 
-    for user_id in await bot.api.get_user_ids():
-        if user_id in entitled:
+    sku_obj = discord.Object(id=USER_SUPPORTER_SKU_ID)
+    db_user_ids = set(await bot.api.get_user_ids())
+
+    for member in role.members:
+        if member.id not in db_user_ids or member.id in entitled:
             continue
 
         try:
-            member = await devguild.fetch_member(user_id)
-        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-            continue
-
-        if any(r.id == role.id for r in member.roles):
-            await bot.create_entitlement(sku_obj, discord.Object(id=user_id), discord.EntitlementOwnerType.user)
+            await bot.create_entitlement(sku_obj, discord.Object(id=member.id), discord.EntitlementOwnerType.user)
+        except (discord.Forbidden, discord.HTTPException) as err:
+            await log_error(bot, f"Failed to grant dev entitlement to {member.id}: {err}")

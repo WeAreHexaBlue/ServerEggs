@@ -57,12 +57,27 @@ class ModLogActionButton(
     async def callback(self, ctx: discord.Interaction):
         lines, myloc = await ctx.client.get_section(ctx, "log")
 
-        if not ctx.permissions.manage_guild:
+        is_mod = await utils.is_global_mod(ctx.client, ctx.user.id)
+        if not (ctx.permissions.manage_guild or is_mod):
             await ctx.response.send_message(myloc["not_allowed"], ephemeral=True)
             return
 
         if self.action == "report":
             await ctx.response.send_modal(ReportEgg(ctx.client, lines, self.egg_id, False))
+            return
+
+        try:
+            egg = await ctx.client.api.get_egg(self.egg_id, skip_preview=True)
+        except ApiError as err:
+            if err.status == 404:
+                await ctx.response.edit_message(attachments=[], view=text_view(_deleted_text(ctx, myloc, self.egg_id)))
+            else:
+                await ctx.response.send_message(err.message, ephemeral=True)
+            return
+
+        is_origin_manager = bool(ctx.guild is not None and egg.origin_id == ctx.guild.id and ctx.permissions.manage_guild)
+        if not (is_origin_manager or is_mod):
+            await ctx.response.send_message(myloc["not_allowed"], ephemeral=True)
             return
 
         if self.action == "delete":
@@ -90,15 +105,6 @@ class ModLogActionButton(
             else:
                 not_found = ctx.client.get_lines("common/not_found", lines).format(egg_id=self.egg_id)
                 await ctx.followup.send(not_found, ephemeral=True)
-            return
-
-        try:
-            egg = await ctx.client.api.get_egg(self.egg_id)
-        except ApiError as err:
-            if err.status == 404:
-                await ctx.response.edit_message(attachments=[], view=text_view(_deleted_text(ctx, myloc, self.egg_id)))
-            else:
-                await ctx.response.send_message(err.message, ephemeral=True)
             return
 
         if self.action == "rating":

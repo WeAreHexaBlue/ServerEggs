@@ -37,7 +37,8 @@
                 "steal_already": "The opponent's **Egg** from this battle has already been stolen.",
                 "steal_already_collected": "You already have **Egg #{egg_id}** in your collection, so nothing was stolen.",
                 "steal_egg_deleted": "The opponent's **Egg** no longer exists, so it cannot be stolen.",
-                "steal_unavailable": "You cannot steal an **Egg** from this battle."
+                "steal_unavailable": "You cannot steal an **Egg** from this battle.",
+                "send_failed": "I don't have permission to send battle messages in this channel."
             },
             "challenge": {
                 "self": "You cannot challenge yourself to a battle!",
@@ -59,7 +60,8 @@
                 "modal_id_placeholder": "Leave empty to pick a random Egg from your pool",
                 "invalid_egg": "**\"{input}\"** isn't a valid **Egg ID**.",
                 "same_egg": "That's the same **Egg** your opponent is bringing! Pick a different one.",
-                "accepted": "The challenge was **accepted**: let the battle begin!"
+                "accepted": "The challenge was **accepted**: let the battle begin!",
+                "send_failed": "I don't have permission to send challenge messages in this channel."
             }
         },
         "config": {
@@ -96,7 +98,8 @@
             "log": {
                 "already": "$common.already",
                 "missing_perms": "I don't have permission to write logs there!",
-                "success": "{channel} is now the **Egg log** for this server."
+                "success": "{channel} is now the **Egg log** for this server.",
+                "cleared": "Disabled the **Egg log** for this server."
             },
             "allowed-ratings": {
                 "already": "$common.already",
@@ -116,7 +119,9 @@
             },
             "channel-rating": {
                 "already": "$common.already",
-                "success": "Successfully set the default rating for {channel} to `{rating}`."
+                "success": "Successfully set the default rating for {channel} to `{rating}`.",
+                "cleared": "Cleared the default rating override for {channel}.",
+                "explicit_requires_nsfw": "You may not set **Explicit** as the default rating for a non-NSFW channel."
             },
             "eggboard": {
                 "already": "$common.already",
@@ -234,7 +239,8 @@
                 "cancelled": "Egg creation cancelled.",
                 "cancelled_edit": "Egg edit cancelled.",
                 "done_create": "**Egg #{egg_id}** created!",
-                "done_edit": "**Egg #{egg_id}** edited!"
+                "done_edit": "**Egg #{egg_id}** edited!",
+                "clear_file": "Clear File"
             },
             "send": {
                 "not_found": "**Egg #{egg_id}** was not found.",
@@ -289,6 +295,9 @@
                     "title": "Report Egg #{egg_id}",
                     "question": "Are you sure you want to report this **Egg**?"
                 },
+                "secret_unseen_confirm": "Are you sure you want to report a secret **Egg** (#{egg_id}) you might have not seen?",
+                "redacted_confirm": "Are you sure you want to report **Egg #{egg_id}**? Its preview is hidden in this channel.",
+                "empty_reason": "Please specify a reason when choosing **Other**.",
                 "confirm": "Start Report",
                 "cancel": "$common.cancel",
                 "cancelled": "Report cancelled.",
@@ -343,6 +352,7 @@
             },
             "stats": {
                 "bot": "Bots don't have **Egg** stats!",
+                "private": "{user} keeps their profile private.",
                 "no_data": "{user} hasn't interacted with **{brand_name}** yet.",
                 "title": "Egg Stats",
                 "collection": "Collection",
@@ -440,10 +450,6 @@
                 "eggboard": {
                     "title": "About the Eggboard",
                     "desc": "**Commands**: `/{command_config} {command_eggboard} {command_eggboard_set}`, `/{command_config} {command_eggboard} {command_eggboard_threshold}`, `/{command_config} {command_eggboard} {command_eggboard_secret}`, `/{command_config} {command_eggboard} {command_eggboard_disable}`\n\nWhen enabled in a server, messages that receive enough **🥚** reactions are automatically turned into **Egg**s (Eggboard **Egg**s have a **Teal** card border and a **🍳** badge) and showcased in the configured **Eggboard** channel!\n\nIf a post reaches **2×** the reaction threshold (unless disabled via `/{command_config} {command_eggboard} {command_eggboard_secret}`), the Egg is promoted to **Secret** (**Diamond Cyan** card border and **🍳 ⭐** badge) and remains Secret even if reactions later drop.\n\n**Rules**:\n- Bot/webhook messages, posts inside the Eggboard channel, and the author's own **🥚** reactions are ignored.\n- NSFW channel messages are skipped if the Eggboard channel is SFW.\n- Reaction counts update live on the Eggboard post."
-                },
-                "stats": {
-                    "title": "About Egg Stats",
-                    "desc": "**Commands**: `/{command_stats}`\n\nUsing this command, you can **view Egg stats** for yourself or another user, including collection progress, created **Egg**s, battle record, leaderboard ranks, and top-performing **Egg**s.\n\n**Parameters**:\n- `{param_stats_user}`: [Optional] The user whose stats you want to view. Defaults to yourself."
                 },
                 "config": {
                     "title": "About Configuring {brand_name}",

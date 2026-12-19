@@ -144,6 +144,10 @@ class ApiClient:
         payload = await self._request("POST", f"/api/v1/guilds/{guild_id}/filter/{egg_id}")
         return bool(payload.get("filtered", False))
 
+    async def get_filtered_egg_ids(self, guild_id: int) -> set[int]:
+        payload = await self._request("GET", f"/api/v1/guilds/{guild_id}/filtered")
+        return {int(eid) for eid in payload.get("egg_ids", [])}
+
     # Eggboard
     async def get_eggboard_entry(
         self,
@@ -311,7 +315,13 @@ class ApiClient:
         file: discord.Attachment | UploadedFile | None,
     ) -> dict:
         if file is not None:
-            file_bytes = file.data if isinstance(file, UploadedFile) else await file.read()
+            if isinstance(file, UploadedFile):
+                file_bytes = file.data
+            else:
+                try:
+                    file_bytes = await file.read()
+                except discord.HTTPException as err:
+                    raise ApiError(400, "could_not_scan", "Failed to read attachment.") from err
             form = aiohttp.FormData()
             form.add_field("payload", jsonlib.dumps(fields), content_type="application/json")
             form.add_field(

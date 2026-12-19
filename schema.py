@@ -247,6 +247,8 @@ class Battle:
     egg_b_id: int | None = None
     user_a_id: int | None = None
     user_b_id: int | None = None
+    user_a_public: bool = True
+    user_b_public: bool = True
     winner_id: int | None = None
     winner_user_id: int | None = None
     loser_user_id: int | None = None
@@ -273,6 +275,8 @@ class Battle:
             egg_b_id=_opt_int(data.get("egg_b_id")),
             user_a_id=_opt_int(data.get("user_a_id")),
             user_b_id=_opt_int(data.get("user_b_id")),
+            user_a_public=bool(data.get("user_a_public", True)),
+            user_b_public=bool(data.get("user_b_public", True)),
             winner_id=_opt_int(data.get("winner_id")),
             winner_user_id=_opt_int(data.get("winner_user_id")),
             loser_user_id=_opt_int(data.get("loser_user_id")),

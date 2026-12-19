@@ -6,7 +6,16 @@ from schema import Battle
 from . import attach, embed, i18n, log, misc
 
 
-async def battle_side(bot: commands.Bot, lines: dict, myloc: dict, egg, side: str) -> dict:
+async def battle_side(
+    bot: commands.Bot,
+    lines: dict,
+    myloc: dict,
+    egg,
+    side: str,
+    *,
+    reveal_private: bool = False,
+    max_total: int = embed.CV2_TEXT_LIMIT,
+) -> dict:
     creator = await misc.get_or_fetch_user(bot, egg.creator_id)
 
     media, sfile, link_preview = await attach.get_media(egg, bot)
@@ -14,7 +23,15 @@ async def battle_side(bot: commands.Bot, lines: dict, myloc: dict, egg, side: st
     header = embed.brand_header(lines, embed.egg_title(egg, myloc["eggn"].format(egg_id=egg.id, side=side)))
     footer = embed.brand_footer(lines)
 
-    fields = [embed.egg_data_block(myloc, egg, creator, public=egg.creator_public, include_origin=False)]
+    fields = [
+        embed.egg_data_block(
+            myloc,
+            egg,
+            creator,
+            public=egg.creator_public or reveal_private,
+            include_origin=False,
+        )
+    ]
 
     preview_items = None
     fixed_texts = list(fields)
@@ -22,7 +39,7 @@ async def battle_side(bot: commands.Bot, lines: dict, myloc: dict, egg, side: st
         preview_items, preview_text = embed.build_link_preview_items(myloc, *link_preview)
         fixed_texts.append(preview_text)
 
-    description = embed.fit_text(egg.text, header, footer, *fixed_texts)
+    description = embed.fit_text(egg.text, header, footer, *fixed_texts, max_total=max_total)
 
     body = [f"{header}\n\n{description}" if description else header, *fields]
 
@@ -40,8 +57,21 @@ async def battle_side(bot: commands.Bot, lines: dict, myloc: dict, egg, side: st
     }
 
 
-async def build_battle_message(bot: commands.Bot, lines: dict, myloc: dict, egg_a, egg_b) -> list[dict]:
-    return [await battle_side(bot, lines, myloc, egg_a, "A"), await battle_side(bot, lines, myloc, egg_b, "B")]
+async def build_battle_message(
+    bot: commands.Bot,
+    lines: dict,
+    myloc: dict,
+    egg_a,
+    egg_b,
+    *,
+    intro_len: int = 0,
+    reveal_private: bool = False,
+) -> list[dict]:
+    side_budget = max((embed.CV2_TEXT_LIMIT - intro_len - 40) // 2, 400)
+    return [
+        await battle_side(bot, lines, myloc, egg_a, "A", reveal_private=reveal_private, max_total=side_budget),
+        await battle_side(bot, lines, myloc, egg_b, "B", reveal_private=reveal_private, max_total=side_budget),
+    ]
 
 
 def result_layout(
@@ -104,7 +134,10 @@ async def finalize_battle_message(bot: commands.Bot, battle: Battle):
 
     channel = bot.get_channel(battle.channel_id)
     if channel is None:
-        return
+        try:
+            channel = await bot.fetch_channel(battle.channel_id)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            return
 
     try:
         message = await channel.fetch_message(battle.message_id)
@@ -112,7 +145,7 @@ async def finalize_battle_message(bot: commands.Bot, battle: Battle):
         return
 
     try:
-        await message.edit(view=result_layout(lines, myloc, battle))
+        await message.edit(attachments=[], view=result_layout(lines, myloc, battle))
     except discord.HTTPException:
         pass
 

@@ -143,7 +143,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
                 try:
                     inviteobj = await base_channel.create_invite()
                     invite = inviteobj.url
-                except discord.Forbidden:
+                except (discord.Forbidden, discord.HTTPException):
                     await ctx.followup.send(myloc["missing_invite_perms"], ephemeral=True)
                     return
 
@@ -169,8 +169,16 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @app.checks.has_permissions(manage_guild=True)
     @utils.ratelimit("read")
-    async def log(self, ctx: discord.Interaction, channel: discord.TextChannel):
+    async def log(self, ctx: discord.Interaction, channel: discord.TextChannel | None = None):
         myloc, guild = await self.guild_setting(ctx, "log")
+
+        if channel is None:
+            if guild.logch is None:
+                await ctx.followup.send(myloc["already"], ephemeral=True)
+                return
+            await self.bot.api.update_guild(ctx.guild.id, logch=None)
+            await ctx.followup.send(myloc["cleared"], ephemeral=True)
+            return
 
         if channel.id == guild.logch:
             await ctx.followup.send(myloc["already"], ephemeral=True)
@@ -276,7 +284,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @app.checks.has_permissions(manage_guild=True)
     @utils.ratelimit("read")
-    async def battle_time(self, ctx: discord.Interaction, minutes: app.Range[int, 1, None]):
+    async def battle_time(self, ctx: discord.Interaction, minutes: app.Range[int, 1, 1000000]):
         myloc, guild = await self.guild_setting(ctx, "battle-time")
 
         newdelta = timedelta(minutes=minutes)
@@ -300,8 +308,31 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @app.checks.has_permissions(manage_guild=True)
     @utils.ratelimit("read")
-    async def channel_rating(self, ctx: discord.Interaction, channel: discord.TextChannel, rating: Rating):
+    async def channel_rating(
+        self,
+        ctx: discord.Interaction,
+        channel: discord.TextChannel,
+        rating: Rating | None = None,
+    ):
         myloc, guild = await self.guild_setting(ctx, "channel-rating")
+
+        if rating is None:
+            removed = False
+            for key in guild.channel_ratings:
+                if channel.id in guild.channel_ratings[key]:
+                    guild.channel_ratings[key].remove(channel.id)
+                    removed = True
+            if not removed:
+                await ctx.followup.send(myloc["already"], ephemeral=True)
+                return
+            await self.bot.api.update_guild(ctx.guild.id, channel_ratings=guild.channel_ratings)
+            self._invalidate_eggboard_cache(ctx.guild.id)
+            await ctx.followup.send(myloc["cleared"].format(channel=channel.mention), ephemeral=True)
+            return
+
+        if rating == Rating.EXPLICIT and not utils.channel_is_nsfw(channel):
+            await ctx.followup.send(myloc["explicit_requires_nsfw"], ephemeral=True)
+            return
 
         category = rating.value.lower()
 

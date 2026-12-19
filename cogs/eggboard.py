@@ -7,7 +7,7 @@ from discord.ext import commands
 
 import utils
 import views
-from schema import Egg, Guild, UploadedFile
+from schema import Egg, Guild, Rating, UploadedFile
 from utils.api import ApiError
 
 EGG_EMOJI = "🥚"
@@ -66,7 +66,7 @@ class Eggboard(commands.Cog):
         except (discord.NotFound, discord.Forbidden, discord.HTTPException):
             return None
 
-    async def _count_valid_egg_reactors(self, message: discord.Message) -> int:
+    async def _count_valid_egg_reactors(self, message: discord.Message) -> int | None:
         author_id = getattr(message.author, "id", None)
         count = 0
 
@@ -78,7 +78,7 @@ class Eggboard(commands.Cog):
                     if not getattr(user, "bot", False) and user.id != author_id:
                         count += 1
             except discord.HTTPException:
-                pass
+                return None
             break
 
         return count
@@ -170,6 +170,7 @@ class Eggboard(commands.Cog):
         reaction_count: int,
     ) -> None:
         lines = self._guild_lines(guild_cfg.lang)
+        header_len = len(utils.eggboard_header_text(reaction_count, source_channel_id))
 
         container, sfile = await utils.get_egg_layout(
             self.bot,
@@ -178,6 +179,7 @@ class Eggboard(commands.Cog):
             author,
             guild=guild_cfg,
             include_links=True,
+            max_total=utils.CV2_TEXT_LIMIT - header_len - 20,
         )
         jump_url = f"https://discord.com/channels/{discord_guild.id}/{source_channel_id}/{source_message_id}"
         board_view = views.EggboardView(
@@ -203,11 +205,17 @@ class Eggboard(commands.Cog):
             )
             return
 
-        await self.bot.api.update_eggboard_entry(
-            discord_guild.id,
-            source_message_id,
-            board_message_id=board_msg.id,
-        )
+        try:
+            await self.bot.api.update_eggboard_entry(
+                discord_guild.id,
+                source_message_id,
+                board_message_id=board_msg.id,
+            )
+        except ApiError as err:
+            await utils.log_error(
+                self.bot,
+                f"Failed to record Eggboard message ID in guild {discord_guild.id}: {err.code}: {err.message}",
+            )
 
     async def _is_bot_reactor(self, payload: discord.RawReactionActionEvent) -> bool:
         if self.bot.user is not None and payload.user_id == self.bot.user.id:
@@ -262,6 +270,8 @@ class Eggboard(commands.Cog):
 
             existing = await self.bot.api.get_eggboard_entry(payload.guild_id, payload.message_id)
             valid_count = await self._count_valid_egg_reactors(message)
+            if valid_count is None:
+                return
 
             if existing is not None:
                 entry, existing_egg = existing
@@ -275,14 +285,21 @@ class Eggboard(commands.Cog):
                     and valid_count >= guild_cfg.eggboard_threshold * 2
                 )
                 if valid_count != entry.reaction_count or needs_secret_promotion:
-                    entry, updated_egg, promoted_secret = await self.bot.api.update_eggboard_entry(
-                        payload.guild_id,
-                        payload.message_id,
-                        reaction_count=valid_count,
-                    )
+                    try:
+                        entry, updated_egg, promoted_secret = await self.bot.api.update_eggboard_entry(
+                            payload.guild_id,
+                            payload.message_id,
+                            reaction_count=valid_count,
+                        )
+                    except ApiError as err:
+                        await utils.log_error(
+                            self.bot,
+                            f"Failed to update Eggboard entry in guild {payload.guild_id}: {err.code}: {err.message}",
+                        )
+                        return
                     if updated_egg is not None:
                         board_egg = updated_egg
-                    if entry.board_message_id is not None:
+                    if entry.board_message_id is not None and entry.board_message_id > 0:
                         live_board = await self._resolve_channel(discord_guild, entry.board_channel_id)
                         await self._update_board_message_count(
                             live_board,
@@ -302,6 +319,11 @@ class Eggboard(commands.Cog):
                 ):
                     live_board = await self._resolve_channel(discord_guild, entry.board_channel_id)
                     if live_board is not None:
+                        board_is_nsfw = utils.channel_is_nsfw(live_board)
+                        if (utils.channel_is_nsfw(source_channel) and not board_is_nsfw) or (
+                            board_egg.rating == Rating.EXPLICIT and not board_is_nsfw
+                        ):
+                            return
                         board_perms = live_board.permissions_for(discord_guild.me)
                         if (
                             board_perms.view_channel
@@ -391,7 +413,7 @@ class Eggboard(commands.Cog):
             if egg is None or egg.pending_scan:
                 return
 
-            if entry.board_message_id is not None:
+            if entry.board_message_id is not None and entry.board_message_id > 0:
                 if entry.reaction_count != valid_count or egg.secret:
                     live_board = await self._resolve_channel(discord_guild, entry.board_channel_id)
                     await self._update_board_message_count(
@@ -433,12 +455,19 @@ class Eggboard(commands.Cog):
             if entry.reaction_count == 0:
                 return
 
-            updated, _, _ = await self.bot.api.update_eggboard_entry(
-                guild_id,
-                message_id,
-                reaction_count=0,
-            )
-            if updated.board_message_id is not None:
+            try:
+                updated, _, _ = await self.bot.api.update_eggboard_entry(
+                    guild_id,
+                    message_id,
+                    reaction_count=0,
+                )
+            except ApiError as err:
+                await utils.log_error(
+                    self.bot,
+                    f"Failed to clear Eggboard reaction count in guild {guild_id}: {err.code}: {err.message}",
+                )
+                return
+            if updated.board_message_id is not None and updated.board_message_id > 0:
                 discord_guild = self.bot.get_guild(guild_id)
                 if discord_guild is None:
                     return

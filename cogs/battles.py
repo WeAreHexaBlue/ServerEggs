@@ -53,23 +53,24 @@ class Battles(commands.Cog):
         channel_send: bool = False,
     ):
         lines, myloc = await self.bot.get_section(ctx, "battles/battle")
+        can_override = await utils.can_override_user_privacy(self.bot, ctx)
 
         egg_a = battle.egg_a
         egg_b = battle.egg_b
-
-        sides = await utils.build_battle_message(self.bot, lines, myloc, egg_a, egg_b)
-        files = [side["sfile"] for side in sides if side["sfile"]]
 
         fighters = []
         if user_a_id and user_b_id:
             fighters.append(await utils.get_or_fetch_user(self.bot, user_a_id))
             fighters.append(await utils.get_or_fetch_user(self.bot, user_b_id))
 
-        def fighter_label(fighter, uid: int) -> str:
+        def fighter_label(fighter, uid: int, is_public: bool) -> str:
             if fighter is None:
                 return myloc["unknown_creator"].format(user_id=uid)
 
-            return f"**{discord.utils.escape_markdown(fighter.display_name)}** ({discord.utils.escape_markdown(fighter.name)})"
+            display = f"**{discord.utils.escape_markdown(fighter.display_name)}**"
+            if is_public or can_override:
+                return f"{display} ({discord.utils.escape_markdown(fighter.name)})"
+            return display
 
         intro = (
             myloc["begin_random"].format(egg_a=egg_a.id, egg_b=egg_b.id)
@@ -77,15 +78,29 @@ class Battles(commands.Cog):
             else myloc["begin_challenge"].format(
                 egg_a=egg_a.id,
                 egg_b=egg_b.id,
-                user_a=fighter_label(fighters[0], user_a_id),
-                user_b=fighter_label(fighters[1], user_b_id),
+                user_a=fighter_label(fighters[0], user_a_id, battle.user_a_public),
+                user_b=fighter_label(fighters[1], user_b_id, battle.user_b_public),
             )
         )
+
+        sides = await utils.build_battle_message(
+            self.bot,
+            lines,
+            myloc,
+            egg_a,
+            egg_b,
+            intro_len=len(intro),
+            reveal_private=can_override,
+        )
+        files = [side["sfile"] for side in sides if side["sfile"]]
 
         battle_view = views.BattleView(self.bot, lines, battle, sides, intro)
 
         if channel_send and ctx.channel is not None:
-            message = await ctx.channel.send(files=files, view=battle_view)
+            try:
+                message = await ctx.channel.send(files=files, view=battle_view)
+            except (discord.Forbidden, discord.HTTPException):
+                message = await ctx.followup.send(files=files, view=battle_view)
         else:
             message = await ctx.followup.send(files=files, view=battle_view)
 
@@ -126,7 +141,7 @@ class Battles(commands.Cog):
         if not await utils.ensure_not_ratelimited(ctx, "battle"):
             return
 
-        await ctx.response.defer(ephemeral=True)
+        await ctx.response.defer(ephemeral=True, thinking=True)
 
         lines, myloc = await self.bot.get_section(ctx, "battles/challenge")
 
@@ -137,6 +152,12 @@ class Battles(commands.Cog):
         if against.bot:
             await ctx.followup.send(myloc["bot"], ephemeral=True)
             return
+
+        if ctx.guild is not None and ctx.channel is not None:
+            perms = ctx.channel.permissions_for(ctx.guild.me)
+            if not (perms.view_channel and perms.send_messages):
+                await ctx.followup.send(myloc["send_failed"], ephemeral=True)
+                return
 
         try:
             egg_a = await self.bot.api.pick_fighter_egg(
@@ -151,10 +172,14 @@ class Battles(commands.Cog):
 
         challenge_view = views.ChallengeView(self.bot, lines, None, ctx.user, against, egg_a)
 
-        prompt = await ctx.channel.send(
-            content=myloc["prompt"].format(challenged=against.mention, challenger=ctx.user.mention),
-            view=challenge_view,
-        )
+        try:
+            prompt = await ctx.channel.send(
+                content=myloc["prompt"].format(challenged=against.mention, challenger=ctx.user.mention),
+                view=challenge_view,
+            )
+        except (discord.Forbidden, discord.HTTPException):
+            await ctx.followup.send(myloc["send_failed"], ephemeral=True)
+            return
 
         challenge_view.prompt = prompt
 
@@ -202,13 +227,19 @@ class Battles(commands.Cog):
         if not await utils.ensure_not_ratelimited(ctx, "battle"):
             return
 
-        await ctx.response.defer(ephemeral=True)
+        await ctx.response.defer(ephemeral=True, thinking=True)
 
         lines, myloc = await self.bot.get_section(ctx, "battles/challenge")
 
         if challenge_view.done or challenge_view.accepting:
             await ctx.followup.send(myloc["expired"], ephemeral=True)
             return
+
+        if ctx.guild is not None and ctx.channel is not None:
+            perms = ctx.channel.permissions_for(ctx.guild.me)
+            if not (perms.view_channel and perms.send_messages):
+                await ctx.followup.send(myloc["send_failed"], ephemeral=True)
+                return
 
         challenge_view.accepting = True
         try:

@@ -9,7 +9,7 @@ from utils.api import ApiError
 
 class LoopView(discord.ui.LayoutView):
     def __init__(self, user: discord.User, items: collections.deque, not_yours: str):
-        super().__init__(timeout=None)
+        super().__init__(timeout=900)
         self.user = user
         self.items = items
         self.total = len(items)

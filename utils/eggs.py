@@ -8,10 +8,13 @@ TRAILING_URL_RE = re.compile(r"(?<!\]\()<?(https?://[^\s>]+)>?\s*$")
 
 
 def truncate(text: str | None, limit: int) -> str | None:
-    if text is None:
-        return None
-
-    return text[:limit] + ("…" if len(text) > limit else "")
+    if text is None or len(text) <= limit:
+        return text
+    if limit <= 0:
+        return ""
+    if limit == 1:
+        return "…"
+    return text[: limit - 1] + "…"
 
 
 def extract_message_content(

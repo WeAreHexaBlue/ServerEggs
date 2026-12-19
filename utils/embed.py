@@ -94,16 +94,21 @@ def brand_footer(lines: dict | None = None) -> str:
     return f"-# {prefix}{footer}"
 
 
-def fit_text(description: str | None, *fixed: str) -> str | None:
+def fit_text(description: str | None, *fixed: str, max_total: int = CV2_TEXT_LIMIT) -> str | None:
     if not description:
         return None
 
-    budget = max(CV2_TEXT_LIMIT - sum(len(text) for text in fixed) - len(fixed), 0)
+    budget = max_total - sum(len(text) for text in fixed) - 2
+    if budget <= 0:
+        return None
 
     if len(description) <= budget:
         return description
 
-    return description[:budget] + "…"
+    if budget == 1:
+        return "…"
+
+    return description[: budget - 1] + "…"
 
 
 def escape_markdown_link_label(text: str) -> str:
@@ -236,6 +241,8 @@ def egg_link_buttons(
     egg,
     guild,
     creator: discord.User | None,
+    *,
+    reveal_private: bool = False,
 ) -> list[discord.ui.Button]:
     buttons: list[discord.ui.Button] = []
 
@@ -248,7 +255,7 @@ def egg_link_buttons(
             )
         )
 
-    if creator is not None and egg.creator_id is not None and egg.creator_public:
+    if creator is not None and egg.creator_id is not None and (egg.creator_public or reveal_private):
         buttons.append(
             discord.ui.Button(
                 label=myloc["button"]["creator"],
@@ -300,7 +307,9 @@ async def get_egg_layout(
     include_links: bool = False,
     title: str | None = None,
     created: bool = False,
-    intro: str | None = None
+    intro: str | None = None,
+    reveal_private: bool = False,
+    max_total: int = CV2_TEXT_LIMIT,
 ) -> tuple[discord.ui.Container, discord.File | None]:
     myloc = bot.get_lines("eggs/send", lines)
 
@@ -316,11 +325,15 @@ async def get_egg_layout(
         egg,
         creator,
         origin,
-        public=egg.creator_public,
+        public=egg.creator_public or reveal_private,
         include_id=include_id,
         include_origin=not created,
     )
-    link_buttons = egg_link_buttons(myloc, egg, guild, creator) if (include_links and not created) else []
+    link_buttons = (
+        egg_link_buttons(myloc, egg, guild, creator, reveal_private=reveal_private)
+        if (include_links and not created)
+        else []
+    )
     stats_text = egg_stats_block(myloc, egg, collected=collected) if not created else None
 
     preview_items = None
@@ -335,7 +348,7 @@ async def get_egg_layout(
     header = brand_header(lines, title)
     footer = brand_footer(lines)
 
-    description = fit_text(egg.text, header, footer, *fixed_texts)
+    description = fit_text(egg.text, header, footer, *fixed_texts, max_total=max_total)
 
     body: list[str | discord.ui.Item] = [intro] if intro else []
     body.append(f"{header}\n\n{description}" if description else header)

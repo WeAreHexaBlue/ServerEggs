@@ -36,6 +36,7 @@ class EggDraft:
     lang: str | None = None
     clear_attachment: bool = False
     server_default_label: str = "Server Default"
+    submitting: bool = False
 
 
 def build_lang_options(
@@ -479,14 +480,31 @@ class EggDraftView(discord.ui.LayoutView):
         edit1_btn = action_button(self.myloc["edit_step1"], discord.ButtonStyle.secondary, self.on_edit_step1)
         cancel_btn = action_button(self.myloc["cancel"], discord.ButtonStyle.danger, self.on_cancel)
 
+        row_buttons = [publish_btn, extra_btn, edit1_btn]
+        if draft.file is not None:
+            row_buttons.append(
+                action_button(self.myloc["clear_file"], discord.ButtonStyle.secondary, self.on_clear_file)
+            )
+        row_buttons.append(cancel_btn)
+
         self.add_item(container)
-        self.add_item(discord.ui.ActionRow(publish_btn, extra_btn, edit1_btn, cancel_btn))
+        self.add_item(discord.ui.ActionRow(*row_buttons))
 
     async def on_publish(self, ctx: discord.Interaction):
+        if self.draft.submitting:
+            await ctx.response.defer()
+            return
         cog = self.bot.get_cog("Eggs")
         if cog is None:
             return
         await cog.submit_draft(ctx, self.lines, self.draft)
+
+    async def on_clear_file(self, ctx: discord.Interaction):
+        self.draft.file = None
+        create_edit_loc = self.bot.get_lines("eggs/create_edit", self.lines)
+        err = validate_draft(self.bot, self.draft, create_edit_loc)
+        view = EggDraftView(self.bot, self.lines, self.draft, error=err, can_submit=(err is None))
+        await ctx.response.edit_message(view=view)
 
     async def on_extra(self, ctx: discord.Interaction):
         await ctx.response.send_modal(EggStep2Modal(self.bot, self.lines, self.draft))
@@ -734,7 +752,7 @@ class PreEggify(discord.ui.View):
         guild: Guild | None = None,
         channel=None,
     ):
-        super().__init__(timeout=None)
+        super().__init__(timeout=900)
 
         self.bot = bot
         self.lines = lines
@@ -886,12 +904,15 @@ class Eggify(discord.ui.Modal):
             return
 
         credit = (self.credit.value or "").strip() or None
+        text = (self.eggtext.value or "").strip() or None
 
         cog = self.bot.get_cog("Eggs")
+        if cog is None:
+            return
         await cog.create_or_edit(
             ctx,
             None,
-            self.eggtext.value,
+            text,
             self.file,
             self.link,
             Rating(self.rating.component.values[0]),
@@ -973,6 +994,7 @@ class EggLoop(LoopView):
         eggs: collections.deque,
         *,
         guild=None,
+        reveal_private: bool = False,
     ):
         super().__init__(user, eggs, myloc["not_yours"])
 
@@ -981,6 +1003,7 @@ class EggLoop(LoopView):
         self.myloc = myloc
         self.send_loc = bot.get_lines("eggs/send", lines)
         self.guild = guild
+        self.reveal_private = reveal_private
         self.sfile = None
 
     @classmethod
@@ -993,8 +1016,9 @@ class EggLoop(LoopView):
         eggs: collections.deque,
         *,
         guild=None,
+        reveal_private: bool = False,
     ):
-        self = cls(bot, lines, myloc, user, eggs, guild=guild)
+        self = cls(bot, lines, myloc, user, eggs, guild=guild, reveal_private=reveal_private)
         await self.refresh()
         return self
 
@@ -1015,6 +1039,7 @@ class EggLoop(LoopView):
             creator,
             guild=self.guild,
             include_links=True,
+            reveal_private=self.reveal_private,
         )
 
         self.sfile = sfile
@@ -1127,7 +1152,7 @@ class ReportEgg(discord.ui.Modal):
         self.egg_id = egg.id if hasattr(egg, "id") else int(egg)
         self.from_report_command = from_report_command
 
-        super().__init__(title=self.myloc["title"].format(egg_id=self.egg_id))
+        super().__init__(title=clip_modal(self.myloc["title"].format(egg_id=self.egg_id), 45) or f"Report #{self.egg_id}")
 
         self.reason = discord.ui.Label(
             text=self.myloc["rule"],
@@ -1161,17 +1186,20 @@ class ReportEgg(discord.ui.Modal):
             await ctx.followup.send(content=content, ephemeral=True)
 
     async def on_submit(self, ctx: discord.Interaction):
+        reason = self.reason.component.values[0]
+        extra = (self.specify.value or "").strip()
+        if reason == self.myloc["rules"]["other"]:
+            if not extra:
+                await ctx.response.send_message(self.myloc["empty_reason"], ephemeral=True)
+                return
+            reason = extra
+        elif extra:
+            reason = utils.truncate(f"{reason}: {extra}", 200)
+
         if not await utils.ensure_not_ratelimited(ctx, "report"):
             return
 
         await ctx.response.defer(ephemeral=True)
-
-        reason = self.reason.component.values[0]
-        extra = (self.specify.value or "").strip()
-        if reason == self.myloc["rules"]["other"]:
-            reason = extra
-        elif extra:
-            reason = utils.truncate(f"{reason}: {extra}", 200)
 
         try:
             await self.bot.api.create_report(

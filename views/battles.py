@@ -7,7 +7,7 @@ from discord.ext import commands
 import utils
 from utils.api import ApiError
 
-from .eggs import clip_modal
+from .eggs import clip_modal, restore_media_gallery_attachments
 
 
 class BattleVoteButton(
@@ -67,8 +67,14 @@ class BattleVoteButton(
                 await ctx.response.send_message(err.message, ephemeral=True)
             return
 
-        label_a = f"{myloc['vote'].format(side='A')} ({updated.votes_a})"
-        label_b = f"{myloc['vote'].format(side='B')} ({updated.votes_b})"
+        locale = utils.pick_locale(ctx.client.locales, updated.guild_lang)
+        guild_lines = utils.resolve_tokens(
+            locale["lines"],
+            utils.token_resolvers(ctx.client.locales, updated.guild_lang),
+        )
+        guild_myloc = ctx.client.get_lines("battles/battle", guild_lines)
+        label_a = f"{guild_myloc['vote'].format(side='A')} ({updated.votes_a})"
+        label_b = f"{guild_myloc['vote'].format(side='B')} ({updated.votes_b})"
 
         parent_view = getattr(self, "view", None)
         if isinstance(parent_view, BattleView):
@@ -80,6 +86,7 @@ class BattleVoteButton(
         if ctx.message is not None:
             try:
                 rebuilt = discord.ui.LayoutView.from_message(ctx.message, timeout=None)
+                restore_media_gallery_attachments(rebuilt, ctx.message)
                 id_a = f"seggs:battle:vote:{self.battle_id}:0"
                 id_b = f"seggs:battle:vote:{self.battle_id}:1"
                 updated_any = False
@@ -257,9 +264,10 @@ class ChallengeView(discord.ui.View):
         return True
 
     async def on_timeout(self):
-        if self.done:
+        if self.done or self.accepting:
             return
 
+        self.done = True
         if self.prompt is not None:
             try:
                 await self.prompt.edit(content=self.myloc["expired"], view=None)
@@ -271,7 +279,7 @@ class ChallengeView(discord.ui.View):
         if not await utils.ensure_not_ratelimited(ctx, "interact"):
             return
 
-        if self.done:
+        if self.done or self.accepting:
             await ctx.response.send_message(self.myloc["expired"], ephemeral=True)
             return
 
@@ -284,11 +292,12 @@ class ChallengeView(discord.ui.View):
         if not await utils.ensure_not_ratelimited(ctx, "interact"):
             return
 
-        if self.done:
+        if self.done or self.accepting:
             await ctx.response.send_message(self.myloc["expired"], ephemeral=True)
             return
 
         self.done = True
+        self.stop()
 
         await ctx.response.edit_message(content=self.myloc["declined"], view=None)
 

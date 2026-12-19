@@ -33,6 +33,7 @@ class Mod(commands.Cog):
     @app.command(name="filter", description="filter_description")
     @app.rename(id="filter_id")
     @app.describe(id="filter_id_description")
+    @app.allowed_installs(guilds=True, users=False)
     @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @app.checks.has_permissions(manage_guild=True)
     @utils.ratelimit("read")

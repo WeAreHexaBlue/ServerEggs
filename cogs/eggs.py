@@ -97,12 +97,13 @@ class Eggs(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    async def manage_check(self, ctx: discord.Interaction, egg):
+    async def manage_check(self, ctx: discord.Interaction, egg) -> tuple[bool, bool]:
         creatorchk = ctx.user.id == egg.creator_id
-        modchk = ctx.guild and ctx.permissions.manage_guild and egg.origin_id == ctx.guild.id
+        modchk = bool(ctx.guild and ctx.permissions.manage_guild and egg.origin_id == ctx.guild.id)
         globalmodchk = await utils.is_global_mod(self.bot, ctx.user.id)
+        is_mod_override = modchk or globalmodchk
 
-        return creatorchk or modchk or globalmodchk
+        return creatorchk or is_mod_override, is_mod_override
 
     @staticmethod
     def _format_create_edit_error(myloc: dict, err: ApiError, fallback_id: int | None = None) -> str:
@@ -207,7 +208,7 @@ class Eggs(commands.Cog):
                 await utils.beg(myloc, ctx, creator_egg_count)
             else:
                 existing = await self.bot.api.get_egg(id)
-                can_manage = await self.manage_check(ctx, existing)
+                can_manage, is_mod_override = await self.manage_check(ctx, existing)
                 if not can_manage:
                     await processing.edit(content=myloc["cannot"])
                     return
@@ -215,7 +216,7 @@ class Eggs(commands.Cog):
                 egg = await self.bot.api.edit_egg(
                     id,
                     actor_id=ctx.user.id,
-                    can_manage=can_manage,
+                    can_manage=is_mod_override,
                     guild_id=guild_id,
                     is_nsfw=is_nsfw,
                     text=text,
@@ -232,6 +233,7 @@ class Eggs(commands.Cog):
             await processing.edit(content=self._format_create_edit_error(myloc, err, fallback_id=id))
             return
 
+        reveal_private = await utils.can_override_user_privacy(self.bot, ctx)
         container, resfile = await utils.get_egg_layout(
             self.bot,
             lines,
@@ -241,6 +243,7 @@ class Eggs(commands.Cog):
                 myloc["title"].format(egg_id=egg.id, action=myloc["created"] if not id else myloc["edited"]),
             ),
             created=not id,
+            reveal_private=reveal_private,
         )
 
         await processing.edit(
@@ -275,108 +278,131 @@ class Eggs(commands.Cog):
         await ctx.response.send_modal(views.EggStep1Modal(self.bot, lines, draft))
 
     async def submit_draft(self, ctx: discord.Interaction, lines: dict, draft: views.EggDraft):
+        if draft.submitting:
+            await ctx.response.defer()
+            return
+
         if not await utils.ensure_not_ratelimited(ctx, "create"):
             return
 
-        myloc = self.bot.get_lines("eggs/create_edit", lines)
-        modal_loc = self.bot.get_lines("eggs/modal", lines)
-        is_edit = draft.egg_id is not None
+        draft.submitting = True
+        try:
+            myloc = self.bot.get_lines("eggs/create_edit", lines)
+            modal_loc = self.bot.get_lines("eggs/modal", lines)
+            is_edit = draft.egg_id is not None
 
-        err = views.validate_draft(self.bot, draft, myloc)
-        if err:
-            view = views.EggDraftView(self.bot, lines, draft, error=err, can_submit=False)
-            await ctx.response.edit_message(view=view)
-            return
-
-        if is_edit:
-            diff = build_edit_payload_diff(draft)
-            if diff is None:
-                view = views.EggDraftView(
-                    self.bot, lines, draft, error=myloc["empty_edit"], can_submit=True
-                )
+            err = views.validate_draft(self.bot, draft, myloc)
+            if err:
+                view = views.EggDraftView(self.bot, lines, draft, error=err, can_submit=False)
                 await ctx.response.edit_message(view=view)
                 return
-        else:
-            diff = None
 
-        await ctx.response.edit_message(attachments=[], view=views.text_view(myloc["processing"]))
-
-        guild_id = ctx.guild.id if ctx.guild else None
-        channel_id = ctx.channel.id if ctx.channel else None
-        is_nsfw = utils.channel_is_nsfw(ctx.channel)
-
-        try:
-            if not is_edit:
-                egg, creator_egg_count = await self.bot.api.create_egg(
-                    creator_id=ctx.user.id,
-                    origin_id=guild_id,
-                    channel_id=channel_id,
-                    is_nsfw=is_nsfw,
-                    text=draft.text,
-                    file=draft.file,
-                    link=draft.link,
-                    media_credit=draft.credit,
-                    rating=draft.rating,
-                    secret=draft.secret,
-                    lang=draft.lang,
-                )
-                await utils.beg(myloc, ctx, creator_egg_count)
-            else:
-                existing = draft.existing
-                can_manage = await self.manage_check(ctx, existing)
-                if not can_manage:
+            if is_edit:
+                diff = build_edit_payload_diff(draft)
+                if diff is None:
                     view = views.EggDraftView(
-                        self.bot, lines, draft, error=myloc["cannot"], can_submit=True
+                        self.bot, lines, draft, error=myloc["empty_edit"], can_submit=True
                     )
-                    await ctx.edit_original_response(view=view)
+                    await ctx.response.edit_message(view=view)
                     return
+            else:
+                diff = None
 
-                egg = await self.bot.api.edit_egg(
-                    draft.egg_id,
-                    actor_id=ctx.user.id,
-                    can_manage=can_manage,
-                    guild_id=guild_id,
-                    is_nsfw=is_nsfw,
-                    text=diff.get("text"),
-                    has_text=diff.get("has_text", False),
-                    file=diff.get("file"),
-                    link=diff.get("link"),
-                    clear_attachment=diff.get("clear_attachment", False),
-                    media_credit=diff.get("media_credit"),
-                    has_media_credit=diff.get("has_media_credit", False),
-                    rating=diff.get("rating"),
-                    secret=diff.get("secret"),
-                    lang=diff.get("lang"),
-                )
-        except ApiError as api_err:
-            err_text = self._format_create_edit_error(myloc, api_err, fallback_id=draft.egg_id)
-            view = views.EggDraftView(self.bot, lines, draft, error=err_text, can_submit=True)
-            await ctx.edit_original_response(view=view)
-            return
+            await ctx.response.edit_message(attachments=[], view=views.text_view(myloc["processing"]))
 
-        draft.file = None
-        done_key = "done_edit" if is_edit else "done_create"
-        await ctx.edit_original_response(
-            view=views.text_view(modal_loc[done_key].format(egg_id=egg.id))
-        )
+            guild_id = ctx.guild.id if ctx.guild else None
+            channel_id = ctx.channel.id if ctx.channel else None
+            is_nsfw = utils.channel_is_nsfw(ctx.channel)
 
-        container, resfile = await utils.get_egg_layout(
-            self.bot,
-            lines,
-            egg,
-            title=utils.egg_title(
+            try:
+                if not is_edit:
+                    egg, creator_egg_count = await self.bot.api.create_egg(
+                        creator_id=ctx.user.id,
+                        origin_id=guild_id,
+                        channel_id=channel_id,
+                        is_nsfw=is_nsfw,
+                        text=draft.text,
+                        file=draft.file,
+                        link=draft.link,
+                        media_credit=draft.credit,
+                        rating=draft.rating,
+                        secret=draft.secret,
+                        lang=draft.lang,
+                    )
+                    await utils.beg(myloc, ctx, creator_egg_count)
+                else:
+                    existing = draft.existing
+                    can_manage, is_mod_override = await self.manage_check(ctx, existing)
+                    if not can_manage:
+                        view = views.EggDraftView(
+                            self.bot, lines, draft, error=myloc["cannot"], can_submit=True
+                        )
+                        await ctx.edit_original_response(view=view)
+                        return
+
+                    egg = await self.bot.api.edit_egg(
+                        draft.egg_id,
+                        actor_id=ctx.user.id,
+                        can_manage=is_mod_override,
+                        guild_id=guild_id,
+                        is_nsfw=is_nsfw,
+                        text=diff.get("text"),
+                        has_text=diff.get("has_text", False),
+                        file=diff.get("file"),
+                        link=diff.get("link"),
+                        clear_attachment=diff.get("clear_attachment", False),
+                        media_credit=diff.get("media_credit"),
+                        has_media_credit=diff.get("has_media_credit", False),
+                        rating=diff.get("rating"),
+                        secret=diff.get("secret"),
+                        lang=diff.get("lang"),
+                    )
+            except ApiError as api_err:
+                err_text = self._format_create_edit_error(myloc, api_err, fallback_id=draft.egg_id)
+                view = views.EggDraftView(self.bot, lines, draft, error=err_text, can_submit=True)
+                await ctx.edit_original_response(view=view)
+                return
+
+            draft.file = None
+            done_key = "done_edit" if is_edit else "done_create"
+            await ctx.edit_original_response(
+                view=views.text_view(modal_loc[done_key].format(egg_id=egg.id))
+            )
+
+            is_ephemeral = False
+            if is_edit:
+                if egg.secret or (egg.rating == Rating.EXPLICIT and not is_nsfw):
+                    is_ephemeral = True
+                elif guild_id is not None:
+                    try:
+                        filtered_ids = await self.bot.api.get_filtered_egg_ids(guild_id)
+                        if egg.id in filtered_ids:
+                            is_ephemeral = True
+                    except ApiError:
+                        pass
+
+            reveal_private = await utils.can_override_user_privacy(self.bot, ctx)
+            container, resfile = await utils.get_egg_layout(
+                self.bot,
+                lines,
                 egg,
-                myloc["title"].format(
-                    egg_id=egg.id, action=myloc["edited"] if is_edit else myloc["created"]
+                title=utils.egg_title(
+                    egg,
+                    myloc["title"].format(
+                        egg_id=egg.id, action=myloc["edited"] if is_edit else myloc["created"]
+                    ),
                 ),
-            ),
-            created=not is_edit,
-        )
+                created=not is_edit,
+                reveal_private=reveal_private,
+            )
 
-        await ctx.followup.send(
-            file=resfile or discord.utils.MISSING,
-            view=views.CreateEgg(container),
-        )
+            await ctx.followup.send(
+                file=resfile or discord.utils.MISSING,
+                view=views.CreateEgg(container),
+                ephemeral=is_ephemeral,
+            )
+        finally:
+            draft.submitting = False
 
     @create_command("create")
     async def create(self, ctx: discord.Interaction):
@@ -388,6 +414,7 @@ class Eggs(commands.Cog):
 
     async def send_egg(self, ctx: discord.Interaction, lines: dict, egg, guild, *, collected: bool = False):
         creator = await utils.get_or_fetch_user(self.bot, egg.creator_id)
+        reveal_private = await utils.can_override_user_privacy(self.bot, ctx)
 
         container, sfile = await utils.get_egg_layout(
             self.bot,
@@ -397,6 +424,7 @@ class Eggs(commands.Cog):
             collected,
             guild=guild,
             include_links=True,
+            reveal_private=reveal_private,
         )
 
         await ctx.followup.send(
@@ -518,7 +546,8 @@ class Eggs(commands.Cog):
             await ctx.response.send_message(msg, ephemeral=True)
             return
 
-        if not await self.manage_check(ctx, existing):
+        can_manage, _ = await self.manage_check(ctx, existing)
+        if not can_manage:
             await ctx.response.send_message(myloc["cannot"], ephemeral=True)
             return
 
@@ -544,7 +573,10 @@ class Eggs(commands.Cog):
         await ctx.response.send_modal(views.EggStep1Modal(self.bot, lines, draft))
 
     async def confirm_flow(self, ctx: discord.Interaction, path: str, id: int, view_class, *, check_manage: bool = False):
-        if not await utils.ensure_not_ratelimited(ctx, "report"):
+        if not check_manage:
+            if not await utils.ensure_not_ratelimited_peek(ctx, "report"):
+                return
+        elif not await utils.ensure_not_ratelimited(ctx, "interact"):
             return
 
         await ctx.response.defer(ephemeral=True)
@@ -564,11 +596,58 @@ class Eggs(commands.Cog):
             await ctx.followup.send(myloc["not_found"].format(egg_id=id), ephemeral=True)
             return
 
-        if check_manage and not await self.manage_check(ctx, egg):
+        can_manage, _ = await self.manage_check(ctx, egg)
+        if check_manage and not can_manage:
             await ctx.followup.send(myloc["cannot"], ephemeral=True)
             return
 
-        container, sfile = await utils.get_egg_layout(self.bot, lines, egg)
+        sfile = None
+        if not check_manage:
+            prompt_text: str | None = None
+            if egg.secret and not can_manage:
+                try:
+                    collected = await self.bot.api.list_eggs(
+                        mode="collected",
+                        user_id=ctx.user.id,
+                        check_id=egg.id,
+                        is_nsfw=True,
+                    )
+                    has_collected = len(collected) > 0
+                except ApiError:
+                    has_collected = False
+                if not has_collected:
+                    prompt_text = myloc["secret_unseen_confirm"].format(egg_id=egg.id)
+
+            if prompt_text is None:
+                if egg.rating == Rating.EXPLICIT and not utils.channel_is_nsfw(ctx.channel):
+                    prompt_text = myloc["redacted_confirm"].format(egg_id=egg.id)
+                elif ctx.guild is not None:
+                    try:
+                        filtered_ids = await self.bot.api.get_filtered_egg_ids(ctx.guild.id)
+                        if egg.id in filtered_ids:
+                            prompt_text = myloc["redacted_confirm"].format(egg_id=egg.id)
+                    except ApiError:
+                        pass
+
+            if prompt_text is not None:
+                container = discord.ui.Container(accent_color=discord.Color.blurple())
+                container.add_item(
+                    discord.ui.TextDisplay(
+                        utils.brand_header(lines, myloc["ready"]["title"].format(egg_id=egg.id))
+                    )
+                )
+                container.add_item(discord.ui.TextDisplay(prompt_text))
+                container.add_item(discord.ui.TextDisplay(utils.brand_footer(lines)))
+                await ctx.followup.send(
+                    view=view_class(self.bot, lines, egg, container),
+                    ephemeral=True,
+                )
+                return
+
+        reveal_private = await utils.can_override_user_privacy(self.bot, ctx)
+        container, sfile = await utils.get_egg_layout(
+            self.bot, lines, egg, reveal_private=reveal_private
+        )
 
         await ctx.followup.send(
             file=sfile or discord.utils.MISSING,

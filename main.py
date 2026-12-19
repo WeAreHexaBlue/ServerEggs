@@ -112,31 +112,40 @@ class ServerEggs(commands.Bot):
     async def get_lang(self, ctx: discord.Interaction) -> str:
         if not ctx.guild:
             cache_key = f"user_{ctx.user.id}"
+            user_lang = self.lang_cache.get(cache_key)
 
-            if cache_key not in self.lang_cache:
+            if user_lang is None:
                 user = await self.api.get_user(ctx.user.id, ensure=True)
-                self.lang_cache[cache_key] = user.lang if user else ""
+                user_lang = user.lang if user else ""
+                self.lang_cache[cache_key] = user_lang
 
-            return self.lang_cache[cache_key] or "en"
+            return user_lang or "en"
 
         guild_lang_key = f"guild_{ctx.guild.id}"
         guild_allow_key = f"guild_{ctx.guild.id}_allowextlang"
 
-        if guild_lang_key not in self.lang_cache or guild_allow_key not in self.lang_cache:
+        guild_lang = self.lang_cache.get(guild_lang_key)
+        allow_ext_lang = self.lang_cache.get(guild_allow_key)
+
+        if guild_lang is None or allow_ext_lang is None:
             guild = await self.api.get_guild(ctx.guild.id, ensure=True)
-            self.lang_cache[guild_lang_key] = guild.lang if guild else "en"
-            self.lang_cache[guild_allow_key] = guild.allow_ext_lang if guild else True
+            guild_lang = guild.lang if guild else "en"
+            allow_ext_lang = guild.allow_ext_lang if guild else True
+            self.lang_cache[guild_lang_key] = guild_lang
+            self.lang_cache[guild_allow_key] = allow_ext_lang
 
-        if self.lang_cache[guild_allow_key]:
+        if allow_ext_lang:
             user_key = f"user_{ctx.user.id}"
+            user_lang = self.lang_cache.get(user_key)
 
-            if user_key not in self.lang_cache:
+            if user_lang is None:
                 user = await self.api.get_user(ctx.user.id, ensure=True)
-                self.lang_cache[user_key] = user.lang if user else ""
+                user_lang = user.lang if user else ""
+                self.lang_cache[user_key] = user_lang
 
-            return self.lang_cache[user_key] or self.lang_cache[guild_lang_key]
+            return user_lang or guild_lang
         else:
-            return self.lang_cache[guild_lang_key]
+            return guild_lang
 
     async def fetch_lines(self, ctx: discord.Interaction):
         lang = await self.get_lang(ctx)
@@ -171,11 +180,17 @@ async def on_ready():
 
     bot.launch_time = datetime.datetime.now(tz=datetime.UTC)
 
-    logch_id = int(os.getenv("DEVELOPER_LOG_CHANNEL") or 0)
+    try:
+        logch_id = int(os.getenv("DEVELOPER_LOG_CHANNEL") or 0)
+    except ValueError:
+        logch_id = 0
     logch = bot.get_channel(logch_id) if logch_id else None
 
     if logch is not None:
-        await logch.send(f"**{utils.BRAND['name']}** has started on **discord.py {discord.__version__}**")
+        try:
+            await logch.send(f"**{utils.BRAND['name']}** has started on **discord.py {discord.__version__}**")
+        except discord.HTTPException:
+            pass
 
         for warning in getattr(bot, "locale_warnings", []):
             await utils.log_long(bot, warning)
@@ -272,7 +287,7 @@ async def app_command_error(ctx: discord.Interaction, error):
         lines = utils.resolve_tokens(fallback, utils.token_resolvers(bot.locales or None, locale_tag))
         myloc = lines.get("error", {"title": "An error occurred"})
 
-    e = discord.Embed(title=myloc["title"], color=0xD62450, description=str(error))
+    e = discord.Embed(title=myloc["title"], color=0xD62450, description=utils.truncate(str(error), 3990))
     utils.brand_embed(e, lines)
 
     try:
@@ -283,19 +298,32 @@ async def app_command_error(ctx: discord.Interaction, error):
     except discord.HTTPException:
         pass
 
-    traceback.print_exception(type(error), error, error.__traceback__)
+    cmd_name = ctx.command.qualified_name if ctx.command is not None else "unknown"
+    guild_id = ctx.guild.id if ctx.guild is not None else "DM"
+    tb_text = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+    await utils.log_long(
+        bot,
+        f"Command `{cmd_name}` failed for user `{ctx.user.id}` in `{guild_id}`:\n```py\n{tb_text}\n```",
+    )
 
 
 @bot.tree.context_menu(name="eggify")
 @app.allowed_installs(guilds=True, users=False)
 @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
-@utils.ratelimit("create")
 async def eggify(ctx: discord.Interaction, message: discord.Message):
+    if not await utils.ensure_not_ratelimited_peek(ctx, "create"):
+        return
+
     await ctx.response.defer(ephemeral=True)
 
     lines, myloc = await bot.get_section(ctx, "eggs/eggify")
 
-    file = message.attachments[0] if message.attachments else None
+    file = None
+    for att in message.attachments:
+        kind = utils.get_content_type(att)
+        if att.content_type and kind in {"image", "video", "audio"} and (not att.size or att.size <= utils.UPLOAD_LIMIT):
+            file = att
+            break
 
     content = message.content
     link = None

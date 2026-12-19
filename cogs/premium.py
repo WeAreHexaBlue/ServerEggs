@@ -33,9 +33,9 @@ class Premium(commands.Cog):
             return
 
         egg, collected = await self.bot.api.roll_daily_egg(dbuser.id)
+        await self.bot.api.update_user(dbuser.id, last_daily_at=now)
 
         if egg is None:
-            await self.bot.api.update_user(dbuser.id, last_daily_at=now)
             return
 
         lines = utils.resolve_tokens(
@@ -64,7 +64,6 @@ class Premium(commands.Cog):
                 view=views.GetEgg(self.bot, lines, egg, container, collected=collected),
             )
         except discord.Forbidden as e:
-            await self.bot.api.update_user(dbuser.id, last_daily_at=now)
             await utils.log_error(self.bot, f"Daily Egg DM forbidden for {dbuser.id}: {e} (code {getattr(e, 'code', '?')})")
             return
         except discord.HTTPException as e:
@@ -76,8 +75,6 @@ class Premium(commands.Cog):
                     await user.send(view=views.ExplicitConsentView(self.bot, lines))
                 except Exception as e:  # noqa: BLE001
                     await utils.log_error(self.bot, f"Explicit consent view failed for {dbuser.id}: {e}")
-
-        await self.bot.api.update_user(dbuser.id, last_daily_at=now)
 
     @tasks.loop(minutes=10)
     async def send_daily_eggs(self):
