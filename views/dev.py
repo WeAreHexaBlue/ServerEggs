@@ -4,7 +4,9 @@ import discord
 from discord.ext import commands
 
 import utils
-from schema import Egg, Guild, Presence
+from schema import Guild
+
+from .base import LoopView
 
 
 async def guild_container(bot: commands.Bot, guild: discord.Guild | None, dbguild: Guild | None, *, position: str | None = None) -> discord.ui.Container:
@@ -28,16 +30,16 @@ async def guild_container(bot: commands.Bot, guild: discord.Guild | None, dbguil
         body.append("Not in cache and not in database.")
 
     if dbguild is not None:
-        body.append(f"**Description**: {dbguild.description or "None"}")
-        body.append(f"**Invite**: {dbguild.invite or "None"}")
+        body.append(f"**Description**: {dbguild.description or 'None'}")
+        body.append(f"**Invite**: {dbguild.invite or 'None'}")
         body.append(f"**Language**: `{dbguild.lang}`")
-        body.append(f"**External Languages**: {"Allowed" if dbguild.allow_ext_lang else "Not allowed"}")
+        body.append(f"**External Languages**: {'Allowed' if dbguild.allow_ext_lang else 'Not allowed'}")
         body.append(f"**Allows Joining Others**: {dbguild.view_join_button}")
-        body.append(f"**Has log channel**: {f"Yes (`{dbguild.logch}`)" if dbguild.logch else "None"}")
+        body.append(f"**Has log channel**: {f'Yes (`{dbguild.logch}`)' if dbguild.logch else 'None'}")
         body.append(f"**Battle time:** {dbguild.battle_time}")
 
-        eggs = await Egg.filter(origin_id=dbguild.id).count()
-        filtered = await dbguild.filtered.all().count()
+        eggs = dbguild.egg_count if dbguild.egg_count is not None else "?"
+        filtered = dbguild.filtered_count if dbguild.filtered_count is not None else "?"
         body.append(f"**Eggs:** {eggs} (filtered: {filtered})")
     else:
         body.append("Not in database.")
@@ -46,8 +48,6 @@ async def guild_container(bot: commands.Bot, guild: discord.Guild | None, dbguil
     container.add_item(discord.ui.TextDisplay(header + "\n" + "\n".join(body)))
 
     return container
-
-from .base import LoopView
 
 
 class GuildLoop(LoopView):
@@ -64,12 +64,12 @@ class GuildLoop(LoopView):
 
     async def refresh(self):
         guild = self.items[0]
-        dbguild = await Guild.get_or_none(id=guild.id)
+        dbguild = await self.bot.api.get_guild(guild.id, with_counts=True)
 
         self.reset_children()
 
-        prev, next = self.pager_buttons()
-        buttons = [prev, next]
+        prev, next_btn = self.pager_buttons()
+        buttons = [prev, next_btn]
 
         if dbguild and dbguild.invite:
             buttons.append(discord.ui.Button(label="Invite", url=dbguild.invite))
@@ -101,7 +101,7 @@ class CreatePresence(discord.ui.Modal):
         )
         self.code = discord.ui.Label(
             text="Code (optional)",
-            description='Return the string to show, e.g. return f"{await Egg.all().count()} Eggs!"',
+            description='Return the string to show, e.g. return f"{await _api.count_eggs()} Eggs!"',
             component=discord.ui.TextInput(
                 style=discord.TextStyle.paragraph,
                 required=False,
@@ -122,7 +122,7 @@ class CreatePresence(discord.ui.Modal):
         self.add_item(self.info)
 
     async def on_submit(self, ctx: discord.Interaction):
-        await ctx.response.defer()
+        await ctx.response.defer(thinking=True)
 
         text = self.text.component.value.strip()
         code = self.code.component.value.strip() or None
@@ -144,7 +144,7 @@ class CreatePresence(discord.ui.Modal):
             preview = text
 
         try:
-            presence = await Presence.create(text=text, code=code, info=info)
+            presence = await self.bot.api.create_presence(text=text, code=code, info=info)
         except Exception as e:  # noqa: BLE001
             await ctx.followup.send(f"Could not save the Presence: `{e}`")
             return

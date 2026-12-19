@@ -4,10 +4,16 @@ import discord
 import dotenv
 from discord.ext import commands
 
+from .log import log_error
+
 dotenv.load_dotenv()
 
 user_supporter_env = os.getenv("USER_SUPPORTER_SKU_ID", "0")
-USER_SUPPORTER_SKU_ID = int(user_supporter_env if user_supporter_env != "" else 0)
+try:
+    USER_SUPPORTER_SKU_ID = int(user_supporter_env if user_supporter_env != "" else 0)
+except ValueError:
+    USER_SUPPORTER_SKU_ID = 0
+
 
 async def is_ctx_supporter(ctx: discord.Interaction) -> bool:
     for entitlement in ctx.entitlements:
@@ -15,6 +21,7 @@ async def is_ctx_supporter(ctx: discord.Interaction) -> bool:
             return True
 
     return False
+
 
 async def fetch_supporter_ids(bot) -> set[int]:
     if not USER_SUPPORTER_SKU_ID:
@@ -33,29 +40,42 @@ async def fetch_supporter_ids(bot) -> set[int]:
 
     return ids
 
+
 async def grant_dev_entitlements(bot: commands.Bot) -> None:
     if not USER_SUPPORTER_SKU_ID:
         return
 
-    from schema import User
+    try:
+        dev_guild_id = int(os.getenv("DEVELOPER_GUILD_ID") or 0)
+        dev_role_id = int(os.getenv("DEVELOPER_ROLE_ID") or 0)
+    except ValueError:
+        return
 
-    devguild = bot.get_guild(int(os.getenv("DEVELOPER_GUILD_ID")))
-    if devguild is None: return
+    if not dev_guild_id or not dev_role_id:
+        return
 
-    role = devguild.get_role(int(os.getenv("DEVELOPER_ROLE_ID")))
-    if role is None: return
+    devguild = bot.get_guild(dev_guild_id)
+    if devguild is None:
+        return
 
-    entitled = await fetch_supporter_ids(bot)
+    role = devguild.get_role(dev_role_id)
+    if role is None:
+        return
+
+    try:
+        entitled = await fetch_supporter_ids(bot)
+    except (discord.Forbidden, discord.HTTPException) as err:
+        await log_error(bot, f"Failed to fetch supporter entitlements: {err}")
+        return
+
     sku_obj = discord.Object(id=USER_SUPPORTER_SKU_ID)
+    db_user_ids = set(await bot.api.get_user_ids())
 
-    for user_id in await User.all().values_list("id", flat=True):
-        if user_id in entitled:
+    for member in role.members:
+        if member.id not in db_user_ids or member.id in entitled:
             continue
 
         try:
-            member = await devguild.fetch_member(user_id)
-        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-            continue
-
-        if any(r.id == role.id for r in member.roles):
-            await bot.create_entitlement(sku_obj, discord.Object(id=user_id), discord.EntitlementOwnerType.user)
+            await bot.create_entitlement(sku_obj, discord.Object(id=member.id), discord.EntitlementOwnerType.user)
+        except (discord.Forbidden, discord.HTTPException) as err:
+            await log_error(bot, f"Failed to grant dev entitlement to {member.id}: {err}")

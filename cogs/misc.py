@@ -26,12 +26,16 @@ class Misc(commands.Cog):
         app.Choice(name=app.locale_str("eggify"), value="eggify"),
         app.Choice(name=app.locale_str("collected"), value="collected"),
         app.Choice(name=app.locale_str("leaderboard"), value="leaderboard"),
+        app.Choice(name=app.locale_str("stats"), value="stats"),
+        app.Choice(name=app.locale_str("eggboard"), value="eggboard"),
         app.Choice(name=app.locale_str("config"), value="config"),
         app.Choice(name=app.locale_str("filter"), value="filter")
     ])
     @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @utils.ratelimit("read")
     async def help(self, ctx: discord.Interaction, about: str | None):
+        await ctx.response.defer()
+
         lines, myloc = await self.bot.get_section(ctx, "misc/help")
 
         myloc = myloc["general"] if about is None else myloc[about]
@@ -49,7 +53,7 @@ class Misc(commands.Cog):
 
         utils.brand_embed(e, lines)
 
-        await ctx.response.send_message(embed=e)
+        await ctx.followup.send(embed=e)
 
     @app.command(name="donate", description="donate_description")
     @app.allowed_contexts(guilds=True, dms=True, private_channels=True)

@@ -1,3 +1,4 @@
+from .api import *
 from .attach import *
 from .battles import *
 from .credits import *
@@ -10,6 +11,5 @@ from .misc import *
 from .mod import *
 from .presence import *
 from .ratelimit import *
-from .scan import *
 from .sku import *
 from .translator import *
