@@ -344,11 +344,29 @@
             "loop": {
                 "not_collected": "You haven't collected **Egg #{egg_id}**.",
                 "not_created": "You aren't the creator of **Egg #{egg_id}**.",
+                "not_favorited": "**Egg #{egg_id}** isn't in your Favorites.",
                 "rating_not_allowed": "You have **Egg #{egg_id}**, but its **rating** isn't allowed in this channel.",
                 "lang_not_allowed": "You have **Egg #{egg_id}**, but its **language** isn't allowed in this server.",
                 "rating_not_allowed_filter": "You can't filter by this **rating** in this channel.",
                 "empty": "No **Egg**s with this criteria!",
                 "not_yours": "$common.not_yours"
+            },
+            "favorites": {
+                "not_found": "$common.not_found",
+                "added": "★ Saved **Egg #{egg_id}** to your private Favorites.",
+                "removed": "Removed **Egg #{egg_id}** from your Favorites.",
+                "not_saved": "**Egg #{egg_id}** wasn't in your Favorites."
+            },
+            "showcase": {
+                "bot": "Bots don't have a **Showcase**!",
+                "private": "{user} keeps their profile private.",
+                "empty_user": "{user} hasn't pinned any **Showcase Eggs** yet.",
+                "not_found": "$common.not_found",
+                "not_owned": "You can only pin **Egg**s that you have **collected** or **created**.",
+                "full": "Your **Showcase** is full (**{count}/{limit}**). Unpin an **Egg** first (or upgrade to **💎 Supporter** for **6** slots).",
+                "pinned": "📌 Pinned **Egg #{egg_id}** to your **Showcase** (**{count}/{limit}**).",
+                "unpinned": "Removed **Egg #{egg_id}** from your **Showcase**.",
+                "not_pinned": "**Egg #{egg_id}** wasn't pinned to your **Showcase**."
             },
             "search": {
                 "empty": "No **Egg**s match your search for **\"{query}\"**.",
@@ -378,6 +396,7 @@
                 "most_wins": "**Most Battle Wins**: **Egg #{egg_id}** ({count})",
                 "highest_voted": "**Highest Voted**: **Egg #{egg_id}** ({score})",
                 "unranked": "Unranked",
+                "showcase": "📌 Showcase",
                 "supporter_badge": "-# 💎 **Server Eggs Supporter**"
             }
         },
@@ -402,9 +421,9 @@
                 "title": "Donate to {brand_name}",
                 "desc": "Here's the ways in which you can **monetarily support {brand_name}'s development**!",
                 "sku": "Buy from the Store",
-                "sku_desc": "Visit our [**Discord Store**]({link_store}), where you can **buy**:\n- **💎 Supporter** (User Subscription for 2 USD/mo)\n  - **💎 Supporter badge** across Discord & web!\n  - **Upgraded Daily Egg**: auto-DM delivery when unclaimed, **1× Swap Reroll** per day, **2 automatic Streak Freezes/week**, and **50% Secret odds** on Day-7 milestones!\n  - **Higher chance** to get **secret Eggs** (on Discord & web)!\n  - **Nicer** rate-limits and faster web cooldowns.\n  - **No** donation reminder DMs.",
+                "sku_desc": "Visit our [**Discord Store**]({link_store}), where you can **buy**:\n- **💎 Supporter** (User Subscription for 2 USD/mo)\n  - **💎 Supporter badge** across Discord & web!\n  - **Upgraded Daily Egg**: auto-DM delivery when unclaimed, **1× Swap Reroll** per day, **2 automatic Streak Freezes/week**, and **50% Secret odds** on Day-7 milestones!\n  - **6 Showcase Egg slots** on your profile & `/stats` (double the free limit of 3)!\n  - **Higher chance** to get **secret Eggs** (on Discord & web)!\n  - **Nicer** rate-limits and faster web cooldowns.\n  - **No** donation reminder DMs.",
                 "supporter_active": "💎 Active Supporter",
-                "supporter_active_desc": "Thank you for **supporting {brand_name}**! Your Supporter perks (💎 Supporter badge, upgraded Daily **Egg**s with auto-DM, 1× Swap Reroll, 2 weekly Streak Freezes, and 50% Day-7 milestone Secret odds, 25% secret **Egg** chance, relaxed rate-limits on Discord & web, and no donation reminders) are active.",
+                "supporter_active_desc": "Thank you for **supporting {brand_name}**! Your Supporter perks (💎 Supporter badge, upgraded Daily **Egg**s with auto-DM, 1× Swap Reroll, 2 weekly Streak Freezes, and 50% Day-7 milestone Secret odds, 6 Showcase **Egg** slots, 25% secret **Egg** chance, relaxed rate-limits on Discord & web, and no donation reminders) are active.",
                 "kofi": "Donate on Ko-fi",
                 "kofi_desc": "Visit our [**Ko-fi page**]({link_kofi}) and **leave a tip**!"
             },
@@ -457,6 +476,14 @@
                 "daily": {
                     "title": "About Daily Eggs & Streaks",
                     "desc": "**Commands**: `/{command_daily}`\n\nEvery day (resetting at **00:00 UTC**), you can claim **1 guaranteed-uncollected Egg** on Discord (`/{command_daily}`) or the website and build your **🔥 streak**!\n- **Day 7, 14, 21… Milestones**: Boosted **Secret Egg** odds (**25%** free / **50%** 💎 Supporter).\n- **💎 Supporter upgrades**: Auto-DM delivery if unclaimed (and DMs are open), **1× Swap Reroll** per day, and **2 automatic Streak Freezes** per week."
+                },
+                "favorites": {
+                    "title": "About Favorites",
+                    "desc": "**Commands**: `/{command_favorites} {command_favorites_list}`, `/{command_favorites} {command_favorites_add}`, `/{command_favorites} {command_favorites_remove}`\n\nSave **Egg**s to your **private Favorites** list so you can revisit them anytime on Discord or under the **Favorites** tab on the website."
+                },
+                "showcase": {
+                    "title": "About Showcase Eggs",
+                    "desc": "**Commands**: `/{command_showcase} {command_showcase_view}`, `/{command_showcase} {command_showcase_pin}`, `/{command_showcase} {command_showcase_unpin}`\n\nPin your favorite **collected or created Eggs** to show off on your public profile, `/{command_stats}`, and `/{command_showcase} {command_showcase_view}` (**3** slots free / **6** for 💎 Supporters)."
                 },
                 "leaderboard": {
                     "title": "About Leaderboards",
@@ -731,6 +758,36 @@
 
     "daily": "daily",
     "daily_description": "Claim your free Daily Egg and build your streak!",
+
+    "favorites": "favorites",
+    "favorites_description": "Manage and browse your private favorite Eggs.",
+    "favorites_list": "list",
+    "favorites_list_description": "Browse your private Favorites list.",
+    "favorites_check": "check",
+    "favorites_check_description": "Check if a specific Egg ID is in your Favorites.",
+    "favorites_rating": "rating",
+    "favorites_rating_description": "Filter your Favorites by a content rating.",
+    "favorites_secret": "only-secret",
+    "favorites_secret_description": "Filter your Favorites by \"secret only\".",
+    "favorites_add": "add",
+    "favorites_add_description": "Save an Egg to your private Favorites.",
+    "favorites_remove": "remove",
+    "favorites_remove_description": "Remove an Egg from your private Favorites.",
+    "favorites_egg_id": "id",
+    "favorites_egg_id_description": "The ID of the Egg.",
+
+    "showcase": "showcase",
+    "showcase_description": "View or manage pinned Showcase Eggs.",
+    "showcase_view": "view",
+    "showcase_view_description": "View your or another user's pinned Showcase Eggs.",
+    "showcase_user": "user",
+    "showcase_user_description": "The user whose Showcase you want to view. Defaults to yourself.",
+    "showcase_pin": "pin",
+    "showcase_pin_description": "Pin a collected or created Egg to your public Showcase.",
+    "showcase_unpin": "unpin",
+    "showcase_unpin_description": "Remove an Egg from your public Showcase.",
+    "showcase_egg_id": "id",
+    "showcase_egg_id_description": "The ID of the Egg.",
 
     "my-eggs": "my-eggs",
     "my-eggs_description": "View your created Eggs, or check a specific Egg you created.",

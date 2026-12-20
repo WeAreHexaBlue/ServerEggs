@@ -361,6 +361,54 @@ class ApiClient:
         payload = await self._request("POST", f"/api/v1/users/{user_id}/fight-pool", json=body)
         return Egg.from_api(payload["egg"])
 
+    async def favorite_egg(self, user_id: int, egg_id: int) -> dict:
+        return await self._request(
+            "POST",
+            f"/api/v1/eggs/{egg_id}/favorite",
+            json={"user_id": str(user_id)},
+        )
+
+    async def unfavorite_egg(self, user_id: int, egg_id: int) -> dict:
+        return await self._request(
+            "DELETE",
+            f"/api/v1/eggs/{egg_id}/favorite",
+            params={"user_id": str(user_id)},
+        )
+
+    async def pin_showcase_egg(self, user_id: int, egg_id: int, *, is_supporter: bool) -> dict:
+        return await self._request(
+            "POST",
+            f"/api/v1/eggs/{egg_id}/showcase",
+            json={"user_id": str(user_id), "is_supporter": bool(is_supporter)},
+        )
+
+    async def unpin_showcase_egg(self, user_id: int, egg_id: int, *, is_supporter: bool) -> dict:
+        return await self._request(
+            "DELETE",
+            f"/api/v1/eggs/{egg_id}/showcase",
+            json={"user_id": str(user_id), "is_supporter": bool(is_supporter)},
+        )
+
+    async def get_user_showcase(
+        self,
+        user_id: int,
+        *,
+        viewer_id: int | None = None,
+        can_override_privacy: bool = False,
+        owner_is_supporter: bool | None = None,
+        is_nsfw: bool = False,
+    ) -> dict:
+        params: dict[str, str] = {}
+        if viewer_id is not None:
+            params["viewer_id"] = str(viewer_id)
+        if can_override_privacy:
+            params["can_override_privacy"] = "true"
+        if owner_is_supporter is not None:
+            params["owner_is_supporter"] = "true" if owner_is_supporter else "false"
+        if is_nsfw:
+            params["is_nsfw"] = "true"
+        return await self._request("GET", f"/api/v1/users/{user_id}/showcase", params=params or None)
+
     # Eggs
     async def count_eggs(self, *, include_pending: bool = False) -> int:
         params = {"include_pending": "true"} if include_pending else None
