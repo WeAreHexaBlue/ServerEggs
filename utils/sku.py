@@ -1,4 +1,5 @@
 import os
+import re
 
 import discord
 import dotenv
@@ -15,7 +16,30 @@ except ValueError:
     USER_SUPPORTER_SKU_ID = 0
 
 
+def parse_dev_supporter_ids(raw: str | None) -> frozenset[int]:
+    ids: set[int] = set()
+    for token in re.split(r"[\s,]+", raw or ""):
+        if token.isascii() and token.isdigit():
+            uid = int(token)
+            if uid > 0:
+                ids.add(uid)
+    return frozenset(ids)
+
+
+DEV_SUPPORTER_IDS = parse_dev_supporter_ids(os.getenv("DEV_SUPPORTER_IDS"))
+
+
+def is_supporter_enabled() -> bool:
+    return bool(USER_SUPPORTER_SKU_ID or DEV_SUPPORTER_IDS)
+
+
 async def is_ctx_supporter(ctx: discord.Interaction) -> bool:
+    if ctx.user.id in DEV_SUPPORTER_IDS:
+        return True
+
+    if not USER_SUPPORTER_SKU_ID:
+        return False
+
     for entitlement in ctx.entitlements:
         if entitlement.sku_id == USER_SUPPORTER_SKU_ID and not entitlement.deleted and not entitlement.is_expired():
             return True
@@ -23,13 +47,13 @@ async def is_ctx_supporter(ctx: discord.Interaction) -> bool:
     return False
 
 
-async def fetch_supporter_ids(bot) -> set[int]:
+async def fetch_supporter_ids(bot, *, include_dev: bool = True) -> set[int]:
+    ids = set(DEV_SUPPORTER_IDS) if include_dev else set()
+
     if not USER_SUPPORTER_SKU_ID:
-        return set()
+        return ids
 
     sku = discord.Object(id=USER_SUPPORTER_SKU_ID)
-
-    ids = set()
 
     async for entitlement in bot.entitlements(limit=None, skus=[sku], exclude_ended=True):
         if entitlement.deleted or entitlement.is_expired():
@@ -63,7 +87,7 @@ async def grant_dev_entitlements(bot: commands.Bot) -> None:
         return
 
     try:
-        entitled = await fetch_supporter_ids(bot)
+        entitled = await fetch_supporter_ids(bot, include_dev=False)
     except (discord.Forbidden, discord.HTTPException) as err:
         await log_error(bot, f"Failed to fetch supporter entitlements: {err}")
         return
