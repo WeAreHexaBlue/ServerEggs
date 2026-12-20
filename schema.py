@@ -380,3 +380,30 @@ class EmbedHost:
             host=data["host"],
             created_at=_parse_dt(data.get("created_at")),
         )
+
+
+@dataclass
+class Achievement:
+    id: int
+    key: str
+    name: str
+    emoji: str
+    metric: str
+    threshold: int
+    description: str | None = None
+    sort_order: int = 0
+    created_at: datetime | None = None
+
+    @classmethod
+    def from_api(cls, data: dict) -> "Achievement":
+        return cls(
+            id=int(data["id"]),
+            key=str(data["key"]),
+            name=str(data["name"]),
+            emoji=str(data["emoji"]),
+            metric=str(data["metric"]),
+            threshold=int(data["threshold"]),
+            description=data.get("description"),
+            sort_order=int(data.get("sort_order", 0)),
+            created_at=_parse_dt(data.get("created_at")),
+        )

@@ -411,7 +411,23 @@
                 "highest_voted": "**Highest Voted**: **Egg #{egg_id}** ({score})",
                 "unranked": "Unranked",
                 "showcase": "📌 Showcase",
-                "supporter_badge": "-# 💎 **Server Eggs Supporter**"
+                "supporter_badge": "-# 💎 **Server Eggs Supporter**",
+                "achievements": "🏆 Achievements ({unlocked}/{total})",
+                "achievements_items": {
+                    "first_egg": "First Egg",
+                    "prolific_creator": "Creator (10+ Eggs)",
+                    "collector_10": "10% Collector",
+                    "collector_25": "25% Collector",
+                    "collector_50": "50% Collector",
+                    "collector_100": "100% Collector",
+                    "secret_hunter": "Secret Hunter (10+)",
+                    "heist_master": "Heist Master (5+ Steals)",
+                    "eggboard_legend": "Eggboard Legend",
+                    "polyglot": "Polyglot (5+ Langs)",
+                    "champion": "Battler (10+ Wins)",
+                    "streak_7": "7-Day Streak",
+                    "streak_30": "30-Day Streak"
+                }
             }
         },
         "error": {
@@ -505,7 +521,7 @@
                 },
                 "stats": {
                     "title": "About Egg Stats",
-                    "desc": "**Commands**: `/{command_stats}`\n\nUsing this command, you can **view Egg stats** for yourself or another user, including collection progress, created **Egg**s, battle record, leaderboard ranks, and top-performing **Egg**s.\n\n**Parameters**:\n- `{param_stats_user}`: [Optional] The user whose stats you want to view. Defaults to yourself."
+                    "desc": "**Commands**: `/{command_stats}`\n\nUsing this command, you can **view Egg stats** for yourself or another user, including collection progress, created **Egg**s, battle record, leaderboard ranks, top-performing **Egg**s, Showcase **Egg**s, and unlocked achievements.\n\n**Parameters**:\n- `{param_stats_user}`: [Optional] The user whose stats you want to view. Defaults to yourself."
                 },
                 "eggboard": {
                     "title": "About the Eggboard",

@@ -5,7 +5,7 @@ from urllib.parse import quote
 import aiohttp
 import discord
 
-from schema import Battle, Egg, EggboardEntry, EmbedHost, Guild, Presence, Rating, Report, UploadedFile, User
+from schema import Achievement, Battle, Egg, EggboardEntry, EmbedHost, Guild, Presence, Rating, Report, UploadedFile, User
 
 from . import misc
 
@@ -861,3 +861,42 @@ class ApiClient:
     async def remove_embed_host(self, host: str) -> str:
         payload = await self._request("DELETE", f"/api/v1/embed-hosts/{quote(host, safe='')}")
         return str(payload["host"])
+
+    # Achievements
+    async def list_achievements(self) -> list[Achievement]:
+        payload = await self._request("GET", "/api/v1/achievements")
+        return [Achievement.from_api(row) for row in payload.get("achievements", [])]
+
+    async def create_achievement(
+        self,
+        *,
+        name: str,
+        emoji: str,
+        metric: str,
+        threshold: int,
+        description: str | None = None,
+        key: str | None = None,
+        sort_order: int | None = None,
+    ) -> Achievement:
+        body: dict = {
+            "name": name,
+            "emoji": emoji,
+            "metric": metric,
+            "threshold": int(threshold),
+            "description": description,
+        }
+        if key is not None:
+            body["key"] = key
+        if sort_order is not None:
+            body["sort_order"] = int(sort_order)
+        payload = await self._request("POST", "/api/v1/achievements", json=body)
+        return Achievement.from_api(payload["achievement"])
+
+    async def delete_achievement(self, achievement_id: int) -> bool:
+        try:
+            payload = await self._request("DELETE", f"/api/v1/achievements/{achievement_id}")
+            return bool(payload.get("deleted", False))
+        except ApiError as err:
+            if err.status == 404:
+                return False
+            raise

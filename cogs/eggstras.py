@@ -562,6 +562,36 @@ class Eggstras(commands.Cog):
             ]
             e.add_field(name=myloc["showcase"], value=" · ".join(labels), inline=False)
 
+        achievements = data.get("achievements") or []
+        unlocked_achievements = [a for a in achievements if a.get("unlocked")]
+        if unlocked_achievements:
+            items_loc = myloc.get("achievements_items") or {}
+            parts: list[str] = []
+            used_len = 0
+            total_unlocked = len(unlocked_achievements)
+            for idx, ach in enumerate(unlocked_achievements):
+                label = items_loc.get(ach.get("key")) or ach.get("name") or ach.get("key") or "Badge"
+                piece = f"{ach.get('emoji', '🏆')} {label}"
+                sep = " · " if parts else ""
+                remaining = total_unlocked - idx - 1
+                suffix = f" · (+{remaining})" if remaining > 0 else ""
+                if parts and used_len + len(sep) + len(piece) + len(suffix) > 1024:
+                    parts.append(f"(+{total_unlocked - idx})")
+                    break
+                parts.append(piece)
+                used_len += len(sep) + len(piece)
+            value = " · ".join(parts)
+            if len(value) > 1024:
+                value = value[:1021] + "..."
+            e.add_field(
+                name=myloc["achievements"].format(
+                    unlocked=total_unlocked,
+                    total=len(achievements),
+                ),
+                value=value,
+                inline=False,
+            )
+
         utils.brand_embed(e, lines)
 
         await ctx.followup.send(embed=e)

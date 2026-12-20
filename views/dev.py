@@ -5,8 +5,29 @@ from discord.ext import commands
 
 import utils
 from schema import Guild
+from utils.api import ApiError
 
 from .base import LoopView
+
+
+ACHIEVEMENT_METRICS: tuple[tuple[str, str, str], ...] = (
+    ("Created Eggs", "created", "Total non-pending Eggs created"),
+    ("Secret Eggs Created", "created_secret", "Secret Eggs created"),
+    ("Collected Eggs", "collected", "Total unique Eggs collected"),
+    ("Collected %", "collected_pct", "Percentage of all Eggs collected (1-100)"),
+    ("Secret Eggs Collected", "collected_secret", "Secret Eggs collected"),
+    ("Languages Collected", "collected_langs", "Distinct languages collected"),
+    ("Times Collected", "times_collected", "Total collections earned by created Eggs"),
+    ("Total Vote Score", "total_vote_score", "Sum of vote scores across created Eggs"),
+    ("Created Egg Wins", "egg_wins", "Battle wins by created Eggs"),
+    ("Eggboard Secrets", "eggboard_secret_created", "Created Eggs promoted to Secret on Eggboard"),
+    ("Battle Wins", "wins", "Challenge battle wins"),
+    ("Battle Steals", "steals_count", "Eggs stolen in challenge battles"),
+    ("Battle Votes Cast", "votes_cast", "Total battle votes cast"),
+    ("Egg Votes Cast", "egg_votes_cast", "Total Egg votes cast"),
+    ("Best Daily Streak", "daily_best_streak", "All-time best Daily Egg streak"),
+    ("Current Daily Streak", "daily_streak", "Active Daily Egg streak"),
+)
 
 
 async def guild_container(bot: commands.Bot, guild: discord.Guild | None, dbguild: Guild | None, *, position: str | None = None) -> discord.ui.Container:
@@ -152,3 +173,115 @@ class CreatePresence(discord.ui.Modal):
         await self.bot.refresh_presences()
 
         await ctx.followup.send(f"Added Presence `{presence.id}`\n**Preview:** {preview}")
+
+
+class CreateAchievement(discord.ui.Modal):
+    def __init__(self, bot: commands.Bot):
+        super().__init__(title="Add an Achievement")
+
+        self.bot = bot
+
+        self.name_input = discord.ui.Label(
+            text="Name",
+            description="Display label shown on /stats and web profiles.",
+            component=discord.ui.TextInput(
+                max_length=100,
+                placeholder="Century Creator",
+            ),
+        )
+        self.emoji_input = discord.ui.Label(
+            text="Emoji",
+            description="Unicode or custom emoji shown before the badge name.",
+            component=discord.ui.TextInput(
+                max_length=32,
+                placeholder="💯",
+            ),
+        )
+        self.metric_select = discord.ui.Label(
+            text="Metric",
+            description="Which user stat this achievement tracks.",
+            component=discord.ui.Select(
+                options=[
+                    discord.SelectOption(label=label, value=value, description=desc)
+                    for label, value, desc in ACHIEVEMENT_METRICS
+                ]
+            ),
+        )
+        self.threshold_input = discord.ui.Label(
+            text="Threshold",
+            description="Positive integer required to unlock (1-100 for Collected %).",
+            component=discord.ui.TextInput(
+                max_length=10,
+                placeholder="100",
+            ),
+        )
+        self.description_input = discord.ui.Label(
+            text="Description (optional)",
+            description="Tooltip text shown on the website.",
+            component=discord.ui.TextInput(
+                required=False,
+                max_length=200,
+                placeholder="Create at least 100 Eggs.",
+            ),
+        )
+
+        self.add_item(self.name_input)
+        self.add_item(self.emoji_input)
+        self.add_item(self.metric_select)
+        self.add_item(self.threshold_input)
+        self.add_item(self.description_input)
+
+    async def on_submit(self, ctx: discord.Interaction):
+        await ctx.response.defer(thinking=True)
+
+        name = self.name_input.component.value.strip()
+        emoji = self.emoji_input.component.value.strip()
+        values = self.metric_select.component.values
+        metric = values[0] if values else ""
+        threshold_raw = self.threshold_input.component.value.strip()
+        description = self.description_input.component.value.strip() or None
+
+        if not name:
+            await ctx.followup.send("Achievement name cannot be empty.")
+            return
+        if not emoji:
+            await ctx.followup.send("Achievement emoji cannot be empty.")
+            return
+        if not metric:
+            await ctx.followup.send("Please select a metric.")
+            return
+
+        try:
+            threshold = int(threshold_raw)
+        except ValueError:
+            await ctx.followup.send("Threshold must be a positive integer.")
+            return
+
+        if threshold < 1 or threshold > 1_000_000_000:
+            await ctx.followup.send("Threshold must be between 1 and 1,000,000,000.")
+            return
+        if metric == "collected_pct" and threshold > 100:
+            await ctx.followup.send("Percentage threshold must be between 1 and 100.")
+            return
+
+        try:
+            achievement = await self.bot.api.create_achievement(
+                name=name,
+                emoji=emoji,
+                metric=metric,
+                threshold=threshold,
+                description=description,
+            )
+        except ApiError as err:
+            await ctx.followup.send(f"Could not save the Achievement: {err.message}")
+            return
+        except Exception as e:  # noqa: BLE001
+            await ctx.followup.send(f"Could not save the Achievement: `{e}`")
+            return
+
+        await self.bot.refresh_achievements()
+
+        await ctx.followup.send(
+            f"Added Achievement `{achievement.id}`: {achievement.emoji} **{achievement.name}** "
+            f"(`{achievement.metric} >= {achievement.threshold}`, key `{achievement.key}`)"
+        )
