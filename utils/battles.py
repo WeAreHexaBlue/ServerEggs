@@ -47,7 +47,11 @@ async def battle_side(
 
     description = embed.fit_text(egg.text, header, footer, *fixed_texts, max_total=max_total)
 
-    body = [f"{header}\n\n{description}" if description else header, *fields]
+    body: list[str | discord.ui.Item] = [
+        embed.title_section(header, embed.egg_web_url(egg.id)),
+        *([description] if description else []),
+        *fields,
+    ]
 
     container = embed.egg_container(
         embed.get_egg_color(egg),
@@ -110,24 +114,68 @@ def result_layout(
         title = myloc["result_tie_title"]
         description = myloc["result_tie"].format(votes_a=count_a, votes_b=count_b)
 
-    body = [f"{embed.brand_header(lines, title)}\n\n{description}"]
+    body: list[str | discord.ui.Item] = [
+        embed.title_section(embed.brand_header(lines, title), embed.battle_web_url(battle.id)),
+        description,
+    ]
 
     view = discord.ui.LayoutView(timeout=None)
     view.add_item(embed.egg_container(color, body, lines=lines))
 
-    if steal_note is None and battle.stealable_egg_id is not None:
-        from views.battles import BattleStealButton
+    from views.battles import BattleNewButton, BattleRematchButton, BattleStealButton
 
-        view.add_item(
-            discord.ui.ActionRow(
-                BattleStealButton(
-                    battle.id,
-                    myloc["steal_button"].format(egg_id=battle.stealable_egg_id),
-                )
+    has_steal = steal_note is None and battle.stealable_egg_id is not None
+    row_buttons: list[discord.ui.Item] = []
+    if has_steal:
+        row_buttons.append(
+            BattleStealButton(
+                battle.id,
+                myloc["steal_button"].format(egg_id=battle.stealable_egg_id),
             )
         )
+    if battle.user_a_id is not None and battle.user_b_id is not None:
+        row_buttons.append(
+            BattleRematchButton(
+                battle.user_a_id,
+                battle.user_b_id,
+                myloc["rematch_button"],
+                style=discord.ButtonStyle.secondary if has_steal else discord.ButtonStyle.primary,
+            )
+        )
+    else:
+        row_buttons.append(BattleNewButton(myloc["new_battle_button"]))
+
+    view.add_item(discord.ui.ActionRow(*row_buttons))
 
     return view
+
+
+def format_battle_finish_reply(myloc: dict, battle: Battle) -> str:
+    if battle.user_a_id is not None and battle.user_b_id is not None:
+        if battle.winner_id is not None and battle.winner_user_id is not None:
+            loser_id = battle.loser_user_id or (
+                battle.user_b_id if battle.winner_user_id == battle.user_a_id else battle.user_a_id
+            )
+            if battle.stealable_egg_id is not None:
+                return myloc["finished_challenge_steal"].format(
+                    winner=f"<@{battle.winner_user_id}>",
+                    loser=f"<@{loser_id}>",
+                    winner_egg=battle.winner_id,
+                    steal_egg=battle.stealable_egg_id,
+                )
+            return myloc["finished_challenge_win"].format(
+                winner=f"<@{battle.winner_user_id}>",
+                loser=f"<@{loser_id}>",
+                winner_egg=battle.winner_id,
+            )
+        return myloc["finished_challenge_tie"].format(
+            user_a=f"<@{battle.user_a_id}>",
+            user_b=f"<@{battle.user_b_id}>",
+        )
+
+    if battle.winner_id is not None:
+        return myloc["finished_public_win"].format(egg_id=battle.winner_id)
+    return myloc["finished"]
 
 
 async def finalize_battle_message(bot: commands.Bot, battle: Battle):
@@ -156,7 +204,10 @@ async def finalize_battle_message(bot: commands.Bot, battle: Battle):
         pass
 
     try:
-        await message.reply(content=myloc["finished"])
+        await message.reply(
+            content=format_battle_finish_reply(myloc, battle),
+            allowed_mentions=discord.AllowedMentions(users=True),
+        )
     except discord.HTTPException:
         pass
 

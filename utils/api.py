@@ -571,6 +571,7 @@ class ApiClient:
         user_a_id: int | None = None,
         user_b_id: int | None = None,
         is_challenge: bool = False,
+        allow_secret: bool = False,
     ) -> Battle:
         body = {
             "guild_id": _str_id(guild_id),
@@ -581,6 +582,8 @@ class ApiClient:
             "user_b_id": _str_id(user_b_id),
             "is_challenge": is_challenge,
         }
+        if allow_secret:
+            body["allow_secret"] = True
         payload = await self._request("POST", "/api/v1/battles", json=body)
         return Battle.from_api(payload["battle"])
 

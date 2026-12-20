@@ -136,19 +136,17 @@ class Eggboard(commands.Cog):
                 lines = self._guild_lines(guild_cfg.lang if guild_cfg else "en")
                 send_loc = self.bot.get_lines("eggs/send", lines)
                 base_title = send_loc["eggn"].format(egg_id=promoted_egg.id)
-                first_text = next(
-                    (item for item in container.children if isinstance(item, discord.ui.TextDisplay)),
-                    None,
-                )
-                if first_text is not None:
-                    updated_title = utils.update_card_title_for_egg(
-                        first_text.content,
-                        promoted_egg,
-                        base_title,
-                    )
-                    if updated_title is not None:
-                        first_text.content = updated_title
-                        changed = True
+                for item in container.walk_children():
+                    if isinstance(item, discord.ui.TextDisplay):
+                        updated_title = utils.update_card_title_for_egg(
+                            item.content,
+                            promoted_egg,
+                            base_title,
+                        )
+                        if updated_title is not None:
+                            item.content = updated_title
+                            changed = True
+                            break
 
         if not changed:
             return

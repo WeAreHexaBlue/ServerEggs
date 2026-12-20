@@ -235,6 +235,124 @@ class BattleStealButton(
             await ctx.followup.send(winner_confirm, ephemeral=True)
 
 
+class BattleRematchButton(
+    discord.ui.DynamicItem[discord.ui.Button],
+    template=r"seggs:battle:rematch:(?P<user_a>\d+):(?P<user_b>\d+)",
+):
+    def __init__(
+        self,
+        user_a_id: int,
+        user_b_id: int,
+        label: str = "Rematch",
+        *,
+        style: discord.ButtonStyle = discord.ButtonStyle.primary,
+    ):
+        self.user_a_id = user_a_id
+        self.user_b_id = user_b_id
+        super().__init__(
+            discord.ui.Button(
+                emoji="🔁",
+                label=label,
+                style=style,
+                custom_id=f"seggs:battle:rematch:{user_a_id}:{user_b_id}",
+            )
+        )
+
+    @classmethod
+    async def from_custom_id(
+        cls,
+        interaction: discord.Interaction,
+        item: discord.ui.Button,
+        match: re.Match[str],
+    ):
+        return cls(
+            int(match["user_a"]),
+            int(match["user_b"]),
+            label=item.label or "Rematch",
+            style=item.style,
+        )
+
+    async def callback(self, ctx: discord.Interaction):
+        lines, battle_loc = await ctx.client.get_section(ctx, "battles/battle")
+        if ctx.guild is None:
+            await ctx.response.send_message(battle_loc["guild_only"], ephemeral=True)
+            return
+
+        if ctx.user.id not in (self.user_a_id, self.user_b_id):
+            await ctx.response.send_message(battle_loc["rematch_not_participant"], ephemeral=True)
+            return
+
+        if not await utils.ensure_not_ratelimited_peek(ctx, "battle"):
+            return
+
+        opponent_id = self.user_b_id if ctx.user.id == self.user_a_id else self.user_a_id
+        opponent = await utils.get_or_fetch_user(ctx.client, opponent_id)
+        if opponent is None:
+            await ctx.response.send_message(battle_loc["rematch_opponent_missing"], ephemeral=True)
+            return
+
+        await ctx.response.send_modal(ChallengeStartModal(ctx.client, lines, opponent))
+
+
+class BattleNewButton(
+    discord.ui.DynamicItem[discord.ui.Button],
+    template=r"seggs:battle:new",
+):
+    def __init__(
+        self,
+        label: str = "New Battle",
+        *,
+        style: discord.ButtonStyle = discord.ButtonStyle.primary,
+    ):
+        super().__init__(
+            discord.ui.Button(
+                emoji="🎲",
+                label=label,
+                style=style,
+                custom_id="seggs:battle:new",
+            )
+        )
+
+    @classmethod
+    async def from_custom_id(
+        cls,
+        interaction: discord.Interaction,
+        item: discord.ui.Button,
+        match: re.Match[str],
+    ):
+        return cls(
+            label=item.label or "New Battle",
+            style=item.style,
+        )
+
+    async def callback(self, ctx: discord.Interaction):
+        lines, myloc = await ctx.client.get_section(ctx, "battles/battle")
+        if ctx.guild is None:
+            await ctx.response.send_message(myloc["guild_only"], ephemeral=True)
+            return
+
+        if not await utils.ensure_not_ratelimited(ctx, "battle"):
+            return
+
+        await ctx.response.defer()
+
+        battles_cog = ctx.client.get_cog("Battles")
+        if battles_cog is None:
+            return
+
+        try:
+            battle = await ctx.client.api.create_battle(
+                guild_id=ctx.guild.id,
+                is_nsfw=utils.channel_is_nsfw(ctx.channel),
+                is_challenge=False,
+            )
+        except ApiError as err:
+            await battles_cog._send_api_error(ctx, lines, myloc, err, ephemeral=True)
+            return
+
+        await battles_cog.start_battle(ctx, battle)
+
+
 class BattleView(discord.ui.LayoutView):
     def __init__(self, bot: commands.Bot, lines: dict, battle, sides: list[dict], intro: str):
         super().__init__(timeout=None)

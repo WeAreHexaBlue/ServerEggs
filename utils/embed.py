@@ -6,7 +6,7 @@ from discord.ext import commands
 from schema import EmbedPreview, Rating
 
 from . import attach, misc, sku
-from .i18n import BRAND, brand_values, icon_url
+from .i18n import BRAND, LINKS, brand_values, icon_url
 
 HEADER_EMOJI = BRAND["emojis"]["header"]
 FOOTER_EMOJI = BRAND["emojis"]["footer"]
@@ -77,6 +77,23 @@ def update_card_title_for_egg(content: str, egg, base_title: str) -> str | None:
 
 def eggboard_header_text(reaction_count: int, source_channel_id: int) -> str:
     return f"🥚 **{reaction_count}** · <#{source_channel_id}>"
+
+
+def egg_web_url(egg_id: int) -> str:
+    return f"{LINKS['website']}/eggs/{egg_id}"
+
+
+def battle_web_url(battle_id: int) -> str:
+    return f"{LINKS['website']}/battles/{battle_id}"
+
+
+def title_section(header: str, web_url: str | None) -> str | discord.ui.Section:
+    if not web_url:
+        return header
+    return discord.ui.Section(
+        discord.ui.TextDisplay(header),
+        accessory=discord.ui.Button(emoji="🌐", url=web_url),
+    )
 
 
 def brand_header(lines: dict | None = None, title: str = "") -> str:
@@ -374,7 +391,12 @@ async def get_egg_layout(
     description = fit_text(egg.text, header, footer, *fixed_texts, max_total=max_total)
 
     body: list[str | discord.ui.Item] = [intro] if intro else []
-    body.append(f"{header}\n\n{description}" if description else header)
+    if include_links and not created:
+        body.append(title_section(header, egg_web_url(egg.id)))
+        if description:
+            body.append(description)
+    else:
+        body.append(f"{header}\n\n{description}" if description else header)
     body.append(data_text)
     if link_buttons:
         body.append(discord.ui.ActionRow(*link_buttons))

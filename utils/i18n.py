@@ -32,6 +32,7 @@ BRAND = {
         "support": "https://discord.gg/G9vfEZGZnT",
         "dm": f"https://discord.com/users/{DISCORD_APP_ID}",
         "store": f"https://discord.com/discovery/applications/{DISCORD_APP_ID}/store",
+        "website": "https://eggs.hexa.blue",
     },
 }
 LINKS = BRAND["links"]
