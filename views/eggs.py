@@ -733,6 +733,122 @@ class EggReportButton(
         await ctx.response.send_modal(ReportEgg(ctx.client, lines, self.egg_id, False))
 
 
+class EggRollButton(
+    discord.ui.DynamicItem[discord.ui.Button],
+    template=r"seggs:egg:roll:(?P<rating>any|SAFE|QUESTIONABLE|EXPLICIT)",
+):
+    def __init__(
+        self,
+        rating: Rating | str | None = None,
+        label: str = "Roll Another",
+        *,
+        style: discord.ButtonStyle = discord.ButtonStyle.primary,
+    ):
+        rating_key = rating.value if isinstance(rating, Rating) else (rating or "any")
+        self.rating_key = rating_key
+        super().__init__(
+            discord.ui.Button(
+                emoji="🎲",
+                label=label,
+                style=style,
+                custom_id=f"seggs:egg:roll:{rating_key}",
+            )
+        )
+
+    @classmethod
+    async def from_custom_id(
+        cls,
+        interaction: discord.Interaction,
+        item: discord.ui.Button,
+        match: re.Match[str],
+    ):
+        return cls(
+            match["rating"],
+            label=item.label or "Roll Another",
+            style=item.style,
+        )
+
+    async def callback(self, ctx: discord.Interaction):
+        eggs_cog = ctx.client.get_cog("Eggs")
+        if eggs_cog is None:
+            return
+
+        rating = None if self.rating_key == "any" else Rating(self.rating_key)
+        await eggs_cog.send(ctx, None, rating)
+
+
+class EggBattleButton(
+    discord.ui.DynamicItem[discord.ui.Button],
+    template=r"seggs:egg:battle:(?P<egg_id>\d+)",
+):
+    def __init__(
+        self,
+        egg_id: int,
+        label: str | None = None,
+        *,
+        style: discord.ButtonStyle = discord.ButtonStyle.secondary,
+    ):
+        self.egg_id = egg_id
+        super().__init__(
+            discord.ui.Button(
+                emoji="⚔️",
+                label=label,
+                style=style,
+                custom_id=f"seggs:egg:battle:{egg_id}",
+            )
+        )
+
+    @classmethod
+    async def from_custom_id(
+        cls,
+        interaction: discord.Interaction,
+        item: discord.ui.Button,
+        match: re.Match[str],
+    ):
+        return cls(
+            int(match["egg_id"]),
+            label=item.label,
+            style=item.style,
+        )
+
+    async def callback(self, ctx: discord.Interaction):
+        _, send_loc = await ctx.client.get_section(ctx, "eggs/send")
+        if ctx.guild is None:
+            await ctx.response.send_message(send_loc["button"]["battle_guild_only"], ephemeral=True)
+            return
+
+        if not await utils.ensure_not_ratelimited(ctx, "battle"):
+            return
+
+        await ctx.response.defer()
+
+        battles_cog = ctx.client.get_cog("Battles")
+        if battles_cog is None:
+            return
+
+        lines, myloc = await ctx.client.get_section(ctx, "battles/battle")
+        try:
+            battle = await ctx.client.api.create_battle(
+                guild_id=ctx.guild.id,
+                is_nsfw=utils.channel_is_nsfw(ctx.channel),
+                egg_a_id=self.egg_id,
+                is_challenge=False,
+                allow_secret=True,
+            )
+        except ApiError as err:
+            await battles_cog._send_api_error(
+                ctx,
+                lines,
+                myloc,
+                err,
+                egg_id=self.egg_id,
+                ephemeral=True,
+            )
+            return
+
+        await battles_cog.start_battle(ctx, battle)
+
+
 class CreateEgg(discord.ui.LayoutView):
     def __init__(self, container: discord.ui.Container):
         super().__init__(timeout=None)
@@ -822,10 +938,13 @@ class Eggify(discord.ui.Modal):
             Rating.EXPLICIT: self.myloc["rating_explicit"],
         }
 
+        is_text_only = self.file is None and self.link is None
+
         self.eggtext = discord.ui.TextInput(
             placeholder=clip_modal(self.myloc["text_placeholder"], 100),
-            default=text,
-            required=False,
+            default=text or None,
+            required=is_text_only,
+            max_length=4000,
             style=discord.TextStyle.paragraph,
         )
 
@@ -873,9 +992,10 @@ class Eggify(discord.ui.Modal):
             ),
         )
 
+        text_label = self.myloc["text_required"] if is_text_only else self.myloc["text"]
         self.add_item(
             discord.ui.Label(
-                text=clip_modal(self.myloc["text"], 45) or "Text",
+                text=clip_modal(text_label, 45) or "Egg Text",
                 component=self.eggtext,
             )
         )
@@ -932,6 +1052,9 @@ class GetEgg(discord.ui.LayoutView):
         container: discord.ui.Container,
         *,
         collected: bool = False,
+        allow_roll: bool = False,
+        roll_rating: Rating | None = None,
+        allow_battle: bool = False,
     ):
         super().__init__(timeout=None)
 
@@ -941,11 +1064,15 @@ class GetEgg(discord.ui.LayoutView):
         self.egg = egg
         self.collected = collected
 
-        buttons = [
+        buttons: list[discord.ui.Item] = [
             EggVoteButton(egg.id, "up"),
             EggVoteButton(egg.id, "down"),
-            EggReportButton(egg.id, self.myloc["button"]["report"]),
         ]
+        if allow_roll:
+            buttons.append(EggRollButton(roll_rating, label=self.myloc["button"]["roll"]))
+        if allow_battle:
+            buttons.append(EggBattleButton(egg.id, label=self.myloc["button"]["battle"]))
+        buttons.append(EggReportButton(egg.id, self.myloc["button"]["report"]))
 
         self.add_item(container)
         self.add_item(discord.ui.ActionRow(*buttons))
@@ -978,6 +1105,7 @@ class EggboardView(discord.ui.LayoutView):
             discord.ui.ActionRow(
                 EggVoteButton(egg.id, "up"),
                 EggVoteButton(egg.id, "down"),
+                EggBattleButton(egg.id),
                 discord.ui.Button(label=board_loc["jump_button"], url=jump_url),
                 EggReportButton(egg.id, send_loc["button"]["report"]),
             )
@@ -1024,7 +1152,9 @@ class EggLoop(LoopView):
 
     async def interaction_check(self, ctx: discord.Interaction) -> bool:
         custom_id = ctx.data.get("custom_id") if isinstance(ctx.data, dict) else None
-        if isinstance(custom_id, str) and custom_id.startswith("seggs:egg:vote:"):
+        if isinstance(custom_id, str) and (
+            custom_id.startswith("seggs:egg:vote:") or custom_id.startswith("seggs:egg:battle:")
+        ):
             return True
 
         return await super().interaction_check(ctx)
@@ -1047,16 +1177,17 @@ class EggLoop(LoopView):
         self.reset_children()
 
         prev, next_btn = self.pager_buttons()
+        row_items: list[discord.ui.Item] = [
+            prev,
+            next_btn,
+            EggVoteButton(egg.id, "up"),
+            EggVoteButton(egg.id, "down"),
+        ]
+        if self.guild is not None:
+            row_items.append(EggBattleButton(egg.id))
 
         self.add_item(container)
-        self.add_item(
-            discord.ui.ActionRow(
-                prev,
-                next_btn,
-                EggVoteButton(egg.id, "up"),
-                EggVoteButton(egg.id, "down"),
-            )
-        )
+        self.add_item(discord.ui.ActionRow(*row_items))
 
         return sfile
 

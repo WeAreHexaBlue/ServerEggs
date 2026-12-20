@@ -412,7 +412,17 @@ class Eggs(commands.Cog):
     async def lay(self, ctx: discord.Interaction):
         await self.open_create_modal(ctx)
 
-    async def send_egg(self, ctx: discord.Interaction, lines: dict, egg, guild, *, collected: bool = False):
+    async def send_egg(
+        self,
+        ctx: discord.Interaction,
+        lines: dict,
+        egg,
+        guild,
+        *,
+        collected: bool = False,
+        allow_roll: bool = False,
+        roll_rating: Rating | None = None,
+    ):
         creator = await utils.get_or_fetch_user(self.bot, egg.creator_id)
         reveal_private = await utils.can_override_user_privacy(self.bot, ctx)
 
@@ -429,7 +439,16 @@ class Eggs(commands.Cog):
 
         await ctx.followup.send(
             file=sfile or discord.utils.MISSING,
-            view=views.GetEgg(self.bot, lines, egg, container, collected=collected),
+            view=views.GetEgg(
+                self.bot,
+                lines,
+                egg,
+                container,
+                collected=collected,
+                allow_roll=allow_roll,
+                roll_rating=roll_rating,
+                allow_battle=(guild is not None),
+            ),
         )
 
     async def send(self, ctx: discord.Interaction, id: int | None, rating: Rating | None):
@@ -483,7 +502,15 @@ class Eggs(commands.Cog):
                 await ctx.followup.send(myloc["no_egg"])
                 return
 
-        await self.send_egg(ctx, lines, egg, guild, collected=collected)
+        await self.send_egg(
+            ctx,
+            lines,
+            egg,
+            guild,
+            collected=collected,
+            allow_roll=True,
+            roll_rating=(rating if id is None else None),
+        )
 
     @send_command("get")
     async def get(self, ctx: discord.Interaction, id: int | None, rating: Rating | None):
@@ -517,7 +544,7 @@ class Eggs(commands.Cog):
             await ctx.followup.send(myloc["no_egg"])
             return
 
-        await self.send_egg(ctx, lines, egg, guild)
+        await self.send_egg(ctx, lines, egg, guild, allow_roll=True, roll_rating=None)
 
     @app.command(name="edit", description="edit_description")
     @app.rename(id="edit_id")

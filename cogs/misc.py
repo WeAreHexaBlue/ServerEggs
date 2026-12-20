@@ -61,8 +61,15 @@ class Misc(commands.Cog):
     async def donate(self, ctx: discord.Interaction):
         lines, myloc = await self.bot.get_section(ctx, "misc/donate")
 
-        e = discord.Embed(title=myloc["title"], color=discord.Color.blurple(), description=myloc["desc"])
-        if not await utils.is_ctx_supporter(ctx):
+        is_supporter = await utils.is_ctx_supporter(ctx)
+        e = discord.Embed(
+            title=myloc["title"],
+            color=discord.Color(utils.SUPPORTER_COLOR) if is_supporter else discord.Color.blurple(),
+            description=myloc["desc"],
+        )
+        if is_supporter:
+            e.add_field(name=myloc["supporter_active"], value=myloc["supporter_active_desc"], inline=False)
+        else:
             e.add_field(name=myloc["sku"], value=myloc["sku_desc"], inline=False)
         e.add_field(name=myloc["kofi"], value=myloc["kofi_desc"], inline=False)
         utils.brand_embed(e, lines)

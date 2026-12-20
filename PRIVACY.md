@@ -2,7 +2,7 @@
 
 *(**Disclaimer**: This policy was drafted with AI assistance because the developers don't have the resources to hire a lawyer for a hobby Discord bot. It is written to describe what the code actually does, but it is not legal advice.)*
 
-**Last Updated:** December 18, 2026
+**Last Updated:** December 20, 2026
 
 This Privacy Policy explains what **Server Eggs** ("the Bot", "we", "us", or "our") collects, why it collects it, who can see it, how long we keep it, and what rights you have over it. It applies when you add the Bot to a Discord server, when a server admin configures it, and when you interact with any of its features.
 
@@ -65,6 +65,7 @@ When the Bot is added to a server, and whenever an admin runs `/config`:
 *   **Rate limiting:** we keep an in-memory counter of recent commands per user and per server. This lives in RAM only, is not written to disk, and is wiped whenever the Bot restarts.
 *   **Language cache:** a short-lived in-memory cache of language preferences, also wiped on restart.
 *   **Media processing:** attachments are written to temporary files for scanning and are deleted immediately afterwards. Uploaded media is stored in quarantine, invisible to other users, until the safety scan clears.
+*   **Supporter entitlement cache:** the Bot and official website query Discord's entitlement API using your Discord User ID (never payment details) to check whether you hold an active Supporter subscription. Results are cached briefly in RAM only (a few minutes) and wiped on restart.
 
 ## 3. Why We Process Your Data (Legal Bases)
 
@@ -81,7 +82,7 @@ Under the GDPR, each purpose needs its own legal basis under Article 6. Ours are
 | Abuse prevention via rate limiting | In-memory counters | **Art. 6(1)(f)** — legitimate interest in service stability |
 | Storing your language preference | `lang` field | **Art. 6(1)(b)** — part of the service |
 | Sending you explicit-content Daily **Egg**s | `allow_explicit_dms` flag | **Art. 6(1)(a)** — your consent, given via the Yes/No prompt and withdrawable at any time |
-| Sending you the Daily **Egg** you paid for | `last_daily_at` | **Art. 6(1)(b)** — performance of the Supporter entitlement |
+| Providing your Supporter perks (Daily **Egg** DMs, higher Secret **Egg** odds, relaxed rate-limits) | `last_daily_at`, live Discord entitlement status | **Art. 6(1)(b)** — performance of the Supporter entitlement |
 | Sending occasional donation / store messages | User ID | **Art. 6(1)(f)** — legitimate interest; **opt out any time** by contacting us (see Section 6) |
 
 Where we rely on **Art. 6(1)(f)**, we have assessed that your interest in using a public content-sharing bot is not overridden by our interest in operating it, and you can object as described in Section 8.
@@ -116,7 +117,7 @@ The Bot may send you direct messages:
 
 *   **Report receipts** when you submit a report, and **report outcome notifications** when it is resolved.
 *   Daily **Egg**s, if you hold the Supporter entitlement — including the one-time 18+ consent prompt.
-*   **Occasional donation or Discord Store messages**, roughly once per 20 **Egg**s you create.
+*   **Occasional donation or Discord Store messages**, roughly once per 20 **Egg**s you create (not sent to active Supporters).
 
 The first two categories are service messages tied to an action you took. The third is promotional: you can **opt out at any time** by emailing [flamey@hexa.blue](mailto:flamey@hexa.blue) or messaging [actuallyflamey](https://discord.com/users/450678229192278036), and we will stop sending them. You can also block the Bot in Discord to stop all DMs.
 
