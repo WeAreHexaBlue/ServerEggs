@@ -172,13 +172,14 @@
                 "edited": "edited"
             },
             "eggify": {
-                "no_attach": "You may not **Eggify** a message without an **attachment** or **link**.",
+                "no_content": "You may not **Eggify** an empty message. The message must contain **text**, an **attachment**, or a **link**.",
                 "ready": "Create an **Egg** from this message?",
                 "confirm": "$common.affirm",
                 "cancel": "$common.negate",
                 "cancelled": "Creation cancelled.",
                 "title": "Create Egg from Message",
                 "text": "Egg Text (optional)",
+                "text_required": "Egg Text",
                 "text_placeholder": "Insert the Egg text here...",
                 "credit": "Media Credit (optional)",
                 "credit_placeholder": "Artist name, handle, or source link...",
@@ -447,7 +448,7 @@
                 },
                 "eggify": {
                     "title": "About Eggifying Messages",
-                    "desc": "You may **turn a message into an Egg** by right-clicking it (or holding it, on mobile), going to the *Apps* menu, and choosing ***Eggify***.\nFrom there, you can **modify the text** (by default, it'll be the *original message's content*), optionally add a **media credit**, set its **Secret** status, and choose its **rating**."
+                    "desc": "You may **turn a message into an Egg** (text, media, or link) by right-clicking it (or holding it, on mobile), going to the *Apps* menu, and choosing ***Eggify***.\nFrom there, you can **modify the text** (by default, it'll be the *original message's content*, or a **quote** for text-only messages), optionally add a **media credit**, set its **Secret** status, and choose its **rating**."
                 },
                 "collected": {
                     "title": "About Egg Collections",

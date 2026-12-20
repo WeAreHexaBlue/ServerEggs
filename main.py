@@ -1,7 +1,6 @@
 import asyncio
 import datetime
 import os
-import re
 import tomllib
 import traceback
 from importlib import metadata as importlib_metadata
@@ -318,27 +317,14 @@ async def eggify(ctx: discord.Interaction, message: discord.Message):
 
     lines, myloc = await bot.get_section(ctx, "eggs/eggify")
 
-    file = None
-    for att in message.attachments:
-        kind = utils.get_content_type(att)
-        if att.content_type and kind in {"image", "video", "audio"} and (not att.size or att.size <= utils.UPLOAD_LIMIT):
-            file = att
-            break
-
-    content = message.content
-    link = None
-
-    url_match = re.search(r'(?<!\]\()<?(https?://[^\s>]+)>?\s*$', content)
-
-    if url_match and not file:
-        link = url_match.group(1)
-        content = content[:url_match.start()].strip()
-
-    if not (file or link):
-        await ctx.followup.send(content=myloc["no_attach"], ephemeral=True)
+    content, file, link, error_key = utils.extract_eggify_content(message)
+    if error_key is not None:
+        if error_key in ("too_big", "supported_only"):
+            err_msg = bot.get_lines("eggs/create_edit", lines)[error_key]
+        else:
+            err_msg = myloc[error_key]
+        await ctx.followup.send(content=err_msg, ephemeral=True)
         return
-
-    content = utils.truncate(content, 4000)
 
     guild = await bot.api.get_guild(ctx.guild.id, ensure=True) if ctx.guild else None
 

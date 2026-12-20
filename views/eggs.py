@@ -938,10 +938,13 @@ class Eggify(discord.ui.Modal):
             Rating.EXPLICIT: self.myloc["rating_explicit"],
         }
 
+        is_text_only = self.file is None and self.link is None
+
         self.eggtext = discord.ui.TextInput(
             placeholder=clip_modal(self.myloc["text_placeholder"], 100),
-            default=text,
-            required=False,
+            default=text or None,
+            required=is_text_only,
+            max_length=4000,
             style=discord.TextStyle.paragraph,
         )
 
@@ -989,9 +992,10 @@ class Eggify(discord.ui.Modal):
             ),
         )
 
+        text_label = self.myloc["text_required"] if is_text_only else self.myloc["text"]
         self.add_item(
             discord.ui.Label(
-                text=clip_modal(self.myloc["text"], 45) or "Text",
+                text=clip_modal(text_label, 45) or "Egg Text",
                 component=self.eggtext,
             )
         )
