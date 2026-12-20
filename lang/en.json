@@ -142,7 +142,21 @@
                 "secret_enabled": "Eggboard **Egg**s will now become **Secret** when they reach **2×** the reaction threshold.",
                 "secret_disabled": "Eggboard **Egg**s will no longer automatically become **Secret** at **2×** the reaction threshold.",
                 "disabled_success": "**Eggboard** is now **disabled** in this server."
+            },
+            "notifications": {
+                "current": "Your current **creator milestone notification** settings:",
+                "updated": "Updated your **creator milestone notification** settings:",
+                "on": "ON",
+                "off": "OFF",
+                "summary": "- **Web Inbox**: `{web}`\n- **Discord DMs**: `{dm}`\n- **Collection Milestones** (10/50/100/500): `{collections}`\n- **Vote Milestones** (+10/+25/+50/+100): `{votes}`\n- **Eggboard 2× Secret**: `{eggboard_secret}`\n- **Battle Win Milestones** (1/5/10/25): `{battle_wins}`"
             }
+        },
+        "notifications": {
+            "collection_milestone": "🎉 Your **Egg #{egg_id}** reached **{count} collectors**!",
+            "vote_milestone": "▲ Your **Egg #{egg_id}** reached **+{count} vote score**!",
+            "eggboard_secret": "💎 Your **Egg #{egg_id}** was promoted to **Secret** on the Eggboard!",
+            "battle_win_milestone": "⚔️ Your **Egg #{egg_id}** reached **{count} battle win(s)**!",
+            "fallback": "🔔 Milestone reached for **Egg #{egg_id}**!"
         },
         "eggboard": {
             "jump_button": "Jump to Message"
@@ -696,6 +710,21 @@
     "eggboard_secret_enabled_description": "Make Eggboard Eggs secret when they reach 2x the reaction threshold.",
     "eggboard_disable": "disable",
     "eggboard_disable_description": "Disable the Eggboard in this server.",
+
+    "notifications": "notifications",
+    "notifications_description": "Configure your creator milestone notification preferences.",
+    "notifications_web": "web",
+    "notifications_web_description": "Show milestone notifications in your website inbox (default: True).",
+    "notifications_dm": "dm",
+    "notifications_dm_description": "Receive milestone notifications via Discord DM (default: False).",
+    "notifications_collections": "collections",
+    "notifications_collections_description": "Notify on collection milestones (10 / 50 / 100 / 500).",
+    "notifications_votes": "votes",
+    "notifications_votes_description": "Notify on vote score milestones (+10 / +25 / +50 / +100).",
+    "notifications_eggboard_secret": "eggboard-secret",
+    "notifications_eggboard_secret_description": "Notify when your Egg is promoted to Secret on an Eggboard.",
+    "notifications_battle_wins": "battle-wins",
+    "notifications_battle_wins_description": "Notify on battle win milestones (1 / 5 / 10 / 25).",
 
     "create": "create",
     "create_description": "Create an Egg.",

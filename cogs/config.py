@@ -461,6 +461,70 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
 
         await ctx.followup.send(myloc["disabled_success"], ephemeral=True)
 
+    @app.command(name="notifications", description="notifications_description")
+    @app.rename(
+        web="notifications_web",
+        dm="notifications_dm",
+        collections="notifications_collections",
+        votes="notifications_votes",
+        eggboard_secret="notifications_eggboard_secret",
+        battle_wins="notifications_battle_wins",
+    )
+    @app.describe(
+        web="notifications_web_description",
+        dm="notifications_dm_description",
+        collections="notifications_collections_description",
+        votes="notifications_votes_description",
+        eggboard_secret="notifications_eggboard_secret_description",
+        battle_wins="notifications_battle_wins_description",
+    )
+    @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @utils.ratelimit("read")
+    async def notifications(
+        self,
+        ctx: discord.Interaction,
+        web: bool | None = None,
+        dm: bool | None = None,
+        collections: bool | None = None,
+        votes: bool | None = None,
+        eggboard_secret: bool | None = None,
+        battle_wins: bool | None = None,
+    ):
+        await ctx.response.defer(ephemeral=True)
+        _, myloc = await self.bot.get_section(ctx, "config/notifications")
+
+        patch = {}
+        if web is not None:
+            patch["notify_web"] = web
+        if dm is not None:
+            patch["notify_dm"] = dm
+        if collections is not None:
+            patch["notify_collections"] = collections
+        if votes is not None:
+            patch["notify_votes"] = votes
+        if eggboard_secret is not None:
+            patch["notify_eggboard_secret"] = eggboard_secret
+        if battle_wins is not None:
+            patch["notify_battle_wins"] = battle_wins
+
+        if patch:
+            user = await self.bot.api.update_user(ctx.user.id, **patch)
+        else:
+            user = await self.bot.api.get_user(ctx.user.id, ensure=True)
+
+        on_lbl = myloc["on"]
+        off_lbl = myloc["off"]
+        summary = myloc["summary"].format(
+            web=on_lbl if user.notify_web else off_lbl,
+            dm=on_lbl if user.notify_dm else off_lbl,
+            collections=on_lbl if user.notify_collections else off_lbl,
+            votes=on_lbl if user.notify_votes else off_lbl,
+            eggboard_secret=on_lbl if user.notify_eggboard_secret else off_lbl,
+            battle_wins=on_lbl if user.notify_battle_wins else off_lbl,
+        )
+        header = myloc["updated"] if patch else myloc["current"]
+        await ctx.followup.send(f"{header}\n{summary}", ephemeral=True)
+
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(Config(bot))

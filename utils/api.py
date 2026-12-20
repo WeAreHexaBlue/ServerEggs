@@ -409,6 +409,28 @@ class ApiClient:
             params["is_nsfw"] = "true"
         return await self._request("GET", f"/api/v1/users/{user_id}/showcase", params=params or None)
 
+    async def get_pending_dm_notifications(self, limit: int = 20) -> list[dict]:
+        payload = await self._request(
+            "GET",
+            "/api/v1/notifications/dm-pending",
+            params={"limit": str(limit)},
+        )
+        return list(payload.get("notifications") or [])
+
+    async def mark_notification_dm_result(
+        self,
+        notification_id: int | str,
+        *,
+        sent: bool,
+        failed: bool = False,
+    ) -> bool:
+        payload = await self._request(
+            "POST",
+            f"/api/v1/notifications/{notification_id}/dm-result",
+            json={"sent": bool(sent), "failed": bool(failed)},
+        )
+        return bool(payload.get("updated", False))
+
     # Eggs
     async def count_eggs(self, *, include_pending: bool = False) -> int:
         params = {"include_pending": "true"} if include_pending else None

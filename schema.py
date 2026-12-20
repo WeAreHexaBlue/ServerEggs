@@ -231,6 +231,12 @@ class User:
     daily_freeze_week: str | None = None
     daily_freezes_used: int = 0
     daily_last_dm_date: str | None = None
+    notify_web: bool = True
+    notify_dm: bool = False
+    notify_collections: bool = True
+    notify_votes: bool = True
+    notify_eggboard_secret: bool = True
+    notify_battle_wins: bool = True
 
     @classmethod
     def from_api(cls, data: dict) -> "User":
@@ -250,6 +256,12 @@ class User:
             daily_freeze_week=data.get("daily_freeze_week"),
             daily_freezes_used=int(data.get("daily_freezes_used") or 0),
             daily_last_dm_date=data.get("daily_last_dm_date"),
+            notify_web=bool(data.get("notify_web", True)),
+            notify_dm=bool(data.get("notify_dm", False)),
+            notify_collections=bool(data.get("notify_collections", True)),
+            notify_votes=bool(data.get("notify_votes", True)),
+            notify_eggboard_secret=bool(data.get("notify_eggboard_secret", True)),
+            notify_battle_wins=bool(data.get("notify_battle_wins", True)),
         )
 
 
