@@ -364,7 +364,8 @@
                 "most_collected": "**Most Collected**: **Egg #{egg_id}** ({count})",
                 "most_wins": "**Most Battle Wins**: **Egg #{egg_id}** ({count})",
                 "highest_voted": "**Highest Voted**: **Egg #{egg_id}** ({score})",
-                "unranked": "Unranked"
+                "unranked": "Unranked",
+                "supporter_badge": "-# 💎 **Server Eggs Supporter**"
             }
         },
         "error": {
@@ -388,9 +389,9 @@
                 "title": "Donate to {brand_name}",
                 "desc": "Here's the ways in which you can **monetarily support {brand_name}'s development**!",
                 "sku": "Buy from the Store",
-                "sku_desc": "Visit our [**Discord Store**]({link_store}), where you can **buy**:\n- **Supporter** (User Subscription for 2 USD/mo)\n  - **Daily Egg** for your **collection**!\n  - **Higher chance** to get **secret Eggs** (on Discord & web)!\n  - **Nicer** rate-limits and faster web cooldowns.\n  - **No** donation reminder DMs.",
-                "supporter_active": "Active Supporter",
-                "supporter_active_desc": "Thank you for **supporting {brand_name}**! Your Supporter perks (Daily **Egg** DMs, 25% secret **Egg** chance, relaxed rate-limits on Discord & web, and no donation reminders) are active.",
+                "sku_desc": "Visit our [**Discord Store**]({link_store}), where you can **buy**:\n- **💎 Supporter** (User Subscription for 2 USD/mo)\n  - **💎 Supporter badge** across Discord & web!\n  - **Daily Egg** for your **collection**!\n  - **Higher chance** to get **secret Eggs** (on Discord & web)!\n  - **Nicer** rate-limits and faster web cooldowns.\n  - **No** donation reminder DMs.",
+                "supporter_active": "💎 Active Supporter",
+                "supporter_active_desc": "Thank you for **supporting {brand_name}**! Your Supporter perks (💎 Supporter badge, Daily **Egg** DMs, 25% secret **Egg** chance, relaxed rate-limits on Discord & web, and no donation reminders) are active.",
                 "kofi": "Donate on Ko-fi",
                 "kofi_desc": "Visit our [**Ko-fi page**]({link_kofi}) and **leave a tip**!"
             },

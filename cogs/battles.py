@@ -59,18 +59,22 @@ class Battles(commands.Cog):
         egg_b = battle.egg_b
 
         fighters = []
+        supporter_ids: set[int] = set()
         if user_a_id and user_b_id:
             fighters.append(await utils.get_or_fetch_user(self.bot, user_a_id))
             fighters.append(await utils.get_or_fetch_user(self.bot, user_b_id))
+            supporter_ids = await utils.get_supporter_ids(self.bot)
 
         def fighter_label(fighter, uid: int, is_public: bool) -> str:
             if fighter is None:
                 return myloc["unknown_creator"].format(user_id=uid)
 
-            display = f"**{discord.utils.escape_markdown(fighter.display_name)}**"
-            if is_public or can_override:
-                return f"{display} ({discord.utils.escape_markdown(fighter.name)})"
-            return display
+            reveal = is_public or can_override
+            return utils.format_user_display(
+                fighter,
+                username=fighter.name if reveal else None,
+                supporter=bool(reveal and uid in supporter_ids),
+            )
 
         intro = (
             myloc["begin_random"].format(egg_a=egg_a.id, egg_b=egg_b.id)

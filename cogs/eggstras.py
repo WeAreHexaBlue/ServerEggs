@@ -133,9 +133,16 @@ class Eggstras(commands.Cog):
 
         data = await self.bot.api.get_leaderboard(category, limit=15, self_id=self_id)
         reveal_private = await utils.can_override_user_privacy(self.bot, ctx)
+        supporter_ids = await utils.get_supporter_ids(self.bot)
 
         async def _resolve(bot, entry: dict) -> str:
-            return await name_resolver(bot, entry, reveal_private=reveal_private)
+            return await name_resolver(
+                bot,
+                entry,
+                reveal_private=reveal_private,
+                supporter_ids=supporter_ids,
+                self_id=ctx.user.id,
+            )
 
         entries = await utils.render_entries(self.bot, data, _resolve, self_id=self_id, self_suffix=myloc["you"])
 
@@ -148,18 +155,29 @@ class Eggstras(commands.Cog):
 
         await ctx.followup.send(embed=e)
 
-    async def resolve_user_name(self, bot, entry: dict, *, reveal_private: bool = False) -> str:
+    async def resolve_user_name(
+        self,
+        bot,
+        entry: dict,
+        *,
+        reveal_private: bool = False,
+        supporter_ids: set[int] | None = None,
+        self_id: int | None = None,
+    ) -> str:
         user_id = int(entry["id"])
         is_public = bool(entry.get("public", True))
+        can_reveal = is_public or reveal_private or (self_id is not None and user_id == self_id)
+        is_supporter = bool(can_reveal and supporter_ids and user_id in supporter_ids)
         user = await utils.get_or_fetch_user(bot, user_id)
 
         if user is None:
-            if not is_public and not reveal_private:
+            if not can_reveal:
                 return "Private User"
-            return f"User `{user_id}`"
+            badge = f" {utils.SUPPORTER_BADGE}" if is_supporter else ""
+            return f"User `{user_id}`{badge}"
 
-        username = user.name if (is_public or reveal_private) else None
-        return utils.format_user_display(user, username=username)
+        username = user.name if can_reveal else None
+        return utils.format_user_display(user, username=username, supporter=is_supporter)
 
     @leaderboard.command(name="leaderboard_collections", description="leaderboard_collections_description")
     async def lb_collections(self, ctx: discord.Interaction):
@@ -169,20 +187,35 @@ class Eggstras(commands.Cog):
     async def lb_creations(self, ctx: discord.Interaction):
         await self.send_leaderboard(ctx, "creations", "creations", self.resolve_user_name, ctx.user.id)
 
-    async def resolve_egg_name(self, bot, entry: dict, *, reveal_private: bool = False) -> str:
+    async def resolve_egg_name(
+        self,
+        bot,
+        entry: dict,
+        *,
+        reveal_private: bool = False,
+        supporter_ids: set[int] | None = None,
+        self_id: int | None = None,
+    ) -> str:
         egg_id = int(entry["id"])
         creator_id = int(entry["creator_id"]) if entry.get("creator_id") else None
         creator = await utils.get_or_fetch_user(bot, creator_id) if creator_id else None
+        is_creator_public = bool(entry.get("creator_public", False))
+        can_reveal = is_creator_public or reveal_private or (self_id is not None and creator_id == self_id)
+        badge = (
+            f" {utils.SUPPORTER_BADGE}"
+            if (creator_id and can_reveal and supporter_ids and creator_id in supporter_ids)
+            else ""
+        )
 
         if creator is not None:
             creator_name = f"**{discord.utils.escape_markdown(creator.display_name)}**"
         elif creator_id is None:
             creator_name = "Anonymous"
-        elif not reveal_private and not entry.get("creator_public", False):
+        elif not can_reveal:
             creator_name = "Unknown User"
         else:
             creator_name = f"`{creator_id}`"
-        return f"**Egg #{egg_id}** by {creator_name}"
+        return f"**Egg #{egg_id}** by {creator_name}{badge}"
 
     @leaderboard.command(name="leaderboard_battles", description="leaderboard_battles_description")
     async def lb_battles(self, ctx: discord.Interaction):
@@ -219,12 +252,15 @@ class Eggstras(commands.Cog):
         user_info = res.get("user")
         is_self = target.id == ctx.user.id
         is_public = bool(user_info.get("public", True)) if user_info else True
+        can_reveal = is_self or can_override or is_public
+        is_supporter = bool(can_reveal and await utils.is_user_supporter(self.bot, target.id))
         display = utils.format_user_display(
             target,
-            username=target.name if (is_self or can_override or is_public) else None,
+            username=target.name if can_reveal else None,
+            supporter=is_supporter,
         )
 
-        if not is_self and not can_override and user_info and not is_public:
+        if not can_reveal and user_info:
             await ctx.followup.send(myloc["private"].format(user=display))
             return
 
@@ -243,8 +279,8 @@ class Eggstras(commands.Cog):
 
         e = discord.Embed(
             title=myloc["title"],
-            description=display,
-            color=discord.Color.blurple(),
+            description=f"{display}\n{myloc['supporter_badge']}" if is_supporter else display,
+            color=discord.Color(utils.SUPPORTER_COLOR) if is_supporter else discord.Color.blurple(),
         )
         e.set_thumbnail(url=target.display_avatar.url)
 

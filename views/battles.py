@@ -176,10 +176,26 @@ class BattleStealButton(
         )
         guild_myloc = ctx.client.get_lines("battles/battle", guild_lines)
 
+        can_override, supporter_ids = await asyncio.gather(
+            utils.can_override_user_privacy(ctx.client, ctx),
+            utils.get_supporter_ids(ctx.client),
+        )
+
+        def _is_player_public(uid: int | None) -> bool:
+            if uid == updated_battle.user_a_id:
+                return bool(updated_battle.user_a_public)
+            if uid == updated_battle.user_b_id:
+                return bool(updated_battle.user_b_public)
+            return False
+
         async def _player_label(uid: int | None) -> str:
             user = await utils.get_or_fetch_user(ctx.client, uid) if uid else None
             if user is not None:
-                return f"**{discord.utils.escape_markdown(user.display_name)}**"
+                reveal = _is_player_public(uid) or can_override
+                return utils.format_user_display(
+                    user,
+                    supporter=bool(reveal and uid in supporter_ids),
+                )
             return guild_myloc["unknown_creator"].format(user_id=uid or "")
 
         winner_label, loser_label = await asyncio.gather(

@@ -1,5 +1,7 @@
+import asyncio
 import os
 import re
+import time
 
 import discord
 import dotenv
@@ -14,6 +16,15 @@ try:
     USER_SUPPORTER_SKU_ID = int(user_supporter_env if user_supporter_env != "" else 0)
 except ValueError:
     USER_SUPPORTER_SKU_ID = 0
+
+
+SUPPORTER_BADGE = "💎"
+SUPPORTER_COLOR = 0x55ACEE
+SUPPORTER_CACHE_TTL = 300.0
+
+_supporter_cache_ids: set[int] | None = None
+_supporter_cache_at: float = 0.0
+_supporter_cache_lock: asyncio.Lock | None = None
 
 
 def parse_dev_supporter_ids(raw: str | None) -> frozenset[int]:
@@ -42,9 +53,51 @@ async def is_ctx_supporter(ctx: discord.Interaction) -> bool:
 
     for entitlement in ctx.entitlements:
         if entitlement.sku_id == USER_SUPPORTER_SKU_ID and not entitlement.deleted and not entitlement.is_expired():
+            if _supporter_cache_ids is not None:
+                _supporter_cache_ids.add(ctx.user.id)
             return True
 
     return False
+
+
+async def get_supporter_ids(bot) -> set[int]:
+    global _supporter_cache_ids, _supporter_cache_at, _supporter_cache_lock
+
+    if not is_supporter_enabled():
+        return set()
+
+    if not USER_SUPPORTER_SKU_ID:
+        return set(DEV_SUPPORTER_IDS)
+
+    if _supporter_cache_lock is None:
+        _supporter_cache_lock = asyncio.Lock()
+
+    async with _supporter_cache_lock:
+        now = time.monotonic()
+        if _supporter_cache_ids is not None and (now - _supporter_cache_at) < SUPPORTER_CACHE_TTL:
+            return set(_supporter_cache_ids)
+
+        try:
+            ids = await fetch_supporter_ids(bot)
+        except (discord.Forbidden, discord.HTTPException) as err:
+            await log_error(bot, f"Failed to refresh supporter ID cache: {err}")
+            if _supporter_cache_ids is not None:
+                return set(_supporter_cache_ids)
+            return set(DEV_SUPPORTER_IDS)
+
+        _supporter_cache_ids = set(ids)
+        _supporter_cache_at = time.monotonic()
+        return set(_supporter_cache_ids)
+
+
+async def is_user_supporter(bot, user_id: int | None) -> bool:
+    if not user_id:
+        return False
+
+    if user_id in DEV_SUPPORTER_IDS:
+        return True
+
+    return user_id in (await get_supporter_ids(bot))
 
 
 async def fetch_supporter_ids(bot, *, include_dev: bool = True) -> set[int]:

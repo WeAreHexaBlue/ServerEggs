@@ -3,7 +3,7 @@ from discord.ext import commands
 
 from schema import Battle
 
-from . import attach, embed, i18n, log, misc
+from . import attach, embed, i18n, log, misc, sku
 
 
 async def battle_side(
@@ -23,6 +23,11 @@ async def battle_side(
     header = embed.brand_header(lines, embed.egg_title(egg, myloc["eggn"].format(egg_id=egg.id, side=side)))
     footer = embed.brand_footer(lines)
 
+    creator_supporter = bool(
+        egg.creator_id
+        and (egg.creator_public or reveal_private)
+        and await sku.is_user_supporter(bot, egg.creator_id)
+    )
     fields = [
         embed.egg_data_block(
             myloc,
@@ -30,6 +35,7 @@ async def battle_side(
             creator,
             public=egg.creator_public or reveal_private,
             include_origin=False,
+            supporter=creator_supporter,
         )
     ]
 

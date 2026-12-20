@@ -5,7 +5,7 @@ from discord.ext import commands
 
 from schema import EmbedPreview, Rating
 
-from . import attach, misc
+from . import attach, misc, sku
 from .i18n import BRAND, brand_values, icon_url
 
 HEADER_EMOJI = BRAND["emojis"]["header"]
@@ -194,12 +194,21 @@ def egg_container(
     return container
 
 
-def egg_creator_value(myloc: dict, egg, creator, *, public=False, include_id=False) -> str:
+def egg_creator_value(
+    myloc: dict,
+    egg,
+    creator,
+    *,
+    public=False,
+    include_id=False,
+    supporter=False,
+) -> str:
     if creator is not None:
         return misc.format_user_display(
             creator,
             username=creator.name if public or include_id else None,
             user_id=creator.id if include_id else None,
+            supporter=bool(supporter and (public or include_id)),
         )
 
     return myloc["unknown_creator"].format(user_id=egg.creator_id or "")
@@ -214,8 +223,16 @@ def egg_data_block(
     public: bool = False,
     include_id: bool = False,
     include_origin: bool = True,
+    supporter: bool = False,
 ) -> str:
-    creator_value = egg_creator_value(myloc, egg, creator, public=public, include_id=include_id)
+    creator_value = egg_creator_value(
+        myloc,
+        egg,
+        creator,
+        public=public,
+        include_id=include_id,
+        supporter=supporter,
+    )
     lines = [
         f"### {myloc['data_heading']}",
         f"**{myloc['creator_label']}**: {creator_value}",
@@ -320,6 +337,11 @@ async def get_egg_layout(
 
     media, sfile, link_preview = await attach.get_media(egg, bot)
 
+    creator_supporter = bool(
+        egg.creator_id
+        and (egg.creator_public or reveal_private or include_id)
+        and await sku.is_user_supporter(bot, egg.creator_id)
+    )
     data_text = egg_data_block(
         myloc,
         egg,
@@ -328,6 +350,7 @@ async def get_egg_layout(
         public=egg.creator_public or reveal_private,
         include_id=include_id,
         include_origin=not created,
+        supporter=creator_supporter,
     )
     link_buttons = (
         egg_link_buttons(myloc, egg, guild, creator, reveal_private=reveal_private)
