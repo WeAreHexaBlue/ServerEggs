@@ -368,7 +368,7 @@
                 "no_data": "{user} hasn't interacted with **{brand_name}** yet.",
                 "title": "Egg Stats",
                 "collection": "Collection",
-                "collection_value": "**Collected**: {collected} / {total} ({percent}%)\n**Secret Eggs**: {secret}\n**Rank**: {rank}",
+                "collection_value": "**Collected**: {collected} / {total} ({percent}%)\n**Secret Eggs**: {secret}\n**Rank**: {rank}\n**Daily Streak**: 🔥 {daily_streak} (Best: {daily_best_streak})",
                 "creations": "Creations",
                 "creations_value": "**Created**: {created} ({secret} secret)\n**Times Collected**: {times_collected}\n**Egg Battle Wins**: {egg_wins}\n**Total Votes**: {total_votes}\n**Rank**: {rank}",
                 "battles": "Battles",
@@ -402,9 +402,9 @@
                 "title": "Donate to {brand_name}",
                 "desc": "Here's the ways in which you can **monetarily support {brand_name}'s development**!",
                 "sku": "Buy from the Store",
-                "sku_desc": "Visit our [**Discord Store**]({link_store}), where you can **buy**:\n- **💎 Supporter** (User Subscription for 2 USD/mo)\n  - **💎 Supporter badge** across Discord & web!\n  - **Daily Egg** for your **collection**!\n  - **Higher chance** to get **secret Eggs** (on Discord & web)!\n  - **Nicer** rate-limits and faster web cooldowns.\n  - **No** donation reminder DMs.",
+                "sku_desc": "Visit our [**Discord Store**]({link_store}), where you can **buy**:\n- **💎 Supporter** (User Subscription for 2 USD/mo)\n  - **💎 Supporter badge** across Discord & web!\n  - **Upgraded Daily Egg**: auto-DM delivery when unclaimed, **1× Swap Reroll** per day, **2 automatic Streak Freezes/week**, and **50% Secret odds** on Day-7 milestones!\n  - **Higher chance** to get **secret Eggs** (on Discord & web)!\n  - **Nicer** rate-limits and faster web cooldowns.\n  - **No** donation reminder DMs.",
                 "supporter_active": "💎 Active Supporter",
-                "supporter_active_desc": "Thank you for **supporting {brand_name}**! Your Supporter perks (💎 Supporter badge, Daily **Egg** DMs, 25% secret **Egg** chance, relaxed rate-limits on Discord & web, and no donation reminders) are active.",
+                "supporter_active_desc": "Thank you for **supporting {brand_name}**! Your Supporter perks (💎 Supporter badge, upgraded Daily **Egg**s with auto-DM, 1× Swap Reroll, 2 weekly Streak Freezes, and 50% Day-7 milestone Secret odds, 25% secret **Egg** chance, relaxed rate-limits on Discord & web, and no donation reminders) are active.",
                 "kofi": "Donate on Ko-fi",
                 "kofi_desc": "Visit our [**Ko-fi page**]({link_kofi}) and **leave a tip**!"
             },
@@ -454,6 +454,10 @@
                     "title": "About Egg Collections",
                     "desc": "**Commands**: `/{command_collected}`\n\nUsing this command, you can **view your Egg collection**, which is comprised of all the **Egg**s you found randomly. Alternatively, you may also use the `{param_collected_check}` parameter to see if you have collected a specific **Egg**.\n\n**Parameters**:\n- `{param_collected_check}`: [Optional] The ID of an **Egg**, to see if you've collected it.\n- `{param_collected_rating}`: [Optional] Filters your collection by a specific **rating**.\n- `{param_collected_secret}`: [Optional] Filters your collection, and shows you only the **Secret Egg**s you've found."
                 },
+                "daily": {
+                    "title": "About Daily Eggs & Streaks",
+                    "desc": "**Commands**: `/{command_daily}`\n\nEvery day (resetting at **00:00 UTC**), you can claim **1 guaranteed-uncollected Egg** on Discord (`/{command_daily}`) or the website and build your **🔥 streak**!\n- **Day 7, 14, 21… Milestones**: Boosted **Secret Egg** odds (**25%** free / **50%** 💎 Supporter).\n- **💎 Supporter upgrades**: Auto-DM delivery if unclaimed (and DMs are open), **1× Swap Reroll** per day, and **2 automatic Streak Freezes** per week."
+                },
                 "leaderboard": {
                     "title": "About Leaderboards",
                     "desc": "**Commands**: `/{command_leaderboard} {command_leaderboard_collections}`, `/{command_leaderboard} {command_leaderboard_creations}`, `/{command_leaderboard} {command_leaderboard_battles}`, `/{command_leaderboard} {command_leaderboard_battlers}`, `/{command_leaderboard} {command_leaderboard_votes}`\n\nThe leaderboard commands allow you to view the **Top 15** of a certain category.\nThese categories are:\n- **Collections**: Users who have collected the most **Egg**s.\n- **Creations**: Users who have created the most **Egg**s.\n- **Battles**: **Egg**s that have won the most battles.\n- **Battlers**: Users who have won the most battles.\n- **Votes**: **Egg**s with the highest vote score."
@@ -495,8 +499,25 @@
         },
         "premium": {
             "daily": {
-                "text": "Here's your **Daily Egg** for today (*{date}*). Thanks for **supporting {brand_name}**!",
-                "title": "$eggs.send.eggn"
+                "title": "$eggs.send.eggn",
+                "text": "Here's your **Daily Egg** for today (*{date}*)!",
+                "text_dm": "Here's your **Daily Egg** for today (*{date}*). Thanks for **supporting {brand_name}**!",
+                "streak": "🔥 **{streak}-day streak**",
+                "best_suffix": " · 🏆 Best: **{best}**",
+                "milestone": "🎉 **Day {streak} Milestone!** Boosted **Secret Egg** odds active!",
+                "freeze_used": "❄️ **{count} Supporter Streak Freeze(s)** saved your streak! ({remaining}/{max} left this week)",
+                "rerolled": "🔁 Swapped out **Egg #{old_id}** using your **Supporter Reroll**!",
+                "next_reset": "-# Next Daily Egg <t:{ts}:R>",
+                "already_claimed": "You already claimed today's **Daily Egg** (**Egg #{egg_id}**).\n🔥 **{streak}-day streak**\n-# Next Daily Egg <t:{ts}:R>",
+                "already_claimed_no_egg": "You already claimed today's **Daily Egg**.\n🔥 **{streak}-day streak**\n-# Next Daily Egg <t:{ts}:R>",
+                "reroll_button": "Reroll",
+                "not_yours": "Only the owner of this **Daily Egg** can reroll it.",
+                "no_eggs": "No matching **Egg**s are available to claim right now.",
+                "err_supporter_only": "Daily Egg rerolls are a **💎 Supporter** perk.",
+                "err_daily_expired": "This **Daily Egg** is from a previous day and can no longer be rerolled.",
+                "err_daily_not_claimed": "Claim today's **Daily Egg** before rerolling.",
+                "err_daily_already_rerolled": "You already used today's **Daily Egg** reroll.",
+                "err_no_reroll_candidate": "No other **Egg**s are available to reroll right now."
             },
             "consent": {
                 "prompt": "As a **Supporter**, you get a **new Egg** in your DMs every day!\nBut, by default, **Explicit Eggs** are not part of the pool. Would you like to **include them** in your daily **Egg**s?\n\n-# By saying \"*Yes*\", you confirm that you are over 18.",
@@ -707,6 +728,9 @@
     "collected_rating_description": "You want to filter your collection by a specific rating.",
     "collected_secret": "only-secret",
     "collected_secret_description": "You want to filter your collection by \"secret only\".",
+
+    "daily": "daily",
+    "daily_description": "Claim your free Daily Egg and build your streak!",
 
     "my-eggs": "my-eggs",
     "my-eggs_description": "View your created Eggs, or check a specific Egg you created.",

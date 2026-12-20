@@ -18,4 +18,5 @@ PERSISTENT_DYNAMIC_ITEMS = (
     ModLogActionButton,
     ReportActionButton,
     ExplicitConsentButton,
+    DailyRerollButton,
 )

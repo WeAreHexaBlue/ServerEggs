@@ -292,6 +292,8 @@ class Eggstras(commands.Cog):
                 percent=percent,
                 secret=utils.format_count(data["collected_secret"]),
                 rank=fmt_rank(data["collected_rank"]),
+                daily_streak=utils.format_count(data.get("daily_streak", 0)),
+                daily_best_streak=utils.format_count(data.get("daily_best_streak", 0)),
             ),
             inline=True,
         )

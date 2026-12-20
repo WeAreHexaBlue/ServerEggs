@@ -222,6 +222,15 @@ class User:
     public: bool = True
     allow_explicit_dms: bool = False
     last_daily_at: datetime | None = None
+    daily_last_claim_date: str | None = None
+    daily_streak: int = 0
+    daily_best_streak: int = 0
+    daily_egg_id: int | None = None
+    daily_egg_was_new: bool = False
+    daily_reroll_date: str | None = None
+    daily_freeze_week: str | None = None
+    daily_freezes_used: int = 0
+    daily_last_dm_date: str | None = None
 
     @classmethod
     def from_api(cls, data: dict) -> "User":
@@ -232,6 +241,15 @@ class User:
             public=bool(data.get("public", True)),
             allow_explicit_dms=bool(data.get("allow_explicit_dms", False)),
             last_daily_at=_parse_dt(data.get("last_daily_at")),
+            daily_last_claim_date=data.get("daily_last_claim_date"),
+            daily_streak=int(data.get("daily_streak") or 0),
+            daily_best_streak=int(data.get("daily_best_streak") or 0),
+            daily_egg_id=_opt_int(data.get("daily_egg_id")),
+            daily_egg_was_new=bool(data.get("daily_egg_was_new", False)),
+            daily_reroll_date=data.get("daily_reroll_date"),
+            daily_freeze_week=data.get("daily_freeze_week"),
+            daily_freezes_used=int(data.get("daily_freezes_used") or 0),
+            daily_last_dm_date=data.get("daily_last_dm_date"),
         )
 
 

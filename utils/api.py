@@ -280,6 +280,66 @@ class ApiClient:
         egg_data = payload.get("egg")
         return (Egg.from_api(egg_data) if egg_data else None), bool(payload.get("collected", False))
 
+    async def claim_daily_egg(
+        self,
+        user_id: int,
+        *,
+        is_supporter: bool,
+        guild_id: int | None = None,
+        is_nsfw: bool = False,
+        source: str = "command",
+    ) -> dict:
+        body: dict = {
+            "user_id": str(user_id),
+            "is_supporter": bool(is_supporter),
+            "is_nsfw": bool(is_nsfw),
+            "source": source,
+        }
+        if guild_id is not None:
+            body["guild_id"] = str(guild_id)
+        return await self._request("POST", "/api/v1/daily/claim", json=body)
+
+    async def reroll_daily_egg(
+        self,
+        user_id: int,
+        *,
+        is_supporter: bool,
+        expected_date: str | None = None,
+        guild_id: int | None = None,
+        is_nsfw: bool = False,
+        source: str = "command",
+    ) -> dict:
+        body: dict = {
+            "user_id": str(user_id),
+            "is_supporter": bool(is_supporter),
+            "is_nsfw": bool(is_nsfw),
+            "source": source,
+        }
+        if expected_date is not None:
+            body["expected_date"] = expected_date
+        if guild_id is not None:
+            body["guild_id"] = str(guild_id)
+        return await self._request("POST", "/api/v1/daily/reroll", json=body)
+
+    async def revert_daily_dm(
+        self,
+        user_id: int,
+        *,
+        egg_id: int,
+        mark_dm_attempted: bool,
+        previous: dict,
+    ) -> bool:
+        payload = await self._request(
+            "POST",
+            f"/api/v1/users/{user_id}/daily/dm-revert",
+            json={
+                "egg_id": int(egg_id),
+                "mark_dm_attempted": bool(mark_dm_attempted),
+                "previous": previous,
+            },
+        )
+        return bool(payload.get("reverted", False))
+
     async def pick_fighter_egg(
         self,
         user_id: int,
