@@ -474,6 +474,18 @@
                     "streak_7": "7-Day Streak",
                     "streak_30": "30-Day Streak"
                 }
+            },
+            "event": {
+                "title": "Seasonal Egg Hunts",
+                "none": "There are no active or upcoming **Seasonal Egg Hunts** right now. Check back soon!",
+                "upcoming_title": "🗓️ Upcoming Seasonal Egg Hunts",
+                "how_to_join": "Tag your new **Egg**s with `#{tag}` using `/tags` to enter the leaderboard!",
+                "ends_label": "⏳ Ends <t:{ts}:R>",
+                "starts_label": "Starts <t:{ts}:R>",
+                "stats_label": "Event Progress",
+                "top_creators": "🏆 Top Hunt Creators",
+                "no_entries": "No **Egg**s tagged `#{tag}` during this event window yet — be the first!",
+                "view_web": "View Event Leaderboards"
             }
         },
         "error": {
@@ -959,6 +971,9 @@
 
     "showdown": "showdown",
     "showdown_description": "View and vote on today's Daily Global Showdown battle!",
+
+    "event": "event",
+    "event_description": "View active Seasonal Egg Hunts and event leaderboards!",
 
     "help": "help",
     "help_description": "Get info about {brand_name} or a command.",

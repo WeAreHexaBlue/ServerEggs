@@ -15,7 +15,7 @@ from discord.ext import commands
 
 import utils
 import views
-from schema import Achievement, EmbedHost, Presence
+from schema import Achievement, EmbedHost, Presence, SeasonalEvent
 
 dotenv.load_dotenv()
 
@@ -48,6 +48,7 @@ class ServerEggs(commands.Bot):
         self.presences = []
         self.embed_hosts = []
         self.achievements = []
+        self.events = []
         self.guild_boost_tiers: dict[int, int] = {}
 
         self.startup_announced = False
@@ -91,6 +92,11 @@ class ServerEggs(commands.Bot):
             print(f"log: failed to load initial achievements: {e}")
 
         try:
+            await self.refresh_events()
+        except Exception as e:  # noqa: BLE001
+            print(f"log: failed to load initial events: {e}")
+
+        try:
             await self.refresh_guild_boost_tiers()
         except Exception as e:  # noqa: BLE001
             print(f"log: failed to load initial guild boost tiers: {e}")
@@ -126,6 +132,13 @@ class ServerEggs(commands.Bot):
         self.achievements[:] = achievements
 
         return self.achievements
+
+    async def refresh_events(self) -> list[SeasonalEvent]:
+        events = await self.api.list_events()
+
+        self.events[:] = events
+
+        return self.events
 
     async def refresh_guild_boost_tiers(self) -> dict[int, int]:
         tiers = await self.api.get_active_guild_boost_tiers()

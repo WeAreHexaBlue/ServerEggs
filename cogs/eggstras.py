@@ -643,6 +643,128 @@ class Eggstras(commands.Cog):
 
         await ctx.followup.send(embed=e)
 
+    @app.command(name="event", description="event_description")
+    @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    async def event(self, ctx: discord.Interaction):
+        if not await utils.ensure_not_ratelimited(ctx, "read"):
+            return
+
+        await ctx.response.defer()
+        lines, myloc = await self.bot.get_section(ctx, "eggstras/event")
+
+        events = await self.bot.api.list_events()
+        active = [ev for ev in events if ev.status == "active"]
+        upcoming = sorted(
+            [ev for ev in events if ev.status == "upcoming"],
+            key=lambda ev: ev.starts_at.timestamp() if ev.starts_at else 0,
+        )
+
+        link_view = discord.ui.View()
+        link_view.add_item(
+            discord.ui.Button(
+                emoji="🌐",
+                label=myloc["view_web"],
+                url=f"{utils.LINKS['website']}/events",
+            )
+        )
+
+        if active:
+            can_override = await utils.can_override_user_privacy(self.bot, ctx)
+            supporter_ids = await utils.get_supporter_ids(self.bot)
+            embeds: list[discord.Embed] = []
+            for ev in active[:3]:
+                try:
+                    color = discord.Color(int(ev.accent_color.lstrip("#"), 16))
+                except ValueError:
+                    color = discord.Color.gold()
+
+                desc_parts: list[str] = []
+                if ev.description:
+                    desc_parts.append(ev.description)
+                desc_parts.append(myloc["how_to_join"].format(tag=ev.tag))
+                if ev.ends_at:
+                    desc_parts.append(myloc["ends_label"].format(ts=int(ev.ends_at.timestamp())))
+
+                e = discord.Embed(
+                    title=f"{ev.emoji} {ev.name}",
+                    description="\n\n".join(desc_parts),
+                    color=color,
+                )
+
+                lb = await self.bot.api.get_event_leaderboard(ev.id, limit=5)
+                if lb:
+                    e.add_field(
+                        name=myloc["stats_label"],
+                        value=f"🥚 **{utils.format_count(lb.get('total_eggs', 0))}** · 👥 **{utils.format_count(lb.get('participant_count', 0))}**",
+                        inline=False,
+                    )
+                    creators = lb.get("top_creators") or []
+                    if creators:
+                        creator_lines: list[str] = []
+                        for entry in creators:
+                            raw_uid = entry.get("user_id")
+                            uid = int(raw_uid) if raw_uid is not None else None
+                            is_public = bool(entry.get("public", True))
+                            reveal = is_public or can_override or (uid is not None and uid == ctx.user.id)
+                            user_obj = await utils.get_or_fetch_user(self.bot, uid) if uid else None
+                            if user_obj is not None:
+                                label = utils.format_user_display(
+                                    user_obj,
+                                    username=user_obj.name if reveal else None,
+                                    supporter=bool(reveal and uid and uid in supporter_ids),
+                                )
+                            elif uid and reveal:
+                                label = f"`{uid}`"
+                            else:
+                                label = "Private User"
+                            creator_lines.append(
+                                f"**#{entry.get('rank', 1)}** {label} — {entry.get('egg_count', 0)} Egg(s) · {entry.get('total_votes', 0)} votes"
+                            )
+                        e.add_field(
+                            name=myloc["top_creators"],
+                            value="\n".join(creator_lines),
+                            inline=False,
+                        )
+                    else:
+                        e.add_field(
+                            name=myloc["top_creators"],
+                            value=myloc["no_entries"].format(tag=ev.tag),
+                            inline=False,
+                        )
+
+                utils.brand_embed(e, lines)
+                embeds.append(e)
+
+            await ctx.followup.send(embeds=embeds, view=link_view)
+            return
+
+        if upcoming:
+            e = discord.Embed(
+                title=myloc["upcoming_title"],
+                color=discord.Color.blurple(),
+            )
+            for ev in upcoming[:5]:
+                start_part = (
+                    myloc["starts_label"].format(ts=int(ev.starts_at.timestamp()))
+                    if ev.starts_at
+                    else ""
+                )
+                val_parts = [f"Tag: `#{ev.tag}`"]
+                if start_part:
+                    val_parts.append(start_part)
+                if ev.description:
+                    val_parts.append(ev.description)
+                e.add_field(
+                    name=f"{ev.emoji} {ev.name}",
+                    value="\n".join(val_parts),
+                    inline=False,
+                )
+            utils.brand_embed(e, lines)
+            await ctx.followup.send(embed=e, view=link_view)
+            return
+
+        await ctx.followup.send(myloc["none"], view=link_view)
+
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(Eggstras(bot))

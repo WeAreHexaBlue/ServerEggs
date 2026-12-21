@@ -425,3 +425,34 @@ class Achievement:
             sort_order=int(data.get("sort_order", 0)),
             created_at=_parse_dt(data.get("created_at")),
         )
+
+
+@dataclass
+class SeasonalEvent:
+    id: int
+    key: str
+    name: str
+    emoji: str
+    accent_color: str
+    tag: str
+    description: str | None = None
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    status: str = "ended"
+    created_at: datetime | None = None
+
+    @classmethod
+    def from_api(cls, data: dict) -> "SeasonalEvent":
+        return cls(
+            id=int(data["id"]),
+            key=str(data["key"]),
+            name=str(data["name"]),
+            emoji=str(data["emoji"]),
+            accent_color=str(data.get("accent_color") or "#f59e0b"),
+            tag=str(data["tag"]),
+            description=data.get("description"),
+            starts_at=_parse_dt(data.get("starts_at")),
+            ends_at=_parse_dt(data.get("ends_at")),
+            status=str(data.get("status") or "ended"),
+            created_at=_parse_dt(data.get("created_at")),
+        )

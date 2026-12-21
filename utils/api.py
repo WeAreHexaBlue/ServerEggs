@@ -5,7 +5,7 @@ from urllib.parse import quote
 import aiohttp
 import discord
 
-from schema import Achievement, Battle, Egg, EggboardEntry, EmbedHost, Guild, Presence, Rating, Report, UploadedFile, User
+from schema import Achievement, Battle, Egg, EggboardEntry, EmbedHost, Guild, Presence, Rating, Report, SeasonalEvent, UploadedFile, User
 
 from . import misc
 
@@ -969,4 +969,56 @@ class ApiClient:
         except ApiError as err:
             if err.status == 404:
                 return False
+            raise
+
+    # Seasonal Events
+    async def list_events(self, *, active_only: bool = False) -> list[SeasonalEvent]:
+        params = {"active": "true"} if active_only else None
+        payload = await self._request("GET", "/api/v1/events", params=params)
+        return [SeasonalEvent.from_api(row) for row in payload.get("events", [])]
+
+    async def create_event(
+        self,
+        *,
+        name: str,
+        emoji: str,
+        tag: str,
+        window: str,
+        accent_color: str | None = None,
+        description: str | None = None,
+        key: str | None = None,
+    ) -> SeasonalEvent:
+        body: dict = {
+            "name": name,
+            "emoji": emoji,
+            "tag": tag,
+            "window": window,
+            "description": description,
+        }
+        if accent_color:
+            body["accent_color"] = accent_color
+        if key:
+            body["key"] = key
+        payload = await self._request("POST", "/api/v1/events", json=body)
+        return SeasonalEvent.from_api(payload["event"])
+
+    async def delete_event(self, event_id: int) -> bool:
+        try:
+            payload = await self._request("DELETE", f"/api/v1/events/{event_id}")
+            return bool(payload.get("deleted", False))
+        except ApiError as err:
+            if err.status == 404:
+                return False
+            raise
+
+    async def get_event_leaderboard(self, event_id: int, *, limit: int = 10) -> dict | None:
+        try:
+            return await self._request(
+                "GET",
+                f"/api/v1/events/{event_id}/leaderboard",
+                params={"limit": str(limit)},
+            )
+        except ApiError as err:
+            if err.status == 404:
+                return None
             raise
