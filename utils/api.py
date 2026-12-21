@@ -480,6 +480,7 @@ class ApiClient:
         rating: Rating | None = None,
         secret: bool | None = None,
         lang: str | None = None,
+        tags: list[str] | str | None = None,
     ) -> tuple[Egg, int]:
         fields = {
             "creator_id": str(creator_id),
@@ -493,6 +494,8 @@ class ApiClient:
             "secret": secret,
             "lang": lang,
         }
+        if tags is not None:
+            fields["tags"] = tags
         payload = await self._send_egg_form("POST", "/api/v1/eggs", fields, file)
         return Egg.from_api(payload["egg"]), int(payload.get("creator_egg_count", 0))
 
@@ -516,6 +519,8 @@ class ApiClient:
         rating: Rating | None = None,
         secret: bool | None = None,
         lang: str | None = None,
+        tags: list[str] | str | None = None,
+        has_tags: bool = False,
     ) -> Egg:
         fields: dict = {
             "actor_id": str(actor_id),
@@ -539,6 +544,8 @@ class ApiClient:
             fields["secret"] = secret
         if lang is not None:
             fields["lang"] = lang
+        if has_tags or tags is not None:
+            fields["tags"] = tags
         payload = await self._send_egg_form("PATCH", f"/api/v1/eggs/{egg_id}", fields, file)
         return Egg.from_api(payload["egg"])
 
@@ -629,6 +636,7 @@ class ApiClient:
         check_id: int | None = None,
         rating: Rating | None = None,
         secret: bool = False,
+        tag: str | None = None,
         limit: int = 500,
         offset: int = 0,
     ) -> list[Egg]:
@@ -645,6 +653,8 @@ class ApiClient:
             params["rating"] = rating.value if isinstance(rating, Rating) else str(rating)
         if secret:
             params["secret"] = "true"
+        if tag and tag.strip():
+            params["tag"] = tag.strip()
 
         payload = await self._request("GET", "/api/v1/eggs", params=params)
         return [Egg.from_api(row) for row in payload.get("eggs", [])]
@@ -704,6 +714,7 @@ class ApiClient:
         user_b_id: int | None = None,
         is_challenge: bool = False,
         allow_secret: bool = False,
+        tag: str | None = None,
     ) -> Battle:
         body = {
             "guild_id": _str_id(guild_id),
@@ -716,6 +727,8 @@ class ApiClient:
         }
         if allow_secret:
             body["allow_secret"] = True
+        if tag and tag.strip():
+            body["tag"] = tag.strip()
         payload = await self._request("POST", "/api/v1/battles", json=body)
         return Battle.from_api(payload["battle"])
 

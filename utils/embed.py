@@ -267,6 +267,10 @@ def egg_data_block(
     if getattr(egg, "media_credit", None):
         lines.append(f"**{myloc['media_credit']}**: {egg.media_credit}")
 
+    tags = getattr(egg, "tags", None) or []
+    if tags:
+        lines.append(f"**{myloc.get('tags_label', 'Tags')}**: " + " ".join(f"`#{t}`" for t in tags))
+
     return "\n".join(lines)
 
 

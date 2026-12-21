@@ -16,6 +16,7 @@
                 "data_heading": "$eggs.send.data_heading",
                 "creator_label": "$eggs.send.creator_label",
                 "media_credit": "$eggs.send.media_credit",
+                "tags_label": "$eggs.send.tags_label",
                 "unknown_creator": "$eggs.send.unknown_creator",
                 "vote": "Vote {side}",
                 "voted": "Your vote has been counted! You can switch sides until the battle ends.",
@@ -316,6 +317,7 @@
                 "origin_name": "Name",
                 "origin_desc": "Description",
                 "media_credit": "Media Credit",
+                "tags_label": "Tags",
                 "stats_heading": "Egg Statistics",
                 "votes_label": "Votes",
                 "collections_label": "Collections",
@@ -385,6 +387,15 @@
                     "delete_ban": "Deleted, creator (`{user_id}`) banned"
                 },
                 "result": "We have taken action on your report for **Egg #{egg_id}**.\n**Result**: {action}"
+            },
+            "tags": {
+                "current": "🏷️ Tags for **Egg #{egg_id}**: {tags}",
+                "none": "**Egg #{egg_id}** doesn't have any tags yet.",
+                "updated": "🏷️ Updated tags for **Egg #{egg_id}**: {tags}",
+                "cleared": "Cleared all tags from **Egg #{egg_id}**.",
+                "not_found": "$common.not_found",
+                "cannot": "$common.cannot",
+                "secret": "$eggs.send.secret"
             }
         },
         "eggstras": {
@@ -671,6 +682,8 @@
     "battle_a_description": "The ID of the first Egg in the fight.",
     "battle_b": "b",
     "battle_b_description": "The ID of the second Egg in the fight.",
+    "battle_tag": "tag",
+    "battle_tag_description": "Optional #tag to theme random picks (e.g. winter-2026).",
 
     "challenge": "challenge",
     "challenge_description": "Challenge another user to an Egg battle.",
@@ -842,6 +855,13 @@
     "edit_id_description": "The ID of the Egg to edit.",
     "edit_text": "text",
     "edit_secret": "secret",
+
+    "tags": "tags",
+    "tags_description": "View or edit up to 3 lowercase #tags on an Egg.",
+    "tags_id": "id",
+    "tags_id_description": "The ID of the Egg.",
+    "tags_tags": "tags",
+    "tags_tags_description": "Up to 3 comma/space-separated tags (or 'clear' to remove all). Leave blank to view.",
 
     "report": "report",
     "report_description": "Report an Egg.",

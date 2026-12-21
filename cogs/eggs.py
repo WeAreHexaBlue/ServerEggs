@@ -697,6 +697,92 @@ class Eggs(commands.Cog):
     async def crack(self, ctx: discord.Interaction, id: int):
         await self.confirm_flow(ctx, "eggs/delete", id, views.DeleteEgg, check_manage=True)
 
+    @app.command(name="tags", description="tags_description")
+    @app.rename(id="tags_id", tags="tags_tags")
+    @app.describe(id="tags_id_description", tags="tags_tags_description")
+    @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    async def tags(self, ctx: discord.Interaction, id: int, tags: str | None = None):
+        is_edit = tags is not None
+        if not await utils.ensure_not_ratelimited(ctx, "interact" if is_edit else "read"):
+            return
+
+        await ctx.response.defer(ephemeral=is_edit)
+        lines, myloc = await self.bot.get_section(ctx, "eggs/tags")
+
+        try:
+            egg = await self.bot.api.get_egg(id, skip_preview=True)
+        except ApiError as err:
+            if err.status == 404:
+                await ctx.followup.send(myloc["not_found"].format(egg_id=id), ephemeral=is_edit)
+            else:
+                await ctx.followup.send(err.message, ephemeral=is_edit)
+            return
+
+        can_manage, is_mod_override = await self.manage_check(ctx, egg)
+
+        if not is_edit:
+            if egg.pending_scan and not can_manage:
+                await ctx.followup.send(myloc["not_found"].format(egg_id=id))
+                return
+            if egg.secret and not can_manage:
+                try:
+                    collected = await self.bot.api.list_eggs(
+                        mode="collected",
+                        user_id=ctx.user.id,
+                        check_id=egg.id,
+                        is_nsfw=True,
+                    )
+                    has_collected = len(collected) > 0
+                except ApiError:
+                    has_collected = False
+                if not has_collected:
+                    await ctx.followup.send(myloc["secret"].format(egg_id=id))
+                    return
+
+            if egg.tags:
+                tag_text = " ".join(f"`#{t}`" for t in egg.tags)
+                await ctx.followup.send(myloc["current"].format(egg_id=id, tags=tag_text))
+            else:
+                await ctx.followup.send(myloc["none"].format(egg_id=id))
+            return
+
+        if not can_manage:
+            await ctx.followup.send(myloc["cannot"], ephemeral=True)
+            return
+
+        cleaned = tags.strip()
+        tags_payload: list[str] | str = [] if cleaned.lower() in ("", "clear", "none", "-") else cleaned
+
+        guild_id = ctx.guild.id if ctx.guild else None
+        is_nsfw = utils.channel_is_nsfw(ctx.channel)
+        try:
+            updated = await self.bot.api.edit_egg(
+                id,
+                actor_id=ctx.user.id,
+                can_manage=is_mod_override,
+                bypass_channel_rating=True,
+                guild_id=guild_id,
+                is_nsfw=is_nsfw,
+                tags=tags_payload,
+                has_tags=True,
+            )
+        except ApiError as err:
+            if err.code == "invalid_tags":
+                await ctx.followup.send(err.message, ephemeral=True)
+            else:
+                create_loc = self.bot.get_lines("eggs/create_edit", lines)
+                await ctx.followup.send(
+                    self._format_create_edit_error(create_loc, err, fallback_id=id),
+                    ephemeral=True,
+                )
+            return
+
+        if updated.tags:
+            tag_text = " ".join(f"`#{t}`" for t in updated.tags)
+            await ctx.followup.send(myloc["updated"].format(egg_id=id, tags=tag_text), ephemeral=True)
+        else:
+            await ctx.followup.send(myloc["cleared"].format(egg_id=id), ephemeral=True)
+
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(Eggs(bot))

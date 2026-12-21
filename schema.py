@@ -91,6 +91,7 @@ class Egg:
     secret: bool = False
     eggboard: bool = False
     pending_scan: bool = False
+    tags: list[str] = field(default_factory=list)
     creator_id: int | None = None
     creator_public: bool = False
     origin_id: int | None = None
@@ -121,6 +122,7 @@ class Egg:
             secret=bool(data.get("secret", False)),
             eggboard=bool(data.get("eggboard", False)),
             pending_scan=bool(data.get("pending_scan", False)),
+            tags=[str(t) for t in (data.get("tags") or [])],
             creator_id=_opt_int(data.get("creator_id")),
             creator_public=bool(data.get("creator_public", False)),
             origin_id=_opt_int(data.get("origin_id")),

@@ -115,11 +115,17 @@ class Battles(commands.Cog):
         )
 
     @app.command(name="battle", description="battle_description")
-    @app.rename(a="battle_a", b="battle_b")
-    @app.describe(a="battle_a_description", b="battle_b_description")
+    @app.rename(a="battle_a", b="battle_b", tag="battle_tag")
+    @app.describe(a="battle_a_description", b="battle_b_description", tag="battle_tag_description")
     @app.allowed_installs(guilds=True, users=False)
     @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
-    async def battle(self, ctx: discord.Interaction, a: int | None = None, b: int | None = None):
+    async def battle(
+        self,
+        ctx: discord.Interaction,
+        a: int | None = None,
+        b: int | None = None,
+        tag: str | None = None,
+    ):
         if not await utils.ensure_not_ratelimited(ctx, "battle"):
             return
 
@@ -134,6 +140,7 @@ class Battles(commands.Cog):
                 egg_a_id=a,
                 egg_b_id=b,
                 is_challenge=False,
+                tag=tag,
             )
         except ApiError as err:
             await self._send_api_error(ctx, lines, myloc, err, egg_id=a if a is not None else b)
