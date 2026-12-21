@@ -305,6 +305,7 @@ class Battle:
     egg_a: Egg | None = None
     egg_b: Egg | None = None
     guild_lang: str = "en"
+    showdown_date: str | None = None
 
     @classmethod
     def from_api(cls, data: dict) -> "Battle":
@@ -333,6 +334,7 @@ class Battle:
             egg_a=Egg.from_api(data["egg_a"]) if data.get("egg_a") else None,
             egg_b=Egg.from_api(data["egg_b"]) if data.get("egg_b") else None,
             guild_lang=data.get("guild_lang") or "en",
+            showdown_date=data.get("showdown_date"),
         )
 
 

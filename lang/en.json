@@ -47,7 +47,8 @@
                 "steal_already_collected": "You already have **Egg #{egg_id}** in your collection, so nothing was stolen.",
                 "steal_egg_deleted": "The opponent's **Egg** no longer exists, so it cannot be stolen.",
                 "steal_unavailable": "You cannot steal an **Egg** from this battle.",
-                "send_failed": "I don't have permission to send battle messages in this channel."
+                "send_failed": "I don't have permission to send battle messages in this channel.",
+                "showdown_intro": "🌐 **Daily Global Showdown** (*{date} UTC*) — **Egg #{egg_a}** vs **Egg #{egg_b}**!\nVote below or on the website before 00:00 UTC!"
             },
             "challenge": {
                 "self": "You cannot challenge yourself to a battle!",
@@ -935,6 +936,9 @@
     "stats_description": "View Egg stats for yourself or another user.",
     "stats_user": "user",
     "stats_user_description": "The user to view stats for. Defaults to yourself.",
+
+    "showdown": "showdown",
+    "showdown_description": "View and vote on today's Daily Global Showdown battle!",
 
     "help": "help",
     "help_description": "Get info about {brand_name} or a command.",

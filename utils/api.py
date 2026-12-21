@@ -728,6 +728,15 @@ class ApiClient:
             raise
         return Battle.from_api(payload["battle"])
 
+    async def get_daily_showdown(self) -> Battle | None:
+        try:
+            payload = await self._request("GET", "/api/v1/battles/showdown")
+        except ApiError as err:
+            if err.status == 404 or err.code == "no_egg":
+                return None
+            raise
+        return Battle.from_api(payload["battle"])
+
     async def update_battle_message(
         self,
         battle_id: int,

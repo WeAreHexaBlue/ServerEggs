@@ -141,6 +141,39 @@ class Battles(commands.Cog):
 
         await self.start_battle(ctx, battle)
 
+    @app.command(name="showdown", description="showdown_description")
+    @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    async def showdown(self, ctx: discord.Interaction):
+        if not await utils.ensure_not_ratelimited(ctx, "read"):
+            return
+
+        await ctx.response.defer()
+        lines, myloc = await self.bot.get_section(ctx, "battles/battle")
+
+        battle = await self.bot.api.get_daily_showdown()
+        if battle is None or battle.egg_a is None or battle.egg_b is None:
+            await ctx.followup.send(myloc["no_egg"])
+            return
+
+        can_override = await utils.can_override_user_privacy(self.bot, ctx)
+        intro = myloc["showdown_intro"].format(
+            date=battle.showdown_date or "",
+            egg_a=battle.egg_a.id,
+            egg_b=battle.egg_b.id,
+        )
+        sides = await utils.build_battle_message(
+            self.bot,
+            lines,
+            myloc,
+            battle.egg_a,
+            battle.egg_b,
+            intro_len=len(intro),
+            reveal_private=can_override,
+        )
+        files = [side["sfile"] for side in sides if side["sfile"]]
+        battle_view = views.BattleView(self.bot, lines, battle, sides, intro)
+        await ctx.followup.send(files=files, view=battle_view)
+
     async def send_challenge(self, ctx: discord.Interaction, against: discord.User, using: int | None = None):
         if not await utils.ensure_not_ratelimited(ctx, "battle"):
             return
