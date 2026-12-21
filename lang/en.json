@@ -388,11 +388,13 @@
             },
             "leaderboard": {
                 "you": " **__[YOU]__**",
+                "this_server": " **__[THIS SERVER]__**",
                 "collections": "Egg Collectors' Leaderboard",
                 "creations": "Egg Creators' Leaderboard",
                 "battles": "Most Winning Eggs' Leaderboard",
                 "battlers": "Most Winning Battlers' Leaderboard",
-                "votes": "Highest Voted Eggs' Leaderboard"
+                "votes": "Highest Voted Eggs' Leaderboard",
+                "servers": "Top Servers' Leaderboard"
             },
             "stats": {
                 "bot": "Bots don't have **Egg** stats!",
@@ -517,7 +519,7 @@
                 },
                 "leaderboard": {
                     "title": "About Leaderboards",
-                    "desc": "**Commands**: `/{command_leaderboard} {command_leaderboard_collections}`, `/{command_leaderboard} {command_leaderboard_creations}`, `/{command_leaderboard} {command_leaderboard_battles}`, `/{command_leaderboard} {command_leaderboard_battlers}`, `/{command_leaderboard} {command_leaderboard_votes}`\n\nThe leaderboard commands allow you to view the **Top 15** of a certain category.\nThese categories are:\n- **Collections**: Users who have collected the most **Egg**s.\n- **Creations**: Users who have created the most **Egg**s.\n- **Battles**: **Egg**s that have won the most battles.\n- **Battlers**: Users who have won the most battles.\n- **Votes**: **Egg**s with the highest vote score."
+                    "desc": "**Commands**: `/{command_leaderboard} {command_leaderboard_collections}`, `/{command_leaderboard} {command_leaderboard_creations}`, `/{command_leaderboard} {command_leaderboard_battles}`, `/{command_leaderboard} {command_leaderboard_battlers}`, `/{command_leaderboard} {command_leaderboard_votes}`, `/{command_leaderboard} {command_leaderboard_servers}`\n\nThe leaderboard commands allow you to view the **Top 15** of a certain category.\nThese categories are:\n- **Collections**: Users who have collected the most **Egg**s.\n- **Creations**: Users who have created the most **Egg**s.\n- **Battles**: **Egg**s that have won the most battles.\n- **Battlers**: Users who have won the most battles.\n- **Votes**: **Egg**s with the highest vote score.\n- **Servers**: Public servers that have created the most **Egg**s."
                 },
                 "stats": {
                     "title": "About Egg Stats",
@@ -865,6 +867,9 @@
 
     "leaderboard_votes": "votes",
     "leaderboard_votes_description": "See which Eggs have the highest vote score.",
+
+    "leaderboard_servers": "servers",
+    "leaderboard_servers_description": "See which public servers have created the most Eggs.",
 
     "stats": "stats",
     "stats_description": "View Egg stats for yourself or another user.",

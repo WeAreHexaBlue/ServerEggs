@@ -325,7 +325,16 @@ class Eggstras(commands.Cog):
         allowed_contexts=app.AppCommandContext(guild=True, dm_channel=True, private_channel=True),
     )
 
-    async def send_leaderboard(self, ctx: discord.Interaction, category: str, title_key: str, name_resolver, self_id: int | None):
+    async def send_leaderboard(
+        self,
+        ctx: discord.Interaction,
+        category: str,
+        title_key: str,
+        name_resolver,
+        self_id: int | None,
+        *,
+        self_suffix_key: str = "you",
+    ):
         if not await utils.ensure_not_ratelimited(ctx, "read"):
             return
 
@@ -346,7 +355,13 @@ class Eggstras(commands.Cog):
                 self_id=ctx.user.id,
             )
 
-        entries = await utils.render_entries(self.bot, data, _resolve, self_id=self_id, self_suffix=myloc["you"])
+        entries = await utils.render_entries(
+            self.bot,
+            data,
+            _resolve,
+            self_id=self_id,
+            self_suffix=myloc[self_suffix_key],
+        )
 
         e = discord.Embed(
             title=myloc[title_key],
@@ -430,6 +445,32 @@ class Eggstras(commands.Cog):
     @leaderboard.command(name="leaderboard_votes", description="leaderboard_votes_description")
     async def lb_votes(self, ctx: discord.Interaction):
         await self.send_leaderboard(ctx, "votes", "votes", self.resolve_egg_name, None)
+
+    async def resolve_guild_name(
+        self,
+        bot,
+        entry: dict,
+        *,
+        reveal_private: bool = False,
+        supporter_ids: set[int] | None = None,
+        self_id: int | None = None,
+    ) -> str:
+        guild_id = int(entry["id"])
+        guild = bot.get_guild(guild_id) if bot is not None else None
+        raw_name = guild.name if guild is not None else f"Server #{str(guild_id)[-4:]}"
+        safe_name = discord.utils.escape_markdown(raw_name)
+        return f"[**{safe_name}**]({utils.LINKS['website']}/servers/{guild_id})"
+
+    @leaderboard.command(name="leaderboard_servers", description="leaderboard_servers_description")
+    async def lb_servers(self, ctx: discord.Interaction):
+        await self.send_leaderboard(
+            ctx,
+            "servers",
+            "servers",
+            self.resolve_guild_name,
+            ctx.guild.id if ctx.guild else None,
+            self_suffix_key="this_server",
+        )
 
     @app.command(name="stats", description="stats_description")
     @app.rename(user="stats_user")
