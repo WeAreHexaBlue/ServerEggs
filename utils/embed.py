@@ -75,8 +75,8 @@ def update_card_title_for_egg(content: str, egg, base_title: str) -> str | None:
     return None
 
 
-def eggboard_header_text(reaction_count: int, source_channel_id: int) -> str:
-    return f"🥚 **{reaction_count}** · <#{source_channel_id}>"
+def eggboard_header_text(reaction_count: int, source_channel_id: int, emoji: str = "🥚") -> str:
+    return f"{emoji or '🥚'} **{reaction_count}** · <#{source_channel_id}>"
 
 
 def egg_web_url(egg_id: int) -> str:

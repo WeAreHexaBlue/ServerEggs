@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 import discord
@@ -6,6 +7,11 @@ from discord.ext import commands
 
 import utils
 from schema import Rating, default_ratings
+from utils.api import ApiError
+
+_CUSTOM_EMOJI_RE = re.compile(r"^<a?:[A-Za-z0-9_]{2,32}:(\d{15,22})>$")
+_ASCII_WORD_RE = re.compile(r"[A-Za-z0-9]")
+_BAD_EMOJI_PUNCT_RE = re.compile(r"[<>\[\]{}()\\/:;,.!?@#$%^&*+=|~`\"']")
 
 
 class Config(commands.GroupCog, group_name="config", group_description="config_description"):
@@ -459,6 +465,130 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
         await self.bot.api.update_guild(ctx.guild.id, eggboard_channel_id=None)
         self._invalidate_eggboard_cache(ctx.guild.id)
 
+        await ctx.followup.send(myloc["disabled_success"], ephemeral=True)
+
+    @eggboard.command(
+        name=app.locale_str("emoji", key="eggboard_emoji"),
+        description=app.locale_str("Set a custom Eggboard reaction emoji (Supporter Boost perk).", key="eggboard_emoji_description"),
+    )
+    @app.rename(emoji=app.locale_str("emoji", key="eggboard_emoji_emoji"))
+    @app.describe(emoji=app.locale_str("Unicode emoji or custom server emoji. Leave blank to reset to 🥚.", key="eggboard_emoji_emoji_description"))
+    @app.checks.has_permissions(manage_guild=True)
+    @utils.ratelimit("read")
+    async def eggboard_emoji(self, ctx: discord.Interaction, emoji: str | None = None):
+        myloc, _ = await self.guild_setting(ctx, "eggboard")
+        clean = (emoji or "").strip()
+
+        if not clean or clean.lower() in ("reset", "default", "🥚"):
+            await self.bot.api.update_guild(ctx.guild.id, eggboard_emoji=None)
+            self._invalidate_eggboard_cache(ctx.guild.id)
+            await ctx.followup.send(myloc["emoji_reset"], ephemeral=True)
+            return
+
+        custom_match = _CUSTOM_EMOJI_RE.match(clean)
+        if custom_match:
+            custom_id = int(custom_match.group(1))
+            if not any(e.id == custom_id for e in ctx.guild.emojis):
+                await ctx.followup.send(myloc["emoji_not_in_guild"], ephemeral=True)
+                return
+        elif (
+            len(clean) > 64
+            or len(clean) > 16
+            or any(ch.isspace() for ch in clean)
+            or _ASCII_WORD_RE.search(clean)
+            or _BAD_EMOJI_PUNCT_RE.search(clean)
+        ):
+            await ctx.followup.send(myloc["emoji_invalid"], ephemeral=True)
+            return
+
+        try:
+            await self.bot.api.update_guild(ctx.guild.id, eggboard_emoji=clean)
+        except ApiError as err:
+            if err.code == "boost_required":
+                await ctx.followup.send(myloc["emoji_boost_required"], ephemeral=True)
+            elif err.code == "invalid_eggboard_emoji":
+                await ctx.followup.send(myloc["emoji_invalid"], ephemeral=True)
+            else:
+                await ctx.followup.send(err.message, ephemeral=True)
+            return
+
+        self._invalidate_eggboard_cache(ctx.guild.id)
+        await ctx.followup.send(myloc["emoji_success"].format(emoji=clean), ephemeral=True)
+
+    auto_drop = app.Group(
+        name=app.locale_str("auto-drop", key="auto_drop"),
+        description=app.locale_str("Configure boosted Auto-Drop Eggs.", key="auto_drop_description"),
+        allowed_contexts=app.AppCommandContext(guild=True, dm_channel=False, private_channel=False),
+    )
+
+    @auto_drop.command(
+        name=app.locale_str("set", key="auto_drop_set"),
+        description=app.locale_str("Schedule automatic random Eggs (Supporter Boost perk).", key="auto_drop_set_description"),
+    )
+    @app.rename(
+        channel=app.locale_str("channel", key="auto_drop_set_channel"),
+        interval=app.locale_str("interval", key="auto_drop_set_interval"),
+    )
+    @app.describe(
+        channel=app.locale_str("The text channel for Auto-Drop Eggs.", key="auto_drop_set_channel_description"),
+        interval=app.locale_str("How often to post a random Egg (3h requires Tier 2).", key="auto_drop_set_interval_description"),
+    )
+    @app.choices(
+        interval=[
+            app.Choice(name="Every 24 hours", value=24),
+            app.Choice(name="Every 12 hours", value=12),
+            app.Choice(name="Every 6 hours", value=6),
+            app.Choice(name="Every 3 hours (Tier 2)", value=3),
+        ]
+    )
+    @app.checks.has_permissions(manage_guild=True)
+    @utils.ratelimit("read")
+    async def auto_drop_set(
+        self,
+        ctx: discord.Interaction,
+        channel: discord.TextChannel,
+        interval: app.Choice[int],
+    ):
+        myloc, _ = await self.guild_setting(ctx, "auto_drop")
+
+        perms = channel.permissions_for(ctx.guild.me)
+        if not (perms.view_channel and perms.send_messages and perms.embed_links and perms.attach_files):
+            await ctx.followup.send(myloc["missing_perms"].format(channel=channel.mention), ephemeral=True)
+            return
+
+        try:
+            await self.bot.api.update_guild(
+                ctx.guild.id,
+                auto_drop_channel_id=channel.id,
+                auto_drop_interval_hours=interval.value,
+            )
+        except ApiError as err:
+            if err.code == "boost_required":
+                await ctx.followup.send(myloc["boost_required"], ephemeral=True)
+            elif err.code == "boost_tier_2_required":
+                await ctx.followup.send(myloc["tier_2_required"], ephemeral=True)
+            else:
+                await ctx.followup.send(err.message, ephemeral=True)
+            return
+
+        await ctx.followup.send(
+            myloc["set_success"].format(channel=channel.mention, hours=interval.value),
+            ephemeral=True,
+        )
+
+    @auto_drop.command(
+        name=app.locale_str("disable", key="auto_drop_disable"),
+        description=app.locale_str("Disable Auto-Drop Eggs in this server.", key="auto_drop_disable_description"),
+    )
+    @app.checks.has_permissions(manage_guild=True)
+    @utils.ratelimit("read")
+    async def auto_drop_disable(self, ctx: discord.Interaction):
+        myloc, _ = await self.guild_setting(ctx, "auto_drop")
+        await self.bot.api.update_guild(
+            ctx.guild.id,
+            auto_drop_channel_id=None,
+            auto_drop_interval_hours=None,
+        )
         await ctx.followup.send(myloc["disabled_success"], ephemeral=True)
 
     @app.command(name="notifications", description="notifications_description")

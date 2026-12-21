@@ -76,7 +76,30 @@ def _prune_stale_buckets(now: float) -> None:
         )
         prune(key, window, now)
 
-def check(user_id: int, guild_id: int | None, tier: str, is_supporter: bool = False) -> tuple[bool, float, str]:
+def guild_multiplier_for_tier(tier: int) -> float:
+    if tier >= 2:
+        return 2.0
+    if tier == 1:
+        return 1.5
+    return 1.0
+
+
+def _guild_multiplier_for_ctx(ctx: discord.Interaction, guild_id: int | None) -> float:
+    if guild_id is None:
+        return 1.0
+    tiers = getattr(ctx.client, "guild_boost_tiers", None)
+    if not isinstance(tiers, dict):
+        return 1.0
+    return guild_multiplier_for_tier(int(tiers.get(guild_id, 0) or 0))
+
+
+def check(
+    user_id: int,
+    guild_id: int | None,
+    tier: str,
+    is_supporter: bool = False,
+    guild_multiplier: float = 1.0,
+) -> tuple[bool, float, str]:
     limits = LIMITS[tier]
     now = time.monotonic()
 
@@ -88,7 +111,8 @@ def check(user_id: int, guild_id: int | None, tier: str, is_supporter: bool = Fa
 
     if guild_id is not None:
         guild_key = ("guild", str(guild_id), tier)
-        guild_max, guild_window = limits["guild"]
+        base_guild_max, guild_window = limits["guild"]
+        guild_max = max(1, math.ceil(base_guild_max * guild_multiplier))
         guild_dq = prune(guild_key, guild_window, now)
         if len(guild_dq) >= guild_max:
             return False, max(0.0, guild_dq[0] + guild_window - now), "guild"
@@ -96,8 +120,20 @@ def check(user_id: int, guild_id: int | None, tier: str, is_supporter: bool = Fa
     return True, 0.0, ""
 
 
-def check_and_consume(user_id: int, guild_id: int | None, tier: str, is_supporter: bool = False) -> tuple[bool, float, str]:
-    allowed, retry_after, scope = check(user_id, guild_id, tier, is_supporter=is_supporter)
+def check_and_consume(
+    user_id: int,
+    guild_id: int | None,
+    tier: str,
+    is_supporter: bool = False,
+    guild_multiplier: float = 1.0,
+) -> tuple[bool, float, str]:
+    allowed, retry_after, scope = check(
+        user_id,
+        guild_id,
+        tier,
+        is_supporter=is_supporter,
+        guild_multiplier=guild_multiplier,
+    )
     if not allowed:
         return False, retry_after, scope
 
@@ -146,7 +182,13 @@ async def consume(ctx: discord.Interaction, tier: str) -> tuple[bool, float, str
         return True, 0.0, ""
 
     guild_id = ctx.guild.id if ctx.guild else None
-    return check_and_consume(ctx.user.id, guild_id, tier, is_supporter=await sku.is_ctx_supporter(ctx))
+    return check_and_consume(
+        ctx.user.id,
+        guild_id,
+        tier,
+        is_supporter=await sku.is_ctx_supporter(ctx),
+        guild_multiplier=_guild_multiplier_for_ctx(ctx, guild_id),
+    )
 
 async def ensure_not_ratelimited_peek(ctx: discord.Interaction, tier: str) -> bool:
     if await is_bypassed(ctx.client, ctx.user.id):
@@ -154,7 +196,13 @@ async def ensure_not_ratelimited_peek(ctx: discord.Interaction, tier: str) -> bo
 
     guild_id = ctx.guild.id if ctx.guild else None
     is_supporter = await sku.is_ctx_supporter(ctx)
-    allowed, retry_after, _ = check(ctx.user.id, guild_id, tier, is_supporter=is_supporter)
+    allowed, retry_after, _ = check(
+        ctx.user.id,
+        guild_id,
+        tier,
+        is_supporter=is_supporter,
+        guild_multiplier=_guild_multiplier_for_ctx(ctx, guild_id),
+    )
     if not allowed:
         await send_ratelimited(ctx, retry_after)
         return False

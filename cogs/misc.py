@@ -26,6 +26,7 @@ class Misc(commands.Cog):
         app.Choice(name=app.locale_str("eggify"), value="eggify"),
         app.Choice(name=app.locale_str("collected"), value="collected"),
         app.Choice(name=app.locale_str("daily"), value="daily"),
+        app.Choice(name=app.locale_str("boost"), value="boost"),
         app.Choice(name=app.locale_str("favorites"), value="favorites"),
         app.Choice(name=app.locale_str("showcase"), value="showcase"),
         app.Choice(name=app.locale_str("leaderboard"), value="leaderboard"),

@@ -48,6 +48,7 @@ class ServerEggs(commands.Bot):
         self.presences = []
         self.embed_hosts = []
         self.achievements = []
+        self.guild_boost_tiers: dict[int, int] = {}
 
         self.startup_announced = False
         self.locale_warnings = []
@@ -89,6 +90,11 @@ class ServerEggs(commands.Bot):
         except Exception as e:  # noqa: BLE001
             print(f"log: failed to load initial achievements: {e}")
 
+        try:
+            await self.refresh_guild_boost_tiers()
+        except Exception as e:  # noqa: BLE001
+            print(f"log: failed to load initial guild boost tiers: {e}")
+
         asyncio.create_task(self._resume_scans(), name="csam-scan-resume")
 
     async def _resume_scans(self):
@@ -120,6 +126,13 @@ class ServerEggs(commands.Bot):
         self.achievements[:] = achievements
 
         return self.achievements
+
+    async def refresh_guild_boost_tiers(self) -> dict[int, int]:
+        tiers = await self.api.get_active_guild_boost_tiers()
+
+        self.guild_boost_tiers = tiers
+
+        return self.guild_boost_tiers
 
     async def get_lang(self, ctx: discord.Interaction) -> str:
         if not ctx.guild:

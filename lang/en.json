@@ -141,7 +141,19 @@
                 "threshold_success_disabled": "Saved **Eggboard** threshold `{threshold}`.\n\n-# Note: Eggboard is currently disabled. Enable it with `/{command_config} {command_eggboard} {command_eggboard_set}`.",
                 "secret_enabled": "Eggboard **Egg**s will now become **Secret** when they reach **2×** the reaction threshold.",
                 "secret_disabled": "Eggboard **Egg**s will no longer automatically become **Secret** at **2×** the reaction threshold.",
-                "disabled_success": "**Eggboard** is now **disabled** in this server."
+                "disabled_success": "**Eggboard** is now **disabled** in this server.",
+                "emoji_reset": "Reset the **Eggboard** reaction emoji back to **🥚**.",
+                "emoji_not_in_guild": "That custom emoji must belong to **this server**.",
+                "emoji_invalid": "Please enter a single Unicode emoji or a custom emoji from this server.",
+                "emoji_boost_required": "Custom **Eggboard** emojis require at least **1 active 💎 Supporter Boost** in this server (`/boost set`).",
+                "emoji_success": "Updated the **Eggboard** reaction emoji to {emoji}!"
+            },
+            "auto_drop": {
+                "missing_perms": "I don't have permission to post in {channel}! Make sure I have **View Channel**, **Send Messages**, **Embed Links**, and **Attach Files** there.",
+                "boost_required": "**Auto-Drop Eggs** require at least **1 active 💎 Supporter Boost** in this server (`/boost set`).",
+                "tier_2_required": "The **3-hour** Auto-Drop interval requires **Tier 2** (**2+ active 💎 Supporter Boosts** in this server).",
+                "set_success": "Scheduled **Auto-Drop Eggs** in {channel} every **{hours} hours**!",
+                "disabled_success": "**Auto-Drop Eggs** are now **disabled** in this server."
             },
             "notifications": {
                 "current": "Your current **creator milestone notification** settings:",
@@ -157,6 +169,26 @@
             "eggboard_secret": "💎 Your **Egg #{egg_id}** was promoted to **Secret** on the Eggboard!",
             "battle_win_milestone": "⚔️ Your **Egg #{egg_id}** reached **{count} battle win(s)**!",
             "fallback": "🔔 Milestone reached for **Egg #{egg_id}**!"
+        },
+        "boost": {
+            "auto_drop_header": "-# 💎 Auto-Drop · Tier {tier} Server Boost",
+            "status_title": "💎 Server Boost Status",
+            "your_boost_field": "Your Boost",
+            "your_boost_active": "Boosting **{guild}** ({count} active boost(s), **Tier {tier}**)\n{switch_note}",
+            "your_boost_none": "You aren't boosting any server right now. Run `/{command_boost} {command_boost_set}` in a server to unlock perks!",
+            "switch_at": "Switch cooldown ends <t:{ts}:R>.",
+            "switch_ready": "You can switch your boost anytime.",
+            "server_boost_field": "This Server",
+            "server_boost_summary": "**{guild}** — **{count}** active boost(s) (**Tier {tier}**)\n- Rate-limit multiplier: **{mult}**\n- Eggboard emoji: {emoji}\n- Auto-Drop: **{auto_drop}**",
+            "disabled": "Disabled",
+            "supporter_required": "Boosting a server is a **💎 Supporter** perk! Subscribe on the [Discord Store]({store_url}).",
+            "cooldown_ts": "You can switch your boosted server again <t:{ts}:R>.",
+            "already": "You're already boosting **{guild}**!",
+            "set_success": "💎 You're now boosting **{guild}** (**{count}** active boost(s), **Tier {tier}**)! Server managers can now configure custom Eggboard emoji & Auto-Drop Eggs.",
+            "set_tier_2": "💎✨ **Tier 2 Unlocked!** You boosted **{guild}** (**{count}** active boosts) — **2×** guild rate-limits and **3h Auto-Drop** are now available!",
+            "remove_none": "You don't have an active server boost.",
+            "remove_success": "Removed your server boost (**{count}** active boost(s) remaining, **Tier {tier}**).",
+            "remove_paused": "Removed your server boost. That server now has **0** active boosts, so its custom Eggboard emoji and Auto-Drop settings are soft-paused until boosted again."
         },
         "eggboard": {
             "jump_button": "Jump to Message"
@@ -453,9 +485,9 @@
                 "title": "Donate to {brand_name}",
                 "desc": "Here's the ways in which you can **monetarily support {brand_name}'s development**!",
                 "sku": "Buy from the Store",
-                "sku_desc": "Visit our [**Discord Store**]({link_store}), where you can **buy**:\n- **💎 Supporter** (User Subscription for 2 USD/mo)\n  - **💎 Supporter badge** across Discord & web!\n  - **Upgraded Daily Egg**: auto-DM delivery when unclaimed, **1× Swap Reroll** per day, **2 automatic Streak Freezes/week**, and **50% Secret odds** on Day-7 milestones!\n  - **6 Showcase Egg slots** on your profile & `/stats` (double the free limit of 3)!\n  - **Higher chance** to get **secret Eggs** (on Discord & web)!\n  - **Nicer** rate-limits and faster web cooldowns.\n  - **No** donation reminder DMs.",
+                "sku_desc": "Visit our [**Discord Store**]({link_store}), where you can **buy**:\n- **💎 Supporter** (User Subscription for 2 USD/mo)\n  - **💎 Supporter badge** across Discord & web!\n  - **Upgraded Daily Egg**: auto-DM delivery when unclaimed, **1× Swap Reroll** per day, **2 automatic Streak Freezes/week**, and **50% Secret odds** on Day-7 milestones!\n  - **6 Showcase Egg slots** on your profile & `/stats` (double the free limit of 3)!\n  - **Boost 1 Server** (stackable!): custom Eggboard emoji, Auto-Drop **Egg** channel, and 1.5× guild rate-limits (**Tier 2** at 2+ boosts: 2× rate-limits + 3h Auto-Drop)!\n  - **Higher chance** to get **secret Eggs** (on Discord & web)!\n  - **Nicer** rate-limits and faster web cooldowns.\n  - **No** donation reminder DMs.",
                 "supporter_active": "💎 Active Supporter",
-                "supporter_active_desc": "Thank you for **supporting {brand_name}**! Your Supporter perks (💎 Supporter badge, upgraded Daily **Egg**s with auto-DM, 1× Swap Reroll, 2 weekly Streak Freezes, and 50% Day-7 milestone Secret odds, 6 Showcase **Egg** slots, 25% secret **Egg** chance, relaxed rate-limits on Discord & web, and no donation reminders) are active.",
+                "supporter_active_desc": "Thank you for **supporting {brand_name}**! Your Supporter perks (💎 Supporter badge, upgraded Daily **Egg**s with auto-DM, 1× Swap Reroll, 2 weekly Streak Freezes, and 50% Day-7 milestone Secret odds, 6 Showcase **Egg** slots, stackable **Boost 1 Server**, 25% secret **Egg** chance, relaxed rate-limits on Discord & web, and no donation reminders) are active.",
                 "kofi": "Donate on Ko-fi",
                 "kofi_desc": "Visit our [**Ko-fi page**]({link_kofi}) and **leave a tip**!"
             },
@@ -508,6 +540,10 @@
                 "daily": {
                     "title": "About Daily Eggs & Streaks",
                     "desc": "**Commands**: `/{command_daily}`\n\nEvery day (resetting at **00:00 UTC**), you can claim **1 guaranteed-uncollected Egg** on Discord (`/{command_daily}`) or the website and build your **🔥 streak**!\n- **Day 7, 14, 21… Milestones**: Boosted **Secret Egg** odds (**25%** free / **50%** 💎 Supporter).\n- **💎 Supporter upgrades**: Auto-DM delivery if unclaimed (and DMs are open), **1× Swap Reroll** per day, and **2 automatic Streak Freezes** per week."
+                },
+                "boost": {
+                    "title": "About Server Boosts",
+                    "desc": "**Commands**: `/{command_boost} {command_boost_status}`, `/{command_boost} {command_boost_set}`, `/{command_boost} {command_boost_remove}`\n\nEach **💎 Supporter** can boost **1 Discord server** (7-day switch cooldown, waived if the bot left your old server):\n- **Tier 1 (1 boost)**: `💎` badge, custom Eggboard reaction emoji (`/{command_config} {command_eggboard} {command_eggboard_emoji}`), Auto-Drop **Egg** channel (`/{command_config} {command_auto_drop} {command_auto_drop_set}` every 6h–24h), and **1.5×** guild rate-limits.\n- **Tier 2 (2+ boosts)**: **2×** guild rate-limits, **3h** Auto-Drop interval, and zero-downtime redundancy!"
                 },
                 "favorites": {
                     "title": "About Favorites",
@@ -728,6 +764,30 @@
     "eggboard_secret_enabled_description": "Make Eggboard Eggs secret when they reach 2x the reaction threshold.",
     "eggboard_disable": "disable",
     "eggboard_disable_description": "Disable the Eggboard in this server.",
+    "eggboard_emoji": "emoji",
+    "eggboard_emoji_description": "Set a custom Eggboard reaction emoji (Supporter Boost perk).",
+    "eggboard_emoji_emoji": "emoji",
+    "eggboard_emoji_emoji_description": "Unicode emoji or custom server emoji. Leave blank to reset to 🥚.",
+
+    "auto_drop": "auto-drop",
+    "auto_drop_description": "Configure boosted Auto-Drop Eggs.",
+    "auto_drop_set": "set",
+    "auto_drop_set_description": "Schedule automatic random Eggs (Supporter Boost perk).",
+    "auto_drop_set_channel": "channel",
+    "auto_drop_set_channel_description": "The text channel for Auto-Drop Eggs.",
+    "auto_drop_set_interval": "interval",
+    "auto_drop_set_interval_description": "How often to post a random Egg (3h requires Tier 2).",
+    "auto_drop_disable": "disable",
+    "auto_drop_disable_description": "Disable Auto-Drop Eggs in this server.",
+
+    "boost": "boost",
+    "boost_description": "Boost a server with your 💎 Supporter subscription!",
+    "boost_status": "status",
+    "boost_status_description": "View your active boost and this server's boost status.",
+    "boost_set": "set",
+    "boost_set_description": "Boost this server to unlock custom Eggboard emoji, Auto-Drop, and higher rate-limits.",
+    "boost_remove": "remove",
+    "boost_remove_description": "Remove your active server boost.",
 
     "notifications": "notifications",
     "notifications_description": "Configure your creator milestone notification preferences.",

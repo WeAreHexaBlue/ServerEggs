@@ -116,10 +116,12 @@ class ApiClient:
     async def update_guild(self, guild_id: int, **fields) -> Guild:
         body = {}
         for key, value in fields.items():
-            if key in ("logch", "eggboard_channel_id"):
+            if key in ("logch", "eggboard_channel_id", "auto_drop_channel_id"):
                 body[key] = _str_id(value)
             elif key in ("battle_time_minutes", "eggboard_threshold"):
                 body[key] = int(value)
+            elif key == "auto_drop_interval_hours":
+                body[key] = int(value) if value is not None else None
             elif key == "ratings" and isinstance(value, dict):
                 body["ratings"] = {
                     k: [r.value if isinstance(r, Rating) else str(r) for r in vals]
@@ -861,6 +863,52 @@ class ApiClient:
     async def remove_embed_host(self, host: str) -> str:
         payload = await self._request("DELETE", f"/api/v1/embed-hosts/{quote(host, safe='')}")
         return str(payload["host"])
+
+    # Server Boosts & Auto-Drop
+    async def get_guild_boost(self, guild_id: int) -> dict:
+        payload = await self._request("GET", f"/api/v1/guilds/{guild_id}/boosts")
+        return payload.get("boost") or {}
+
+    async def get_active_guild_boost_tiers(self) -> dict[int, int]:
+        payload = await self._request("GET", "/api/v1/guilds/boosts/active")
+        tiers = payload.get("tiers") or {}
+        return {int(gid): int(tier) for gid, tier in tiers.items()}
+
+    async def get_user_boost(self, user_id: int) -> dict | None:
+        payload = await self._request("GET", f"/api/v1/users/{user_id}/boost")
+        return payload.get("boost")
+
+    async def set_user_boost(
+        self,
+        user_id: int,
+        guild_id: int,
+        *,
+        is_supporter: bool,
+        bot_in_old_guild: bool,
+    ) -> dict:
+        return await self._request(
+            "POST",
+            f"/api/v1/users/{user_id}/boost",
+            json={
+                "guild_id": str(guild_id),
+                "is_supporter": bool(is_supporter),
+                "bot_in_old_guild": bool(bot_in_old_guild),
+            },
+        )
+
+    async def remove_user_boost(self, user_id: int) -> dict:
+        return await self._request("DELETE", f"/api/v1/users/{user_id}/boost")
+
+    async def get_due_auto_drops(self, limit: int = 20) -> list[dict]:
+        payload = await self._request(
+            "POST",
+            "/api/v1/guilds/auto-drops/due",
+            json={"limit": int(limit)},
+        )
+        return list(payload.get("due") or [])
+
+    async def mark_auto_drop_sent(self, guild_id: int) -> None:
+        await self._request("POST", f"/api/v1/guilds/{guild_id}/auto-drop/mark")
 
     # Achievements
     async def list_achievements(self) -> list[Achievement]:

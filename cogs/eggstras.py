@@ -459,7 +459,13 @@ class Eggstras(commands.Cog):
         guild = bot.get_guild(guild_id) if bot is not None else None
         raw_name = guild.name if guild is not None else f"Server #{str(guild_id)[-4:]}"
         safe_name = discord.utils.escape_markdown(raw_name)
-        return f"[**{safe_name}**]({utils.LINKS['website']}/servers/{guild_id})"
+        boost_count = int(entry.get("boost_count") or 0)
+        badge = ""
+        if boost_count >= 2:
+            badge = f" {utils.SUPPORTER_BADGE} ×{boost_count}"
+        elif boost_count >= 1:
+            badge = f" {utils.SUPPORTER_BADGE}"
+        return f"[**{safe_name}**]({utils.LINKS['website']}/servers/{guild_id}){badge}"
 
     @leaderboard.command(name="leaderboard_servers", description="leaderboard_servers_description")
     async def lb_servers(self, ctx: discord.Interaction):

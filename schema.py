@@ -151,6 +151,13 @@ class Guild:
     eggboard_channel_id: int | None = None
     eggboard_threshold: int = 5
     eggboard_secret_enabled: bool = True
+    eggboard_emoji: str | None = None
+    effective_eggboard_emoji: str = "🥚"
+    auto_drop_channel_id: int | None = None
+    auto_drop_interval_hours: int | None = None
+    effective_auto_drop_interval_hours: int | None = None
+    boost_count: int = 0
+    boost_tier: int = 0
     egg_count: int | None = None
     filtered_count: int | None = None
 
@@ -182,6 +189,13 @@ class Guild:
             eggboard_channel_id=_opt_int(data.get("eggboard_channel_id")),
             eggboard_threshold=int(data.get("eggboard_threshold", 5)),
             eggboard_secret_enabled=bool(data.get("eggboard_secret_enabled", True)),
+            eggboard_emoji=data.get("eggboard_emoji"),
+            effective_eggboard_emoji=str(data.get("effective_eggboard_emoji") or data.get("eggboard_emoji") or "🥚"),
+            auto_drop_channel_id=_opt_int(data.get("auto_drop_channel_id")),
+            auto_drop_interval_hours=_opt_int(data.get("auto_drop_interval_hours")),
+            effective_auto_drop_interval_hours=_opt_int(data.get("effective_auto_drop_interval_hours")),
+            boost_count=int(data.get("boost_count") or 0),
+            boost_tier=int(data.get("boost_tier") or 0),
             egg_count=_opt_int(data.get("egg_count")),
             filtered_count=_opt_int(data.get("filtered_count")),
         )

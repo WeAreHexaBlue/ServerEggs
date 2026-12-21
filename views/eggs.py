@@ -1089,6 +1089,7 @@ class EggboardView(discord.ui.LayoutView):
         source_channel_id: int,
         reaction_count: int,
         jump_url: str,
+        emoji: str = "🥚",
     ):
         super().__init__(timeout=None)
         send_loc = bot.get_lines("eggs/send", lines)
@@ -1096,7 +1097,7 @@ class EggboardView(discord.ui.LayoutView):
 
         self.add_item(
             discord.ui.TextDisplay(
-                utils.eggboard_header_text(reaction_count, source_channel_id),
+                utils.eggboard_header_text(reaction_count, source_channel_id, emoji),
                 id=utils.EGGBOARD_HEADER_COMPONENT_ID,
             )
         )
