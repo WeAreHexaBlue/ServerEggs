@@ -932,6 +932,24 @@ class ApiClient:
     async def mark_auto_drop_sent(self, guild_id: int) -> None:
         await self._request("POST", f"/api/v1/guilds/{guild_id}/auto-drop/mark")
 
+    async def claim_auto_drop_egg(
+        self,
+        egg_id: int,
+        *,
+        user_id: int,
+        message_id: int,
+        guild_id: int,
+    ) -> dict:
+        return await self._request(
+            "POST",
+            f"/api/v1/eggs/{egg_id}/collect",
+            json={
+                "user_id": str(user_id),
+                "message_id": str(message_id),
+                "guild_id": str(guild_id),
+            },
+        )
+
     # Achievements
     async def list_achievements(self) -> list[Achievement]:
         payload = await self._request("GET", "/api/v1/achievements")

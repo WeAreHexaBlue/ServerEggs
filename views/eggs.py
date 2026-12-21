@@ -849,6 +849,113 @@ class EggBattleButton(
         await battles_cog.start_battle(ctx, battle)
 
 
+class AutoDropCollectButton(
+    discord.ui.DynamicItem[discord.ui.Button],
+    template=r"seggs:autodrop:claim:(?P<egg_id>\d+)",
+):
+    def __init__(
+        self,
+        egg_id: int,
+        label: str = "Collect",
+        *,
+        style: discord.ButtonStyle = discord.ButtonStyle.success,
+        disabled: bool = False,
+    ):
+        self.egg_id = egg_id
+        super().__init__(
+            discord.ui.Button(
+                emoji="✅" if disabled else "🥚",
+                label=label,
+                style=style,
+                disabled=disabled,
+                custom_id=f"seggs:autodrop:claim:{egg_id}",
+            )
+        )
+
+    @classmethod
+    async def from_custom_id(
+        cls,
+        interaction: discord.Interaction,
+        item: discord.ui.Button,
+        match: re.Match[str],
+    ):
+        return cls(
+            int(match["egg_id"]),
+            label=item.label or "Collect",
+            style=item.style,
+            disabled=item.disabled,
+        )
+
+    async def callback(self, ctx: discord.Interaction):
+        if ctx.guild is None or ctx.message is None:
+            return
+
+        if not await utils.ensure_not_ratelimited(ctx, "interact"):
+            return
+
+        await ctx.response.defer(ephemeral=True)
+        _, boost_loc = await ctx.client.get_section(ctx, "boost")
+
+        try:
+            res = await ctx.client.api.claim_auto_drop_egg(
+                self.egg_id,
+                user_id=ctx.user.id,
+                message_id=ctx.message.id,
+                guild_id=ctx.guild.id,
+            )
+        except ApiError as err:
+            await ctx.followup.send(err.message, ephemeral=True)
+            return
+
+        if res.get("already_owned"):
+            await ctx.followup.send(
+                boost_loc["auto_drop_already_owned"].format(egg_id=self.egg_id),
+                ephemeral=True,
+            )
+            return
+
+        claimed = bool(res.get("claimed"))
+        claimer_name: str | None = None
+        if claimed:
+            claimer_name = discord.utils.escape_markdown(ctx.user.display_name)
+        else:
+            raw_claimer_id = res.get("claimed_by_user_id")
+            if raw_claimer_id:
+                claimer = await utils.get_or_fetch_user(ctx.client, int(raw_claimer_id))
+                if claimer is not None:
+                    claimer_name = discord.utils.escape_markdown(claimer.display_name)
+
+        try:
+            rebuilt = discord.ui.LayoutView.from_message(ctx.message, timeout=None)
+            _restore_media_gallery_attachments(rebuilt, ctx.message)
+            target_id = f"seggs:autodrop:claim:{self.egg_id}"
+            for child in rebuilt.walk_children():
+                if isinstance(child, discord.ui.Button) and child.custom_id == target_id:
+                    child.disabled = True
+                    child.style = discord.ButtonStyle.secondary
+                    child.emoji = "✅"
+                    child.label = boost_loc["auto_drop_claimed_btn"]
+            header = rebuilt.find_item(utils.AUTO_DROP_HEADER_COMPONENT_ID)
+            if (
+                isinstance(header, discord.ui.TextDisplay)
+                and claimer_name
+                and boost_loc["auto_drop_claimed_marker"] not in header.content
+            ):
+                header.content = (
+                    f"{header.content} · "
+                    f"{boost_loc['auto_drop_claimed_by'].format(user=claimer_name)}"
+                )
+            await ctx.message.edit(view=rebuilt)
+        except discord.HTTPException:
+            pass
+
+        msg_key = "auto_drop_claimed_success" if claimed else "auto_drop_already_claimed"
+        await ctx.followup.send(
+            boost_loc[msg_key].format(egg_id=self.egg_id),
+            ephemeral=True,
+        )
+
+
 class CreateEgg(discord.ui.LayoutView):
     def __init__(self, container: discord.ui.Container):
         super().__init__(timeout=None)

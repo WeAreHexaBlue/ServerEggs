@@ -36,16 +36,17 @@ class AutoDropEggView(discord.ui.LayoutView):
         boost_loc = bot.get_lines("boost", lines)
         self.add_item(
             discord.ui.TextDisplay(
-                boost_loc["auto_drop_header"].format(tier=boost_tier)
+                boost_loc["auto_drop_header"].format(tier=boost_tier),
+                id=utils.AUTO_DROP_HEADER_COMPONENT_ID,
             )
         )
         self.add_item(container)
         self.add_item(
             discord.ui.ActionRow(
+                views.AutoDropCollectButton(egg.id, label=boost_loc["auto_drop_collect_btn"]),
                 views.EggVoteButton(egg.id, "up"),
                 views.EggVoteButton(egg.id, "down"),
                 views.EggBattleButton(egg.id),
-                views.EggRollButton(None, send_loc["button"]["roll"]),
                 views.EggReportButton(egg.id, send_loc["button"]["report"]),
             )
         )
