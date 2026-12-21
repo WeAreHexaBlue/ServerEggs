@@ -15,7 +15,7 @@ from discord.ext import commands
 
 import utils
 import views
-from schema import EmbedHost, Presence
+from schema import Achievement, EmbedHost, Presence
 
 dotenv.load_dotenv()
 
@@ -47,6 +47,7 @@ class ServerEggs(commands.Bot):
 
         self.presences = []
         self.embed_hosts = []
+        self.achievements = []
 
         self.startup_announced = False
         self.locale_warnings = []
@@ -83,6 +84,11 @@ class ServerEggs(commands.Bot):
         except Exception as e:  # noqa: BLE001
             print(f"log: failed to load initial embed hosts: {e}")
 
+        try:
+            await self.refresh_achievements()
+        except Exception as e:  # noqa: BLE001
+            print(f"log: failed to load initial achievements: {e}")
+
         asyncio.create_task(self._resume_scans(), name="csam-scan-resume")
 
     async def _resume_scans(self):
@@ -107,6 +113,13 @@ class ServerEggs(commands.Bot):
         self.embed_hosts[:] = embed_hosts
 
         return self.embed_hosts
+
+    async def refresh_achievements(self) -> list[Achievement]:
+        achievements = await self.api.list_achievements()
+
+        self.achievements[:] = achievements
+
+        return self.achievements
 
     async def get_lang(self, ctx: discord.Interaction) -> str:
         if not ctx.guild:

@@ -222,6 +222,21 @@ class User:
     public: bool = True
     allow_explicit_dms: bool = False
     last_daily_at: datetime | None = None
+    daily_last_claim_date: str | None = None
+    daily_streak: int = 0
+    daily_best_streak: int = 0
+    daily_egg_id: int | None = None
+    daily_egg_was_new: bool = False
+    daily_reroll_date: str | None = None
+    daily_freeze_week: str | None = None
+    daily_freezes_used: int = 0
+    daily_last_dm_date: str | None = None
+    notify_web: bool = True
+    notify_dm: bool = False
+    notify_collections: bool = True
+    notify_votes: bool = True
+    notify_eggboard_secret: bool = True
+    notify_battle_wins: bool = True
 
     @classmethod
     def from_api(cls, data: dict) -> "User":
@@ -232,6 +247,21 @@ class User:
             public=bool(data.get("public", True)),
             allow_explicit_dms=bool(data.get("allow_explicit_dms", False)),
             last_daily_at=_parse_dt(data.get("last_daily_at")),
+            daily_last_claim_date=data.get("daily_last_claim_date"),
+            daily_streak=int(data.get("daily_streak") or 0),
+            daily_best_streak=int(data.get("daily_best_streak") or 0),
+            daily_egg_id=_opt_int(data.get("daily_egg_id")),
+            daily_egg_was_new=bool(data.get("daily_egg_was_new", False)),
+            daily_reroll_date=data.get("daily_reroll_date"),
+            daily_freeze_week=data.get("daily_freeze_week"),
+            daily_freezes_used=int(data.get("daily_freezes_used") or 0),
+            daily_last_dm_date=data.get("daily_last_dm_date"),
+            notify_web=bool(data.get("notify_web", True)),
+            notify_dm=bool(data.get("notify_dm", False)),
+            notify_collections=bool(data.get("notify_collections", True)),
+            notify_votes=bool(data.get("notify_votes", True)),
+            notify_eggboard_secret=bool(data.get("notify_eggboard_secret", True)),
+            notify_battle_wins=bool(data.get("notify_battle_wins", True)),
         )
 
 
@@ -348,5 +378,32 @@ class EmbedHost:
         return cls(
             id=int(data["id"]),
             host=data["host"],
+            created_at=_parse_dt(data.get("created_at")),
+        )
+
+
+@dataclass
+class Achievement:
+    id: int
+    key: str
+    name: str
+    emoji: str
+    metric: str
+    threshold: int
+    description: str | None = None
+    sort_order: int = 0
+    created_at: datetime | None = None
+
+    @classmethod
+    def from_api(cls, data: dict) -> "Achievement":
+        return cls(
+            id=int(data["id"]),
+            key=str(data["key"]),
+            name=str(data["name"]),
+            emoji=str(data["emoji"]),
+            metric=str(data["metric"]),
+            threshold=int(data["threshold"]),
+            description=data.get("description"),
+            sort_order=int(data.get("sort_order", 0)),
             created_at=_parse_dt(data.get("created_at")),
         )

@@ -2,7 +2,7 @@
 
 *(**Disclaimer**: These terms were drafted with AI assistance because the developers don't have the resources to hire a lawyer for a hobby Discord bot. They are not legal advice.)*
 
-**Last Updated:** December 20, 2026
+**Last Updated:** December 21, 2026
 
 By adding **Server Eggs** ("the Bot") to a Discord server, or by using any of its features, you agree to these Terms of Service ("Terms"). If you do not agree, do not use the Bot. See Section 11 for how acceptance works.
 
@@ -88,7 +88,7 @@ However, the official hosted instance of **Server Eggs**, its database, its stor
 
 ## 8. Payments, Supporter, and Donations
 
-*   **Supporter entitlement** is purchased through **Discord App Subscriptions**. Discord handles the payment, billing, and any refund decisions under [Discord's own terms](https://discord.com/terms). The entitlement unlocks the Supporter perks: a Supporter badge across Discord and the website, Daily **Egg** DMs, higher **Secret Egg** odds and relaxed rate-limits/cooldowns on Discord and the website, and disabling donation reminder DMs. These perks do not alter battle votes or outcomes.
+*   **Supporter entitlement** is purchased through **Discord App Subscriptions**. Discord handles the payment, billing, and any refund decisions under [Discord's own terms](https://discord.com/terms). The entitlement unlocks the Supporter perks: a Supporter badge across Discord and the website, upgraded Daily **Egg**s (auto-DM delivery when unclaimed, 1× daily Swap Reroll, 2 weekly automatic Streak Freezes, and 50% Secret odds on Day-7 milestones), 6 public Showcase **Egg** slots (vs. 3 free), higher **Secret Egg** odds and relaxed rate-limits/cooldowns on Discord and the website, and disabling donation reminder DMs. These perks do not alter battle votes or outcomes.
 *   **Ko-fi donations** at [ko-fi.com/hexablue](https://ko-fi.com/hexablue) are voluntary gifts and do not purchase any entitlement, feature, or refund right.
 *   We do not process or store your payment details — those never touch our systems, so no payment data appears in our Privacy Policy.
 *   If the Supporter perks or the service are discontinued, existing entitlements are not refunded by us; take refund requests to Discord.

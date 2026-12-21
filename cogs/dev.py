@@ -185,6 +185,63 @@ class Dev(commands.GroupCog):
 
         await ctx.followup.send(f"Removed embeddable host `{removed_host}`.")
 
+    achievement = app.Group(
+        name="achievement",
+        description="Achievement-related commands.",
+    )
+
+    @achievement.command(name="list", description="List all achievements.")
+    @app.check(is_dev)
+    async def achievement_list(self, ctx: discord.Interaction):
+        await ctx.response.defer()
+
+        achievements = await self.bot.refresh_achievements()
+        if not achievements:
+            await ctx.followup.send("No achievements configured.")
+            return
+
+        lines = []
+        for a in achievements:
+            line = f"- `{a.id}` {a.emoji} **{a.name}** — `{a.metric} >= {a.threshold}` (key: `{a.key}`)"
+            if a.description:
+                line += f"\n  -# {a.description}"
+            lines.append(line)
+
+        chunks: list[str] = []
+        current = ""
+        for line in lines:
+            candidate = f"{current}\n{line}" if current else line
+            if current and len(candidate) > 1900:
+                chunks.append(current)
+                current = line
+            else:
+                current = candidate
+        if current:
+            chunks.append(current)
+
+        for chunk in chunks:
+            await ctx.followup.send(chunk)
+
+    @achievement.command(name="add", description="Add an achievement.")
+    @app.check(is_dev)
+    async def achievement_add(self, ctx: discord.Interaction):
+        await ctx.response.send_modal(views.CreateAchievement(self.bot))
+
+    @achievement.command(name="remove", description="Remove an achievement.")
+    @app.describe(id="The Achievement ID.")
+    @app.check(is_dev)
+    async def achievement_remove(self, ctx: discord.Interaction, id: int):
+        await ctx.response.defer()
+
+        deleted = await self.bot.api.delete_achievement(id)
+        if not deleted:
+            await ctx.followup.send(f"Achievement `{id}` does not exist.")
+            return
+
+        await self.bot.refresh_achievements()
+
+        await ctx.followup.send("Achievement deleted.")
+
     @app.command(name="sync", description="Sync the Command Tree.")
     @app.describe(devguildonly="Only sync for the DEVELOPER_GUILD.")
     @app.check(is_dev)

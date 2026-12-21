@@ -5,7 +5,7 @@ from urllib.parse import quote
 import aiohttp
 import discord
 
-from schema import Battle, Egg, EggboardEntry, EmbedHost, Guild, Presence, Rating, Report, UploadedFile, User
+from schema import Achievement, Battle, Egg, EggboardEntry, EmbedHost, Guild, Presence, Rating, Report, UploadedFile, User
 
 from . import misc
 
@@ -280,6 +280,66 @@ class ApiClient:
         egg_data = payload.get("egg")
         return (Egg.from_api(egg_data) if egg_data else None), bool(payload.get("collected", False))
 
+    async def claim_daily_egg(
+        self,
+        user_id: int,
+        *,
+        is_supporter: bool,
+        guild_id: int | None = None,
+        is_nsfw: bool = False,
+        source: str = "command",
+    ) -> dict:
+        body: dict = {
+            "user_id": str(user_id),
+            "is_supporter": bool(is_supporter),
+            "is_nsfw": bool(is_nsfw),
+            "source": source,
+        }
+        if guild_id is not None:
+            body["guild_id"] = str(guild_id)
+        return await self._request("POST", "/api/v1/daily/claim", json=body)
+
+    async def reroll_daily_egg(
+        self,
+        user_id: int,
+        *,
+        is_supporter: bool,
+        expected_date: str | None = None,
+        guild_id: int | None = None,
+        is_nsfw: bool = False,
+        source: str = "command",
+    ) -> dict:
+        body: dict = {
+            "user_id": str(user_id),
+            "is_supporter": bool(is_supporter),
+            "is_nsfw": bool(is_nsfw),
+            "source": source,
+        }
+        if expected_date is not None:
+            body["expected_date"] = expected_date
+        if guild_id is not None:
+            body["guild_id"] = str(guild_id)
+        return await self._request("POST", "/api/v1/daily/reroll", json=body)
+
+    async def revert_daily_dm(
+        self,
+        user_id: int,
+        *,
+        egg_id: int,
+        mark_dm_attempted: bool,
+        previous: dict,
+    ) -> bool:
+        payload = await self._request(
+            "POST",
+            f"/api/v1/users/{user_id}/daily/dm-revert",
+            json={
+                "egg_id": int(egg_id),
+                "mark_dm_attempted": bool(mark_dm_attempted),
+                "previous": previous,
+            },
+        )
+        return bool(payload.get("reverted", False))
+
     async def pick_fighter_egg(
         self,
         user_id: int,
@@ -300,6 +360,76 @@ class ApiClient:
             body["target_vote_score"] = int(target_vote_score)
         payload = await self._request("POST", f"/api/v1/users/{user_id}/fight-pool", json=body)
         return Egg.from_api(payload["egg"])
+
+    async def favorite_egg(self, user_id: int, egg_id: int) -> dict:
+        return await self._request(
+            "POST",
+            f"/api/v1/eggs/{egg_id}/favorite",
+            json={"user_id": str(user_id)},
+        )
+
+    async def unfavorite_egg(self, user_id: int, egg_id: int) -> dict:
+        return await self._request(
+            "DELETE",
+            f"/api/v1/eggs/{egg_id}/favorite",
+            params={"user_id": str(user_id)},
+        )
+
+    async def pin_showcase_egg(self, user_id: int, egg_id: int, *, is_supporter: bool) -> dict:
+        return await self._request(
+            "POST",
+            f"/api/v1/eggs/{egg_id}/showcase",
+            json={"user_id": str(user_id), "is_supporter": bool(is_supporter)},
+        )
+
+    async def unpin_showcase_egg(self, user_id: int, egg_id: int, *, is_supporter: bool) -> dict:
+        return await self._request(
+            "DELETE",
+            f"/api/v1/eggs/{egg_id}/showcase",
+            json={"user_id": str(user_id), "is_supporter": bool(is_supporter)},
+        )
+
+    async def get_user_showcase(
+        self,
+        user_id: int,
+        *,
+        viewer_id: int | None = None,
+        can_override_privacy: bool = False,
+        owner_is_supporter: bool | None = None,
+        is_nsfw: bool = False,
+    ) -> dict:
+        params: dict[str, str] = {}
+        if viewer_id is not None:
+            params["viewer_id"] = str(viewer_id)
+        if can_override_privacy:
+            params["can_override_privacy"] = "true"
+        if owner_is_supporter is not None:
+            params["owner_is_supporter"] = "true" if owner_is_supporter else "false"
+        if is_nsfw:
+            params["is_nsfw"] = "true"
+        return await self._request("GET", f"/api/v1/users/{user_id}/showcase", params=params or None)
+
+    async def get_pending_dm_notifications(self, limit: int = 20) -> list[dict]:
+        payload = await self._request(
+            "GET",
+            "/api/v1/notifications/dm-pending",
+            params={"limit": str(limit)},
+        )
+        return list(payload.get("notifications") or [])
+
+    async def mark_notification_dm_result(
+        self,
+        notification_id: int | str,
+        *,
+        sent: bool,
+        failed: bool = False,
+    ) -> bool:
+        payload = await self._request(
+            "POST",
+            f"/api/v1/notifications/{notification_id}/dm-result",
+            json={"sent": bool(sent), "failed": bool(failed)},
+        )
+        return bool(payload.get("updated", False))
 
     # Eggs
     async def count_eggs(self, *, include_pending: bool = False) -> int:
@@ -731,3 +861,42 @@ class ApiClient:
     async def remove_embed_host(self, host: str) -> str:
         payload = await self._request("DELETE", f"/api/v1/embed-hosts/{quote(host, safe='')}")
         return str(payload["host"])
+
+    # Achievements
+    async def list_achievements(self) -> list[Achievement]:
+        payload = await self._request("GET", "/api/v1/achievements")
+        return [Achievement.from_api(row) for row in payload.get("achievements", [])]
+
+    async def create_achievement(
+        self,
+        *,
+        name: str,
+        emoji: str,
+        metric: str,
+        threshold: int,
+        description: str | None = None,
+        key: str | None = None,
+        sort_order: int | None = None,
+    ) -> Achievement:
+        body: dict = {
+            "name": name,
+            "emoji": emoji,
+            "metric": metric,
+            "threshold": int(threshold),
+            "description": description,
+        }
+        if key is not None:
+            body["key"] = key
+        if sort_order is not None:
+            body["sort_order"] = int(sort_order)
+        payload = await self._request("POST", "/api/v1/achievements", json=body)
+        return Achievement.from_api(payload["achievement"])
+
+    async def delete_achievement(self, achievement_id: int) -> bool:
+        try:
+            payload = await self._request("DELETE", f"/api/v1/achievements/{achievement_id}")
+            return bool(payload.get("deleted", False))
+        except ApiError as err:
+            if err.status == 404:
+                return False
+            raise

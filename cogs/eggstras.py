@@ -7,7 +7,7 @@ from discord.ext import commands
 
 import utils
 import views
-from schema import Rating
+from schema import Egg, Rating
 from utils.api import ApiError
 
 
@@ -26,11 +26,20 @@ class Eggstras(commands.Cog):
 
         return apply
 
-    async def egg_loop(self, ctx: discord.Interaction, mode: str, check: int | None, rating: Rating | None, secret: bool | None):
+    async def egg_loop(
+        self,
+        ctx: discord.Interaction,
+        mode: str,
+        check: int | None,
+        rating: Rating | None,
+        secret: bool | None,
+        *,
+        ephemeral: bool = False,
+    ):
         if not await utils.ensure_not_ratelimited(ctx, "read"):
             return
 
-        await ctx.response.defer()
+        await ctx.response.defer(ephemeral=ephemeral)
 
         lines, myloc = await self.bot.get_section(ctx, "eggstras/loop")
 
@@ -48,16 +57,26 @@ class Eggstras(commands.Cog):
                 secret=bool(secret),
             )
         except ApiError as err:
-            if err.code in ("not_collected", "not_created", "rating_not_allowed", "lang_not_allowed") and err.code in myloc:
-                await ctx.followup.send(myloc[err.code].format(egg_id=check))
+            if (
+                err.code
+                in (
+                    "not_collected",
+                    "not_created",
+                    "not_favorited",
+                    "rating_not_allowed",
+                    "lang_not_allowed",
+                )
+                and err.code in myloc
+            ):
+                await ctx.followup.send(myloc[err.code].format(egg_id=check), ephemeral=ephemeral)
             elif err.code == "rating_not_allowed_filter" and err.code in myloc:
-                await ctx.followup.send(myloc["rating_not_allowed_filter"])
+                await ctx.followup.send(myloc["rating_not_allowed_filter"], ephemeral=ephemeral)
             else:
-                await ctx.followup.send(err.message)
+                await ctx.followup.send(err.message, ephemeral=ephemeral)
             return
 
         if not loop:
-            await ctx.followup.send(myloc["empty"])
+            await ctx.followup.send(myloc["empty"], ephemeral=ephemeral)
             return
 
         guild = await self.bot.api.get_guild(guild_id) if guild_id else None
@@ -69,7 +88,7 @@ class Eggstras(commands.Cog):
         view = await views.EggLoop.create(self.bot, lines, myloc, ctx.user, eggs, guild=guild, reveal_private=reveal_private)
         sfile = view.sfile or discord.utils.MISSING
 
-        await ctx.followup.send(file=sfile, view=view)
+        await ctx.followup.send(file=sfile, view=view, ephemeral=ephemeral)
 
     @loop_command("collected", "collected")
     async def collected(self, ctx: discord.Interaction, check: int | None, rating: Rating | None, secret: bool | None):
@@ -116,6 +135,189 @@ class Eggstras(commands.Cog):
             file=view.sfile or discord.utils.MISSING,
             view=view,
         )
+
+    favorites = app.Group(
+        name="favorites",
+        description="favorites_description",
+        allowed_contexts=app.AppCommandContext(guild=True, dm_channel=True, private_channel=True),
+    )
+
+    @favorites.command(name="favorites_list", description="favorites_list_description")
+    @app.choices(rating=list(utils.RATING_CHOICES))
+    @app.rename(check="favorites_check", rating="favorites_rating", secret="favorites_secret")
+    @app.describe(
+        check="favorites_check_description",
+        rating="favorites_rating_description",
+        secret="favorites_secret_description",
+    )
+    async def favorites_list(
+        self,
+        ctx: discord.Interaction,
+        check: int | None = None,
+        rating: Rating | None = None,
+        secret: bool | None = None,
+    ):
+        await self.egg_loop(ctx, "favorites", check, rating, secret, ephemeral=True)
+
+    @favorites.command(name="favorites_add", description="favorites_add_description")
+    @app.rename(egg_id="favorites_egg_id")
+    @app.describe(egg_id="favorites_egg_id_description")
+    async def favorites_add(self, ctx: discord.Interaction, egg_id: int):
+        if not await utils.ensure_not_ratelimited(ctx, "interact"):
+            return
+
+        await ctx.response.defer(ephemeral=True)
+        _, myloc = await self.bot.get_section(ctx, "eggstras/favorites")
+        try:
+            await self.bot.api.favorite_egg(ctx.user.id, egg_id)
+        except ApiError as err:
+            if err.code == "not_found":
+                await ctx.followup.send(myloc["not_found"].format(egg_id=egg_id), ephemeral=True)
+            else:
+                await ctx.followup.send(err.message, ephemeral=True)
+            return
+
+        await ctx.followup.send(myloc["added"].format(egg_id=egg_id), ephemeral=True)
+
+    @favorites.command(name="favorites_remove", description="favorites_remove_description")
+    @app.rename(egg_id="favorites_egg_id")
+    @app.describe(egg_id="favorites_egg_id_description")
+    async def favorites_remove(self, ctx: discord.Interaction, egg_id: int):
+        if not await utils.ensure_not_ratelimited(ctx, "interact"):
+            return
+
+        await ctx.response.defer(ephemeral=True)
+        _, myloc = await self.bot.get_section(ctx, "eggstras/favorites")
+        res = await self.bot.api.unfavorite_egg(ctx.user.id, egg_id)
+        key = "removed" if res.get("removed", True) else "not_saved"
+        await ctx.followup.send(myloc[key].format(egg_id=egg_id), ephemeral=True)
+
+    showcase = app.Group(
+        name="showcase",
+        description="showcase_description",
+        allowed_contexts=app.AppCommandContext(guild=True, dm_channel=True, private_channel=True),
+    )
+
+    @showcase.command(name="showcase_view", description="showcase_view_description")
+    @app.rename(user="showcase_user")
+    @app.describe(user="showcase_user_description")
+    async def showcase_view(self, ctx: discord.Interaction, user: discord.User | None = None):
+        if not await utils.ensure_not_ratelimited(ctx, "read"):
+            return
+
+        await ctx.response.defer()
+        lines, myloc = await self.bot.get_section(ctx, "eggstras/showcase")
+        target = user or ctx.user
+
+        if target.bot:
+            await ctx.followup.send(myloc["bot"])
+            return
+
+        can_override = await utils.can_override_user_privacy(self.bot, ctx)
+        owner_is_supporter = await utils.is_user_supporter(self.bot, target.id)
+        try:
+            res = await self.bot.api.get_user_showcase(
+                target.id,
+                viewer_id=ctx.user.id,
+                can_override_privacy=can_override,
+                owner_is_supporter=owner_is_supporter,
+                is_nsfw=utils.channel_is_nsfw(ctx.channel),
+            )
+        except ApiError as err:
+            if err.status == 403:
+                display = utils.format_user_display(target, supporter=False)
+                await ctx.followup.send(myloc["private"].format(user=display))
+            elif err.status == 404:
+                display = utils.format_user_display(target, supporter=False)
+                await ctx.followup.send(myloc["empty_user"].format(user=display))
+            else:
+                await ctx.followup.send(err.message)
+            return
+
+        eggs_data = res.get("eggs") or []
+        if not eggs_data:
+            display = utils.format_user_display(
+                target,
+                username=target.name if (target.id == ctx.user.id or can_override) else None,
+                supporter=bool((target.id == ctx.user.id or can_override) and owner_is_supporter),
+            )
+            await ctx.followup.send(myloc["empty_user"].format(user=display))
+            return
+
+        guild_id = ctx.guild.id if ctx.guild else None
+        guild = await self.bot.api.get_guild(guild_id) if guild_id else None
+        eggs = collections.deque(Egg.from_api(item) for item in eggs_data)
+        loop_loc = self.bot.get_lines("eggstras/loop", lines)
+        view = await views.EggLoop.create(
+            self.bot,
+            lines,
+            loop_loc,
+            ctx.user,
+            eggs,
+            guild=guild,
+            reveal_private=can_override,
+        )
+        await ctx.followup.send(file=view.sfile or discord.utils.MISSING, view=view)
+
+    @showcase.command(name="showcase_pin", description="showcase_pin_description")
+    @app.rename(egg_id="showcase_egg_id")
+    @app.describe(egg_id="showcase_egg_id_description")
+    async def showcase_pin(self, ctx: discord.Interaction, egg_id: int):
+        if not await utils.ensure_not_ratelimited(ctx, "interact"):
+            return
+
+        await ctx.response.defer(ephemeral=True)
+        _, myloc = await self.bot.get_section(ctx, "eggstras/showcase")
+        is_supporter = await utils.is_ctx_supporter(ctx)
+        try:
+            res = await self.bot.api.pin_showcase_egg(
+                ctx.user.id,
+                egg_id,
+                is_supporter=is_supporter,
+            )
+        except ApiError as err:
+            if err.code == "not_found":
+                await ctx.followup.send(myloc["not_found"].format(egg_id=egg_id), ephemeral=True)
+            elif err.code == "not_owned":
+                await ctx.followup.send(myloc["not_owned"], ephemeral=True)
+            elif err.code == "showcase_full":
+                await ctx.followup.send(
+                    myloc["full"].format(
+                        count=err.data.get("count", 0),
+                        limit=err.data.get("limit", 3),
+                    ),
+                    ephemeral=True,
+                )
+            else:
+                await ctx.followup.send(err.message, ephemeral=True)
+            return
+
+        await ctx.followup.send(
+            myloc["pinned"].format(
+                egg_id=egg_id,
+                count=res.get("showcase_count", 1),
+                limit=res.get("showcase_limit", 3),
+            ),
+            ephemeral=True,
+        )
+
+    @showcase.command(name="showcase_unpin", description="showcase_unpin_description")
+    @app.rename(egg_id="showcase_egg_id")
+    @app.describe(egg_id="showcase_egg_id_description")
+    async def showcase_unpin(self, ctx: discord.Interaction, egg_id: int):
+        if not await utils.ensure_not_ratelimited(ctx, "interact"):
+            return
+
+        await ctx.response.defer(ephemeral=True)
+        _, myloc = await self.bot.get_section(ctx, "eggstras/showcase")
+        is_supporter = await utils.is_ctx_supporter(ctx)
+        res = await self.bot.api.unpin_showcase_egg(
+            ctx.user.id,
+            egg_id,
+            is_supporter=is_supporter,
+        )
+        key = "unpinned" if res.get("removed", True) else "not_pinned"
+        await ctx.followup.send(myloc[key].format(egg_id=egg_id), ephemeral=True)
 
     leaderboard = app.Group(
         name="leaderboard",
@@ -292,6 +494,8 @@ class Eggstras(commands.Cog):
                 percent=percent,
                 secret=utils.format_count(data["collected_secret"]),
                 rank=fmt_rank(data["collected_rank"]),
+                daily_streak=utils.format_count(data.get("daily_streak", 0)),
+                daily_best_streak=utils.format_count(data.get("daily_best_streak", 0)),
             ),
             inline=True,
         )
@@ -339,6 +543,54 @@ class Eggstras(commands.Cog):
 
         if highlights:
             e.add_field(name=myloc["highlights"], value="\n".join(highlights), inline=False)
+
+        try:
+            showcase_res = await self.bot.api.get_user_showcase(
+                target.id,
+                viewer_id=ctx.user.id,
+                can_override_privacy=can_override,
+                owner_is_supporter=is_supporter,
+                is_nsfw=utils.channel_is_nsfw(ctx.channel),
+            )
+        except ApiError:
+            showcase_res = {}
+        showcase_eggs = showcase_res.get("eggs") or []
+        if showcase_eggs:
+            labels = [
+                f"**Egg #{item['id']}**" + (" ⭐" if item.get("secret") else "")
+                for item in showcase_eggs
+            ]
+            e.add_field(name=myloc["showcase"], value=" · ".join(labels), inline=False)
+
+        achievements = data.get("achievements") or []
+        unlocked_achievements = [a for a in achievements if a.get("unlocked")]
+        if unlocked_achievements:
+            items_loc = myloc.get("achievements_items") or {}
+            parts: list[str] = []
+            used_len = 0
+            total_unlocked = len(unlocked_achievements)
+            for idx, ach in enumerate(unlocked_achievements):
+                label = items_loc.get(ach.get("key")) or ach.get("name") or ach.get("key") or "Badge"
+                piece = f"{ach.get('emoji', '🏆')} {label}"
+                sep = " · " if parts else ""
+                remaining = total_unlocked - idx - 1
+                suffix = f" · (+{remaining})" if remaining > 0 else ""
+                if parts and used_len + len(sep) + len(piece) + len(suffix) > 1024:
+                    parts.append(f"(+{total_unlocked - idx})")
+                    break
+                parts.append(piece)
+                used_len += len(sep) + len(piece)
+            value = " · ".join(parts)
+            if len(value) > 1024:
+                value = value[:1021] + "..."
+            e.add_field(
+                name=myloc["achievements"].format(
+                    unlocked=total_unlocked,
+                    total=len(achievements),
+                ),
+                value=value,
+                inline=False,
+            )
 
         utils.brand_embed(e, lines)
 
