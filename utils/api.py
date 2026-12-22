@@ -5,7 +5,7 @@ from urllib.parse import quote
 import aiohttp
 import discord
 
-from schema import Achievement, Battle, Egg, EggboardEntry, EmbedHost, Guild, Presence, Rating, Report, UploadedFile, User
+from schema import Achievement, Battle, Egg, EggboardEntry, EmbedHost, Guild, Presence, Rating, Report, SeasonalEvent, UploadedFile, User
 
 from . import misc
 
@@ -116,10 +116,12 @@ class ApiClient:
     async def update_guild(self, guild_id: int, **fields) -> Guild:
         body = {}
         for key, value in fields.items():
-            if key in ("logch", "eggboard_channel_id"):
+            if key in ("logch", "eggboard_channel_id", "auto_drop_channel_id"):
                 body[key] = _str_id(value)
             elif key in ("battle_time_minutes", "eggboard_threshold"):
                 body[key] = int(value)
+            elif key == "auto_drop_interval_hours":
+                body[key] = int(value) if value is not None else None
             elif key == "ratings" and isinstance(value, dict):
                 body["ratings"] = {
                     k: [r.value if isinstance(r, Rating) else str(r) for r in vals]
@@ -478,6 +480,7 @@ class ApiClient:
         rating: Rating | None = None,
         secret: bool | None = None,
         lang: str | None = None,
+        tags: list[str] | str | None = None,
     ) -> tuple[Egg, int]:
         fields = {
             "creator_id": str(creator_id),
@@ -491,6 +494,8 @@ class ApiClient:
             "secret": secret,
             "lang": lang,
         }
+        if tags is not None:
+            fields["tags"] = tags
         payload = await self._send_egg_form("POST", "/api/v1/eggs", fields, file)
         return Egg.from_api(payload["egg"]), int(payload.get("creator_egg_count", 0))
 
@@ -514,6 +519,8 @@ class ApiClient:
         rating: Rating | None = None,
         secret: bool | None = None,
         lang: str | None = None,
+        tags: list[str] | str | None = None,
+        has_tags: bool = False,
     ) -> Egg:
         fields: dict = {
             "actor_id": str(actor_id),
@@ -537,6 +544,8 @@ class ApiClient:
             fields["secret"] = secret
         if lang is not None:
             fields["lang"] = lang
+        if has_tags or tags is not None:
+            fields["tags"] = tags
         payload = await self._send_egg_form("PATCH", f"/api/v1/eggs/{egg_id}", fields, file)
         return Egg.from_api(payload["egg"])
 
@@ -627,6 +636,7 @@ class ApiClient:
         check_id: int | None = None,
         rating: Rating | None = None,
         secret: bool = False,
+        tag: str | None = None,
         limit: int = 500,
         offset: int = 0,
     ) -> list[Egg]:
@@ -643,6 +653,8 @@ class ApiClient:
             params["rating"] = rating.value if isinstance(rating, Rating) else str(rating)
         if secret:
             params["secret"] = "true"
+        if tag and tag.strip():
+            params["tag"] = tag.strip()
 
         payload = await self._request("GET", "/api/v1/eggs", params=params)
         return [Egg.from_api(row) for row in payload.get("eggs", [])]
@@ -702,6 +714,7 @@ class ApiClient:
         user_b_id: int | None = None,
         is_challenge: bool = False,
         allow_secret: bool = False,
+        tag: str | None = None,
     ) -> Battle:
         body = {
             "guild_id": _str_id(guild_id),
@@ -714,6 +727,8 @@ class ApiClient:
         }
         if allow_secret:
             body["allow_secret"] = True
+        if tag and tag.strip():
+            body["tag"] = tag.strip()
         payload = await self._request("POST", "/api/v1/battles", json=body)
         return Battle.from_api(payload["battle"])
 
@@ -722,6 +737,15 @@ class ApiClient:
             payload = await self._request("GET", f"/api/v1/battles/{battle_id}")
         except ApiError as err:
             if err.status == 404:
+                return None
+            raise
+        return Battle.from_api(payload["battle"])
+
+    async def get_daily_showdown(self) -> Battle | None:
+        try:
+            payload = await self._request("GET", "/api/v1/battles/showdown")
+        except ApiError as err:
+            if err.status == 404 or err.code == "no_egg":
                 return None
             raise
         return Battle.from_api(payload["battle"])
@@ -862,6 +886,70 @@ class ApiClient:
         payload = await self._request("DELETE", f"/api/v1/embed-hosts/{quote(host, safe='')}")
         return str(payload["host"])
 
+    # Server Boosts & Auto-Drop
+    async def get_guild_boost(self, guild_id: int) -> dict:
+        payload = await self._request("GET", f"/api/v1/guilds/{guild_id}/boosts")
+        return payload.get("boost") or {}
+
+    async def get_active_guild_boost_tiers(self) -> dict[int, int]:
+        payload = await self._request("GET", "/api/v1/guilds/boosts/active")
+        tiers = payload.get("tiers") or {}
+        return {int(gid): int(tier) for gid, tier in tiers.items()}
+
+    async def get_user_boost(self, user_id: int) -> dict | None:
+        payload = await self._request("GET", f"/api/v1/users/{user_id}/boost")
+        return payload.get("boost")
+
+    async def set_user_boost(
+        self,
+        user_id: int,
+        guild_id: int,
+        *,
+        is_supporter: bool,
+        bot_in_old_guild: bool,
+    ) -> dict:
+        return await self._request(
+            "POST",
+            f"/api/v1/users/{user_id}/boost",
+            json={
+                "guild_id": str(guild_id),
+                "is_supporter": bool(is_supporter),
+                "bot_in_old_guild": bool(bot_in_old_guild),
+            },
+        )
+
+    async def remove_user_boost(self, user_id: int) -> dict:
+        return await self._request("DELETE", f"/api/v1/users/{user_id}/boost")
+
+    async def get_due_auto_drops(self, limit: int = 20) -> list[dict]:
+        payload = await self._request(
+            "POST",
+            "/api/v1/guilds/auto-drops/due",
+            json={"limit": int(limit)},
+        )
+        return list(payload.get("due") or [])
+
+    async def mark_auto_drop_sent(self, guild_id: int) -> None:
+        await self._request("POST", f"/api/v1/guilds/{guild_id}/auto-drop/mark")
+
+    async def claim_auto_drop_egg(
+        self,
+        egg_id: int,
+        *,
+        user_id: int,
+        message_id: int,
+        guild_id: int,
+    ) -> dict:
+        return await self._request(
+            "POST",
+            f"/api/v1/eggs/{egg_id}/collect",
+            json={
+                "user_id": str(user_id),
+                "message_id": str(message_id),
+                "guild_id": str(guild_id),
+            },
+        )
+
     # Achievements
     async def list_achievements(self) -> list[Achievement]:
         payload = await self._request("GET", "/api/v1/achievements")
@@ -899,4 +987,56 @@ class ApiClient:
         except ApiError as err:
             if err.status == 404:
                 return False
+            raise
+
+    # Seasonal Events
+    async def list_events(self, *, active_only: bool = False) -> list[SeasonalEvent]:
+        params = {"active": "true"} if active_only else None
+        payload = await self._request("GET", "/api/v1/events", params=params)
+        return [SeasonalEvent.from_api(row) for row in payload.get("events", [])]
+
+    async def create_event(
+        self,
+        *,
+        name: str,
+        emoji: str,
+        tag: str,
+        window: str,
+        accent_color: str | None = None,
+        description: str | None = None,
+        key: str | None = None,
+    ) -> SeasonalEvent:
+        body: dict = {
+            "name": name,
+            "emoji": emoji,
+            "tag": tag,
+            "window": window,
+            "description": description,
+        }
+        if accent_color:
+            body["accent_color"] = accent_color
+        if key:
+            body["key"] = key
+        payload = await self._request("POST", "/api/v1/events", json=body)
+        return SeasonalEvent.from_api(payload["event"])
+
+    async def delete_event(self, event_id: int) -> bool:
+        try:
+            payload = await self._request("DELETE", f"/api/v1/events/{event_id}")
+            return bool(payload.get("deleted", False))
+        except ApiError as err:
+            if err.status == 404:
+                return False
+            raise
+
+    async def get_event_leaderboard(self, event_id: int, *, limit: int = 10) -> dict | None:
+        try:
+            return await self._request(
+                "GET",
+                f"/api/v1/events/{event_id}/leaderboard",
+                params={"limit": str(limit)},
+            )
+        except ApiError as err:
+            if err.status == 404:
+                return None
             raise

@@ -11,6 +11,7 @@ PERSISTENT_DYNAMIC_ITEMS = (
     EggRollButton,
     EggBattleButton,
     EggReportButton,
+    AutoDropCollectButton,
     BattleVoteButton,
     BattleStealButton,
     BattleRematchButton,

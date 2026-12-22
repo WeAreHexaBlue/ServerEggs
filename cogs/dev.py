@@ -242,6 +242,68 @@ class Dev(commands.GroupCog):
 
         await ctx.followup.send("Achievement deleted.")
 
+    event = app.Group(
+        name="event",
+        description="Seasonal event commands.",
+    )
+
+    @event.command(name="list", description="List all seasonal events.")
+    @app.check(is_dev)
+    async def event_list(self, ctx: discord.Interaction):
+        await ctx.response.defer()
+
+        events = await self.bot.refresh_events()
+        if not events:
+            await ctx.followup.send("No seasonal events configured.")
+            return
+
+        lines = []
+        for ev in events:
+            start_fmt = discord.utils.format_dt(ev.starts_at, "d") if ev.starts_at else "?"
+            end_fmt = discord.utils.format_dt(ev.ends_at, "d") if ev.ends_at else "?"
+            line = (
+                f"- `{ev.id}` [`{ev.status}`] {ev.emoji} **{ev.name}** — "
+                f"`#{ev.tag}` · `{ev.accent_color}` · {start_fmt} – {end_fmt}"
+            )
+            if ev.description:
+                line += f"\n  -# {ev.description}"
+            lines.append(line)
+
+        chunks: list[str] = []
+        current = ""
+        for line in lines:
+            candidate = f"{current}\n{line}" if current else line
+            if current and len(candidate) > 1900:
+                chunks.append(current)
+                current = line
+            else:
+                current = candidate
+        if current:
+            chunks.append(current)
+
+        for chunk in chunks:
+            await ctx.followup.send(chunk)
+
+    @event.command(name="add", description="Add a seasonal event.")
+    @app.check(is_dev)
+    async def event_add(self, ctx: discord.Interaction):
+        await ctx.response.send_modal(views.CreateEvent(self.bot))
+
+    @event.command(name="remove", description="Remove a seasonal event.")
+    @app.describe(id="The Event ID.")
+    @app.check(is_dev)
+    async def event_remove(self, ctx: discord.Interaction, id: int):
+        await ctx.response.defer()
+
+        deleted = await self.bot.api.delete_event(id)
+        if not deleted:
+            await ctx.followup.send(f"Event `{id}` does not exist.")
+            return
+
+        await self.bot.refresh_events()
+
+        await ctx.followup.send("Event deleted.")
+
     @app.command(name="sync", description="Sync the Command Tree.")
     @app.describe(devguildonly="Only sync for the DEVELOPER_GUILD.")
     @app.check(is_dev)

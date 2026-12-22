@@ -14,6 +14,7 @@ FOOTER_EMOJI = BRAND["emojis"]["footer"]
 CV2_TEXT_LIMIT = 4000
 EGG_STATS_COMPONENT_ID = 5000
 EGGBOARD_HEADER_COMPONENT_ID = 5001
+AUTO_DROP_HEADER_COMPONENT_ID = 5002
 EGGBOARD_ACCENT_COLOR = 0x1ABC9C
 EGGBOARD_SECRET_ACCENT_COLOR = 0x00E5FF
 _VOTE_LINE_RE = re.compile(r"^(\*\s+\*\*.+?\*\*:\s*)-?\d+(\s*)$")
@@ -75,8 +76,8 @@ def update_card_title_for_egg(content: str, egg, base_title: str) -> str | None:
     return None
 
 
-def eggboard_header_text(reaction_count: int, source_channel_id: int) -> str:
-    return f"🥚 **{reaction_count}** · <#{source_channel_id}>"
+def eggboard_header_text(reaction_count: int, source_channel_id: int, emoji: str = "🥚") -> str:
+    return f"{emoji or '🥚'} **{reaction_count}** · <#{source_channel_id}>"
 
 
 def egg_web_url(egg_id: int) -> str:
@@ -266,6 +267,10 @@ def egg_data_block(
 
     if getattr(egg, "media_credit", None):
         lines.append(f"**{myloc['media_credit']}**: {egg.media_credit}")
+
+    tags = getattr(egg, "tags", None) or []
+    if tags:
+        lines.append(f"**{myloc.get('tags_label', 'Tags')}**: " + " ".join(f"`#{t}`" for t in tags))
 
     return "\n".join(lines)
 

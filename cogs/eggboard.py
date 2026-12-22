@@ -66,12 +66,18 @@ class Eggboard(commands.Cog):
         except (discord.NotFound, discord.Forbidden, discord.HTTPException):
             return None
 
-    async def _count_valid_egg_reactors(self, message: discord.Message) -> int | None:
+    @staticmethod
+    def _target_emoji(guild_cfg: Guild | None) -> str:
+        if guild_cfg and guild_cfg.effective_eggboard_emoji:
+            return guild_cfg.effective_eggboard_emoji
+        return EGG_EMOJI
+
+    async def _count_valid_egg_reactors(self, message: discord.Message, target_emoji: str = EGG_EMOJI) -> int | None:
         author_id = getattr(message.author, "id", None)
         count = 0
 
         for reaction in getattr(message, "reactions", ()) or ():
-            if str(reaction.emoji) != EGG_EMOJI:
+            if str(reaction.emoji) != target_emoji:
                 continue
             try:
                 async for user in reaction.users(limit=None):
@@ -116,8 +122,9 @@ class Eggboard(commands.Cog):
 
         changed = False
         header_item = rebuilt.find_item(utils.EGGBOARD_HEADER_COMPONENT_ID)
+        target_emoji = self._target_emoji(guild_cfg)
         if isinstance(header_item, discord.ui.TextDisplay):
-            new_header = utils.eggboard_header_text(reaction_count, source_channel_id)
+            new_header = utils.eggboard_header_text(reaction_count, source_channel_id, target_emoji)
             if header_item.content != new_header:
                 header_item.content = new_header
                 changed = True
@@ -168,7 +175,8 @@ class Eggboard(commands.Cog):
         reaction_count: int,
     ) -> None:
         lines = self._guild_lines(guild_cfg.lang)
-        header_len = len(utils.eggboard_header_text(reaction_count, source_channel_id))
+        target_emoji = self._target_emoji(guild_cfg)
+        header_len = len(utils.eggboard_header_text(reaction_count, source_channel_id, target_emoji))
 
         container, sfile = await utils.get_egg_layout(
             self.bot,
@@ -188,6 +196,7 @@ class Eggboard(commands.Cog):
             source_channel_id=source_channel_id,
             reaction_count=reaction_count,
             jump_url=jump_url,
+            emoji=target_emoji,
         )
 
         send_kwargs: dict = {"view": board_view}
@@ -226,13 +235,15 @@ class Eggboard(commands.Cog):
         return False
 
     async def _handle_reaction(self, payload: discord.RawReactionActionEvent, *, is_add: bool) -> None:
-        if not payload.guild_id or str(payload.emoji) != EGG_EMOJI:
+        if not payload.guild_id:
             return
-        if await self._is_bot_reactor(payload):
-            return
-
         guild_cfg = await self._get_guild_config(payload.guild_id)
         if not guild_cfg or not guild_cfg.eggboard_channel_id:
+            return
+        target_emoji = self._target_emoji(guild_cfg)
+        if str(payload.emoji) != target_emoji:
+            return
+        if await self._is_bot_reactor(payload):
             return
         if payload.channel_id == guild_cfg.eggboard_channel_id:
             return
@@ -240,6 +251,9 @@ class Eggboard(commands.Cog):
         async with self._message_lock(payload.guild_id, payload.message_id):
             guild_cfg = await self._get_guild_config(payload.guild_id)
             if not guild_cfg or not guild_cfg.eggboard_channel_id:
+                return
+            target_emoji = self._target_emoji(guild_cfg)
+            if str(payload.emoji) != target_emoji:
                 return
             if payload.channel_id == guild_cfg.eggboard_channel_id:
                 return
@@ -267,7 +281,7 @@ class Eggboard(commands.Cog):
                 return
 
             existing = await self.bot.api.get_eggboard_entry(payload.guild_id, payload.message_id)
-            valid_count = await self._count_valid_egg_reactors(message)
+            valid_count = await self._count_valid_egg_reactors(message, target_emoji)
             if valid_count is None:
                 return
 
@@ -475,6 +489,7 @@ class Eggboard(commands.Cog):
                     updated.board_message_id,
                     channel_id,
                     0,
+                    guild_cfg=guild_cfg,
                 )
 
     @commands.Cog.listener()
@@ -487,7 +502,10 @@ class Eggboard(commands.Cog):
 
     @commands.Cog.listener()
     async def on_raw_reaction_clear_emoji(self, payload: discord.RawReactionClearEmojiEvent) -> None:
-        if str(payload.emoji) != EGG_EMOJI:
+        if not payload.guild_id:
+            return
+        guild_cfg = await self._get_guild_config(payload.guild_id)
+        if not guild_cfg or str(payload.emoji) != self._target_emoji(guild_cfg):
             return
         await self._handle_reaction_clear(payload.guild_id, payload.channel_id, payload.message_id)
 

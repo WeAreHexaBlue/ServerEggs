@@ -1,4 +1,5 @@
 import collections
+import re
 
 import discord
 from discord.ext import commands
@@ -284,4 +285,117 @@ class CreateAchievement(discord.ui.Modal):
         await ctx.followup.send(
             f"Added Achievement `{achievement.id}`: {achievement.emoji} **{achievement.name}** "
             f"(`{achievement.metric} >= {achievement.threshold}`, key `{achievement.key}`)"
+        )
+
+
+_EVENT_COLOR_SUFFIX_RE = re.compile(r"^(.*?)\s+(#[0-9a-fA-F]{6})\s*$")
+
+
+def parse_emoji_and_color(raw: str) -> tuple[str, str | None]:
+    trimmed = raw.strip()
+    match = _EVENT_COLOR_SUFFIX_RE.match(trimmed)
+    if match:
+        return match.group(1).strip(), match.group(2).lower()
+    return trimmed, None
+
+
+class CreateEvent(discord.ui.Modal):
+    def __init__(self, bot: commands.Bot):
+        super().__init__(title="Add a Seasonal Event")
+
+        self.bot = bot
+
+        self.name_input = discord.ui.Label(
+            text="Name",
+            description="Display title shown on /event and the website.",
+            component=discord.ui.TextInput(
+                max_length=100,
+                placeholder="Winter Egg Hunt",
+            ),
+        )
+        self.emoji_color_input = discord.ui.Label(
+            text="Emoji & Accent Color",
+            description="Emoji followed by optional #rrggbb hex color (default #f59e0b).",
+            component=discord.ui.TextInput(
+                max_length=48,
+                placeholder="❄️ #38bdf8",
+            ),
+        )
+        self.tag_input = discord.ui.Label(
+            text="Event Tag",
+            description="Lowercase #tag participants apply with /tags.",
+            component=discord.ui.TextInput(
+                max_length=24,
+                placeholder="winter-2026",
+            ),
+        )
+        self.window_input = discord.ui.Label(
+            text="UTC Date Window",
+            description="Start and end dates in UTC, e.g. YYYY-MM-DD to YYYY-MM-DD.",
+            component=discord.ui.TextInput(
+                max_length=64,
+                placeholder="2026-12-20 to 2026-12-31",
+            ),
+        )
+        self.description_input = discord.ui.Label(
+            text="Description (optional)",
+            description="Short summary displayed in the event banner and /event.",
+            component=discord.ui.TextInput(
+                required=False,
+                max_length=300,
+                placeholder="Tag your coziest winter Eggs to climb the leaderboard!",
+            ),
+        )
+
+        self.add_item(self.name_input)
+        self.add_item(self.emoji_color_input)
+        self.add_item(self.tag_input)
+        self.add_item(self.window_input)
+        self.add_item(self.description_input)
+
+    async def on_submit(self, ctx: discord.Interaction):
+        await ctx.response.defer(thinking=True)
+
+        name = self.name_input.component.value.strip()
+        emoji, accent_color = parse_emoji_and_color(self.emoji_color_input.component.value)
+        tag = self.tag_input.component.value.strip()
+        window = self.window_input.component.value.strip()
+        description = self.description_input.component.value.strip() or None
+
+        if not name:
+            await ctx.followup.send("Event name cannot be empty.")
+            return
+        if not emoji:
+            await ctx.followup.send("Event emoji cannot be empty.")
+            return
+        if not tag:
+            await ctx.followup.send("Event tag cannot be empty.")
+            return
+        if not window:
+            await ctx.followup.send("Event date window cannot be empty.")
+            return
+
+        try:
+            event = await self.bot.api.create_event(
+                name=name,
+                emoji=emoji,
+                tag=tag,
+                window=window,
+                accent_color=accent_color,
+                description=description,
+            )
+        except ApiError as err:
+            await ctx.followup.send(f"Could not save the Event: {err.message}")
+            return
+        except Exception as e:  # noqa: BLE001
+            await ctx.followup.send(f"Could not save the Event: `{e}`")
+            return
+
+        await self.bot.refresh_events()
+
+        start_fmt = discord.utils.format_dt(event.starts_at, "d") if event.starts_at else "?"
+        end_fmt = discord.utils.format_dt(event.ends_at, "d") if event.ends_at else "?"
+        await ctx.followup.send(
+            f"Added Event `{event.id}`: {event.emoji} **{event.name}** "
+            f"(`#{event.tag}`, `{event.accent_color}`, {start_fmt} – {end_fmt}, status `{event.status}`)"
         )

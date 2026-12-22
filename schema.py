@@ -91,6 +91,7 @@ class Egg:
     secret: bool = False
     eggboard: bool = False
     pending_scan: bool = False
+    tags: list[str] = field(default_factory=list)
     creator_id: int | None = None
     creator_public: bool = False
     origin_id: int | None = None
@@ -121,6 +122,7 @@ class Egg:
             secret=bool(data.get("secret", False)),
             eggboard=bool(data.get("eggboard", False)),
             pending_scan=bool(data.get("pending_scan", False)),
+            tags=[str(t) for t in (data.get("tags") or [])],
             creator_id=_opt_int(data.get("creator_id")),
             creator_public=bool(data.get("creator_public", False)),
             origin_id=_opt_int(data.get("origin_id")),
@@ -151,6 +153,13 @@ class Guild:
     eggboard_channel_id: int | None = None
     eggboard_threshold: int = 5
     eggboard_secret_enabled: bool = True
+    eggboard_emoji: str | None = None
+    effective_eggboard_emoji: str = "🥚"
+    auto_drop_channel_id: int | None = None
+    auto_drop_interval_hours: int | None = None
+    effective_auto_drop_interval_hours: int | None = None
+    boost_count: int = 0
+    boost_tier: int = 0
     egg_count: int | None = None
     filtered_count: int | None = None
 
@@ -182,6 +191,13 @@ class Guild:
             eggboard_channel_id=_opt_int(data.get("eggboard_channel_id")),
             eggboard_threshold=int(data.get("eggboard_threshold", 5)),
             eggboard_secret_enabled=bool(data.get("eggboard_secret_enabled", True)),
+            eggboard_emoji=data.get("eggboard_emoji"),
+            effective_eggboard_emoji=str(data.get("effective_eggboard_emoji") or data.get("eggboard_emoji") or "🥚"),
+            auto_drop_channel_id=_opt_int(data.get("auto_drop_channel_id")),
+            auto_drop_interval_hours=_opt_int(data.get("auto_drop_interval_hours")),
+            effective_auto_drop_interval_hours=_opt_int(data.get("effective_auto_drop_interval_hours")),
+            boost_count=int(data.get("boost_count") or 0),
+            boost_tier=int(data.get("boost_tier") or 0),
             egg_count=_opt_int(data.get("egg_count")),
             filtered_count=_opt_int(data.get("filtered_count")),
         )
@@ -291,6 +307,7 @@ class Battle:
     egg_a: Egg | None = None
     egg_b: Egg | None = None
     guild_lang: str = "en"
+    showdown_date: str | None = None
 
     @classmethod
     def from_api(cls, data: dict) -> "Battle":
@@ -319,6 +336,7 @@ class Battle:
             egg_a=Egg.from_api(data["egg_a"]) if data.get("egg_a") else None,
             egg_b=Egg.from_api(data["egg_b"]) if data.get("egg_b") else None,
             guild_lang=data.get("guild_lang") or "en",
+            showdown_date=data.get("showdown_date"),
         )
 
 
@@ -405,5 +423,36 @@ class Achievement:
             threshold=int(data["threshold"]),
             description=data.get("description"),
             sort_order=int(data.get("sort_order", 0)),
+            created_at=_parse_dt(data.get("created_at")),
+        )
+
+
+@dataclass
+class SeasonalEvent:
+    id: int
+    key: str
+    name: str
+    emoji: str
+    accent_color: str
+    tag: str
+    description: str | None = None
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    status: str = "ended"
+    created_at: datetime | None = None
+
+    @classmethod
+    def from_api(cls, data: dict) -> "SeasonalEvent":
+        return cls(
+            id=int(data["id"]),
+            key=str(data["key"]),
+            name=str(data["name"]),
+            emoji=str(data["emoji"]),
+            accent_color=str(data.get("accent_color") or "#f59e0b"),
+            tag=str(data["tag"]),
+            description=data.get("description"),
+            starts_at=_parse_dt(data.get("starts_at")),
+            ends_at=_parse_dt(data.get("ends_at")),
+            status=str(data.get("status") or "ended"),
             created_at=_parse_dt(data.get("created_at")),
         )
