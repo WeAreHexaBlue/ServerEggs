@@ -244,10 +244,10 @@ def pick_locale(locales: dict, code: str | None) -> dict:
 
 async def lang_autocomplete(ctx: discord.Interaction, current: str) -> list[app.Choice[str]]:
     default_name = pick_locale(ctx.client.locales, ctx.locale.value).get("lang_default", "Server Default")
-    current = current.lower()
+    current = current.strip().lower()
 
     options = []
-    if not current or current in default_name.lower():
+    if ctx.guild is None and (not current or current in default_name.lower()):
         options.append(app.Choice(name=default_name, value=""))
 
     for code, data in sorted(ctx.client.locales.items()):

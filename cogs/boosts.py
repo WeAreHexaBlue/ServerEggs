@@ -136,7 +136,15 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
     @utils.ratelimit("interact")
     async def boost_set(self, ctx: discord.Interaction):
         await ctx.response.defer(ephemeral=True)
-        _, myloc = await self.bot.get_section(ctx, "boost")
+        lines, myloc = await self.bot.get_section(ctx, "boost")
+
+        if ctx.guild is None:
+            battle_loc = self.bot.get_lines("battles/battle", lines)
+            await ctx.followup.send(
+                battle_loc.get("guild_only", "This command can only be used in servers."),
+                ephemeral=True,
+            )
+            return
 
         is_supporter = await utils.is_ctx_supporter(ctx)
         if not is_supporter:
@@ -242,6 +250,7 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
 
         guild = self.bot.get_guild(guild_id)
         if guild is None:
+            await self.bot.api.mark_auto_drop_sent(guild_id)
             return
 
         channel = guild.get_channel_or_thread(channel_id)
@@ -253,7 +262,8 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
                 return
 
         perms = channel.permissions_for(guild.me)
-        if not (perms.view_channel and perms.send_messages and perms.embed_links and perms.attach_files):
+        can_send = perms.send_messages_in_threads if isinstance(channel, discord.Thread) else perms.send_messages
+        if not (perms.view_channel and can_send and perms.embed_links and perms.attach_files):
             await self.bot.api.mark_auto_drop_sent(guild_id)
             return
 
@@ -281,7 +291,7 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
             creator,
             guild=guild_cfg,
             include_links=True,
-            max_total=utils.CV2_TEXT_LIMIT - header_len - 20,
+            max_total=utils.CV2_TEXT_LIMIT - header_len - 100,
         )
         view = AutoDropEggView(self.bot, lines, egg, container, boost_tier=boost_tier)
         send_kwargs: dict = {"view": view}

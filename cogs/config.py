@@ -28,7 +28,14 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     async def guild_setting(self, ctx: discord.Interaction, section: str):
         await ctx.response.defer(ephemeral=True)
 
-        _, myloc = await self.bot.get_section(ctx, f"config/{section}")
+        lines, myloc = await self.bot.get_section(ctx, f"config/{section}")
+        if ctx.guild is None:
+            battle_loc = self.bot.get_lines("battles/battle", lines)
+            await ctx.followup.send(
+                battle_loc.get("guild_only", "This command can only be used in servers."),
+                ephemeral=True,
+            )
+            return None, None
         guild = await self.bot.api.get_guild(ctx.guild.id, ensure=True)
 
         return myloc, guild
@@ -83,6 +90,8 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     @app.checks.has_permissions(manage_guild=True)
     async def allow_ext_lang(self, ctx: discord.Interaction, allow: bool):
         myloc, guild = await self.guild_setting(ctx, "allow-ext-lang")
+        if myloc is None or guild is None:
+            return
 
         cache_key = f"guild_{ctx.guild.id}_allowextlang"
 
@@ -105,6 +114,8 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     @app.checks.has_permissions(manage_guild=True)
     async def server_description(self, ctx: discord.Interaction, desc: str | None):
         myloc, _guild = await self.guild_setting(ctx, "server-description")
+        if myloc is None or _guild is None:
+            return
 
         clean_desc = utils.truncate(desc, 300) or None
         updated = await self.bot.api.update_guild(ctx.guild.id, description=clean_desc)
@@ -143,7 +154,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
                 base_channel = ctx.guild.rules_channel or (ctx.guild.text_channels[0] if ctx.guild.text_channels else None)
 
                 if base_channel is None:
-                    await ctx.followup.send(myloc["missing_guild_perms"], ephemeral=True)
+                    await ctx.followup.send(myloc["missing_invite_perms"], ephemeral=True)
                     return
 
                 try:
@@ -177,6 +188,8 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     @app.checks.has_permissions(manage_guild=True)
     async def log(self, ctx: discord.Interaction, channel: discord.TextChannel | None = None):
         myloc, guild = await self.guild_setting(ctx, "log")
+        if myloc is None or guild is None:
+            return
 
         if channel is None:
             if guild.logch is None:
@@ -191,7 +204,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
             return
 
         perms = channel.permissions_for(ctx.guild.me)
-        if not (perms.view_channel and perms.send_messages and perms.embed_links):
+        if not (perms.view_channel and perms.send_messages and perms.embed_links and perms.attach_files):
             await ctx.followup.send(myloc["missing_perms"], ephemeral=True)
             return
 
@@ -207,6 +220,8 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
 
     async def set_allowed_ratings(self, ctx: discord.Interaction, group: str, safe: bool | None, questionable: bool | None, explicit: bool | None):
         myloc, guild = await self.guild_setting(ctx, "allowed-ratings")
+        if myloc is None or guild is None:
+            return
 
         changes = {
             Rating.SAFE: safe,
@@ -253,6 +268,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     @allowed_ratings.command(name="allowed-ratings_normal", description="allowed-ratings_normal_description")
     @app.rename(safe="allowed-ratings_normal_s", questionable="allowed-ratings_normal_q", explicit="allowed-ratings_normal_e")
     @app.describe(safe="allowed-ratings_normal_s_description", questionable="allowed-ratings_normal_q_description", explicit="allowed-ratings_normal_e_description")
+    @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
     @app.checks.has_permissions(manage_guild=True)
     async def allowed_ratings_normal(self, ctx: discord.Interaction, safe: bool | None, questionable: bool | None, explicit: bool | None):
@@ -261,6 +277,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     @allowed_ratings.command(name="allowed-ratings_nsfw", description="allowed-ratings_nsfw_description")
     @app.rename(safe="allowed-ratings_nsfw_s", questionable="allowed-ratings_nsfw_q", explicit="allowed-ratings_nsfw_e")
     @app.describe(safe="allowed-ratings_nsfw_s_description", questionable="allowed-ratings_nsfw_q_description", explicit="allowed-ratings_nsfw_e_description")
+    @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
     @app.checks.has_permissions(manage_guild=True)
     async def allowed_ratings_nsfw(self, ctx: discord.Interaction, safe: bool | None, questionable: bool | None, explicit: bool | None):
@@ -274,6 +291,8 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     @app.checks.has_permissions(manage_guild=True)
     async def join_button(self, ctx: discord.Interaction, viewable: bool):
         myloc, guild = await self.guild_setting(ctx, "join-button")
+        if myloc is None or guild is None:
+            return
 
         if guild.view_join_button == viewable:
             await ctx.followup.send(myloc["already"], ephemeral=True)
@@ -292,6 +311,8 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     @app.checks.has_permissions(manage_guild=True)
     async def battle_time(self, ctx: discord.Interaction, minutes: app.Range[int, 1, 1000000]):
         myloc, guild = await self.guild_setting(ctx, "battle-time")
+        if myloc is None or guild is None:
+            return
 
         newdelta = timedelta(minutes=minutes)
 
@@ -321,6 +342,8 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
         rating: Rating | None = None,
     ):
         myloc, guild = await self.guild_setting(ctx, "channel-rating")
+        if myloc is None or guild is None:
+            return
 
         if rating is None:
             removed = False
@@ -374,6 +397,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
         channel=app.locale_str("The text channel to post Eggboard Eggs in.", key="eggboard_set_channel_description"),
         threshold=app.locale_str("How many 🥚 reactions a message needs (1-1000).", key="eggboard_set_threshold_description"),
     )
+    @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
     @app.checks.has_permissions(manage_guild=True)
     async def eggboard_set(
@@ -383,6 +407,8 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
         threshold: app.Range[int, 1, 1000] | None = None,
     ):
         myloc, guild = await self.guild_setting(ctx, "eggboard")
+        if myloc is None or guild is None:
+            return
 
         perms = channel.permissions_for(ctx.guild.me)
         if not (perms.view_channel and perms.send_messages and perms.embed_links and perms.attach_files):
@@ -411,10 +437,13 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     )
     @app.rename(count=app.locale_str("count", key="eggboard_threshold_count"))
     @app.describe(count=app.locale_str("Number of 🥚 reactions required (1-1000).", key="eggboard_threshold_count_description"))
+    @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
     @app.checks.has_permissions(manage_guild=True)
     async def eggboard_threshold(self, ctx: discord.Interaction, count: app.Range[int, 1, 1000]):
         myloc, guild = await self.guild_setting(ctx, "eggboard")
+        if myloc is None or guild is None:
+            return
 
         if guild.eggboard_threshold == count:
             await ctx.followup.send(myloc["already"], ephemeral=True)
@@ -432,10 +461,13 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     )
     @app.rename(enabled=app.locale_str("enabled", key="eggboard_secret_enabled"))
     @app.describe(enabled=app.locale_str("Make Eggboard Eggs secret when they reach 2x the reaction threshold.", key="eggboard_secret_enabled_description"))
+    @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
     @app.checks.has_permissions(manage_guild=True)
     async def eggboard_secret(self, ctx: discord.Interaction, enabled: bool):
         myloc, guild = await self.guild_setting(ctx, "eggboard")
+        if myloc is None or guild is None:
+            return
 
         if guild.eggboard_secret_enabled == enabled:
             await ctx.followup.send(myloc["already"], ephemeral=True)
@@ -453,10 +485,13 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
         name=app.locale_str("disable", key="eggboard_disable"),
         description=app.locale_str("Disable the Eggboard in this server.", key="eggboard_disable_description"),
     )
+    @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
     @app.checks.has_permissions(manage_guild=True)
     async def eggboard_disable(self, ctx: discord.Interaction):
         myloc, guild = await self.guild_setting(ctx, "eggboard")
+        if myloc is None or guild is None:
+            return
 
         if guild.eggboard_channel_id is None:
             await ctx.followup.send(myloc["already_disabled"], ephemeral=True)
@@ -473,10 +508,13 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     )
     @app.rename(emoji=app.locale_str("emoji", key="eggboard_emoji_emoji"))
     @app.describe(emoji=app.locale_str("Unicode emoji or custom server emoji. Leave blank to reset to 🥚.", key="eggboard_emoji_emoji_description"))
+    @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
     @app.checks.has_permissions(manage_guild=True)
     async def eggboard_emoji(self, ctx: discord.Interaction, emoji: str | None = None):
         myloc, _ = await self.guild_setting(ctx, "eggboard")
+        if myloc is None:
+            return
         clean = (emoji or "").strip()
 
         if not clean or clean.lower() in ("reset", "default", "🥚"):
@@ -541,6 +579,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
             app.Choice(name="Every 3 hours (Tier 2)", value=3),
         ]
     )
+    @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
     @app.checks.has_permissions(manage_guild=True)
     async def auto_drop_set(
@@ -550,6 +589,8 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
         interval: app.Choice[int],
     ):
         myloc, _ = await self.guild_setting(ctx, "auto_drop")
+        if myloc is None:
+            return
 
         perms = channel.permissions_for(ctx.guild.me)
         if not (perms.view_channel and perms.send_messages and perms.embed_links and perms.attach_files):
@@ -580,10 +621,13 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
         name=app.locale_str("disable", key="auto_drop_disable"),
         description=app.locale_str("Disable Auto-Drop Eggs in this server.", key="auto_drop_disable_description"),
     )
+    @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
     @app.checks.has_permissions(manage_guild=True)
     async def auto_drop_disable(self, ctx: discord.Interaction):
         myloc, _ = await self.guild_setting(ctx, "auto_drop")
+        if myloc is None:
+            return
         await self.bot.api.update_guild(
             ctx.guild.id,
             auto_drop_channel_id=None,

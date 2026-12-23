@@ -181,37 +181,37 @@ class Premium(commands.Cog):
                 )
             return
 
-        collected = bool(payload.get("collected", False))
-        status = payload.get("status") or {}
-
-        lines = utils.resolve_tokens(
-            self.lines_for(dbuser),
-            utils.token_resolvers(self.bot.locales, dbuser.lang or "en"),
-        )
-        myloc = self.bot.get_lines("premium/daily", lines)
-
-        creator = await utils.get_or_fetch_user(self.bot, egg.creator_id)
-        intro = self.build_daily_intro(
-            myloc,
-            status,
-            is_dm=True,
-            freezes_consumed=int(payload.get("freezes_consumed") or 0),
-            is_milestone=bool(payload.get("is_milestone", False)),
-        )
-
-        container, sfile = await utils.get_egg_layout(
-            self.bot,
-            lines,
-            egg,
-            creator,
-            collected,
-            guild=None,
-            include_links=True,
-            title=utils.egg_title(egg, myloc["title"].format(egg_id=egg.id)),
-            intro=intro,
-        )
-
         try:
+            collected = bool(payload.get("collected", False))
+            status = payload.get("status") or {}
+
+            lines = utils.resolve_tokens(
+                self.lines_for(dbuser),
+                utils.token_resolvers(self.bot.locales, dbuser.lang or "en"),
+            )
+            myloc = self.bot.get_lines("premium/daily", lines)
+
+            creator = await utils.get_or_fetch_user(self.bot, egg.creator_id)
+            intro = self.build_daily_intro(
+                myloc,
+                status,
+                is_dm=True,
+                freezes_consumed=int(payload.get("freezes_consumed") or 0),
+                is_milestone=bool(payload.get("is_milestone", False)),
+            )
+
+            container, sfile = await utils.get_egg_layout(
+                self.bot,
+                lines,
+                egg,
+                creator,
+                collected,
+                guild=None,
+                include_links=True,
+                title=utils.egg_title(egg, myloc["title"].format(egg_id=egg.id)),
+                intro=intro,
+            )
+
             await user.send(
                 file=sfile or discord.utils.MISSING,
                 view=views.DailyEggView(
@@ -239,7 +239,7 @@ class Premium(commands.Cog):
                     previous=dm_rollback,
                 )
             return
-        except discord.HTTPException as e:
+        except Exception as e:  # noqa: BLE001
             await utils.log_error(
                 self.bot,
                 f"Daily Egg DM failed for {dbuser.id}: {e} (code {getattr(e, 'code', '?')})",

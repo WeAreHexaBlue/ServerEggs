@@ -43,6 +43,7 @@ LIMITS = {
 }
 
 buckets: dict[tuple[str, str, str], collections.deque] = {}
+_last_prune_at: float = 0.0
 
 def prune(key: tuple[str, str, str], window: int, now: float) -> collections.deque:
     dq = buckets.get(key)
@@ -61,8 +62,12 @@ def prune(key: tuple[str, str, str], window: int, now: float) -> collections.deq
 
 
 def _prune_stale_buckets(now: float) -> None:
+    global _last_prune_at
     if len(buckets) <= 10000:
         return
+    if (now - _last_prune_at) < 30.0 and len(buckets) <= 20000:
+        return
+    _last_prune_at = now
     for key in list(buckets.keys()):
         tier = key[2]
         limits = LIMITS.get(tier)
@@ -75,6 +80,10 @@ def _prune_stale_buckets(now: float) -> None:
             limits["guild"][1],
         )
         prune(key, window, now)
+    if len(buckets) > 20000:
+        excess = len(buckets) - 10000
+        for key in list(buckets.keys())[:excess]:
+            buckets.pop(key, None)
 
 def guild_multiplier_for_tier(tier: int) -> float:
     if tier >= 2:

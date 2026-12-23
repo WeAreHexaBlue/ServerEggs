@@ -116,7 +116,7 @@ def fit_text(description: str | None, *fixed: str, max_total: int = CV2_TEXT_LIM
     if not description:
         return None
 
-    budget = max_total - sum(len(text) for text in fixed) - 2
+    budget = max_total - sum(len(text) for text in fixed) - (len(fixed) * 2) - 4
     if budget <= 0:
         return None
 
@@ -145,21 +145,33 @@ def build_link_preview_items(
     preview_lines: list[str] = []
 
     raw_title = (preview.title if preview and preview.title else None) or attach.normalize_host(url) or url
+    if len(raw_title) > 200:
+        raw_title = f"{raw_title[:199]}…"
     author = " ".join(preview.author_name.split()).strip() if preview and preview.author_name else None
     if author == "@":
         author = None
+    if author and len(author) > 80:
+        author = f"{author[:79]}…"
     author_needle = author.lstrip("@").lower() if author else ""
     include_author = bool(author and author_needle and author_needle not in raw_title.lower())
 
     meta_parts: list[str] = []
     if preview and preview.site_name:
-        meta_parts.append(f"**{discord.utils.escape_markdown(preview.site_name)}**")
+        site_name = " ".join(preview.site_name.split()).strip()
+        if len(site_name) > 80:
+            site_name = f"{site_name[:79]}…"
+        if site_name:
+            meta_parts.append(f"**{discord.utils.escape_markdown(site_name)}**")
     if include_author and author:
         meta_parts.append(discord.utils.escape_markdown(author))
     if meta_parts:
         preview_lines.append(f"-# {' · '.join(meta_parts)}")
 
-    title_link = f"**[{escape_markdown_link_label(raw_title)}]({escape_markdown_link_url(url)})**"
+    safe_url = escape_markdown_link_url(url)
+    if len(safe_url) <= 300:
+        title_link = f"**[{escape_markdown_link_label(raw_title)}]({safe_url})**"
+    else:
+        title_link = f"**{escape_markdown_link_label(raw_title)}**"
     preview_lines.append(title_link)
 
     if preview and preview.description:
@@ -170,6 +182,8 @@ def build_link_preview_items(
             preview_lines.append(f"-# {discord.utils.escape_markdown(desc)}")
 
     text = "\n".join(preview_lines)
+    if len(text) > 600:
+        text = f"{text[:599]}…"
     items: list[discord.ui.Item] = [
         discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small)
     ]
@@ -286,7 +300,14 @@ def egg_link_buttons(
     buttons: list[discord.ui.Button] = []
 
     origin_invite = egg.origin_invite if egg.origin_id else None
-    if origin_invite is not None and (guild.view_join_button if guild else True):
+    if (
+        origin_invite is not None
+        and len(origin_invite) <= 512
+        and origin_invite.startswith(
+            ("https://discord.gg/", "https://discord.com/invite/", "https://discordapp.com/invite/")
+        )
+        and (guild.view_join_button if guild else True)
+    ):
         buttons.append(
             discord.ui.Button(
                 label=myloc["button"]["origin"],

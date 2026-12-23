@@ -5,7 +5,6 @@ from discord import app_commands as app
 from discord.ext import commands
 
 import utils
-from main import VERSION
 
 
 class Misc(commands.Cog):
@@ -53,7 +52,7 @@ class Misc(commands.Cog):
             e.add_field(name=myloc["how"], value=myloc["how_desc"], inline=False)
             e.add_field(name=myloc["donate"], value=myloc["donate_desc"], inline=False)
             e.add_field(name=myloc["credits"], value=await utils.render_credits(self.bot, myloc["credits_roles"], self.bot.locales), inline=False)
-            e.add_field(name=myloc["versions"], value=myloc["versions_desc"].format(ver_eggs=VERSION, ver_dpy=discord.__version__, ver_py=".".join(map(str, sys.version_info[:3]))), inline=False)
+            e.add_field(name=myloc["versions"], value=myloc["versions_desc"].format(ver_eggs=utils.VERSION, ver_dpy=discord.__version__, ver_py=".".join(map(str, sys.version_info[:3]))), inline=False)
 
         utils.brand_embed(e, lines)
 
@@ -63,6 +62,7 @@ class Misc(commands.Cog):
     @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @utils.ratelimit("read")
     async def donate(self, ctx: discord.Interaction):
+        await ctx.response.defer()
         lines, myloc = await self.bot.get_section(ctx, "misc/donate")
 
         is_supporter = await utils.is_ctx_supporter(ctx)
@@ -78,12 +78,13 @@ class Misc(commands.Cog):
         e.add_field(name=myloc["kofi"], value=myloc["kofi_desc"], inline=False)
         utils.brand_embed(e, lines)
 
-        await ctx.response.send_message(embed=e)
+        await ctx.followup.send(embed=e)
 
     @app.command(name="contribute", description="contribute_description")
     @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @utils.ratelimit("read")
     async def contribute(self, ctx: discord.Interaction):
+        await ctx.response.defer()
         lines, myloc = await self.bot.get_section(ctx, "misc/contribute")
     
         e = discord.Embed(title=myloc["title"], color=discord.Color.blurple(), description=myloc["desc"])
@@ -91,7 +92,7 @@ class Misc(commands.Cog):
         e.add_field(name=myloc["trans"], value=myloc["trans_desc"], inline=False)
         utils.brand_embed(e, lines)
 
-        await ctx.response.send_message(embed=e)
+        await ctx.followup.send(embed=e)
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(Misc(bot))

@@ -575,6 +575,13 @@ class EggDraftView(discord.ui.LayoutView):
 
     async def on_clear_file(self, ctx: discord.Interaction):
         self.draft.file = None
+        if (
+            self.draft.link is None
+            and not self.draft.clear_attachment
+            and self.draft.existing is not None
+            and self.draft.existing.attach_link
+        ):
+            self.draft.link = self.draft.existing.attach_link
         create_edit_loc = self.bot.get_lines("eggs/create_edit", self.lines)
         err = validate_draft(self.bot, self.draft, create_edit_loc)
         view = EggDraftView(self.bot, self.lines, self.draft, error=err, can_submit=(err is None))
@@ -698,12 +705,17 @@ class EggVoteButton(
         confirm_msg = send_loc[confirm_key].format(egg_id=self.egg_id, score=vote_score)
 
         parent_view = getattr(self, "view", None)
-        if isinstance(parent_view, GetEgg):
+        if isinstance(parent_view, GetEgg) or (
+            hasattr(parent_view, "egg")
+            and hasattr(parent_view, "collected")
+            and hasattr(parent_view, "send_loc")
+        ):
             _sync_egg_stats(parent_view.egg, updated_egg, vote_score)
             stats_item = parent_view.find_item(utils.EGG_STATS_COMPONENT_ID)
             if isinstance(stats_item, discord.ui.TextDisplay):
+                stats_loc = getattr(parent_view, "myloc", None) or parent_view.send_loc
                 stats_item.content = utils.egg_stats_block(
-                    parent_view.myloc,
+                    stats_loc,
                     updated_egg,
                     collected=parent_view.collected,
                 )
@@ -1000,24 +1012,39 @@ class AutoDropCollectButton(
                     claimer_name = discord.utils.escape_markdown(claimer.display_name)
 
         try:
+            guild_cfg = await ctx.client.api.get_guild(ctx.guild.id)
+            guild_lang = guild_cfg.lang if guild_cfg else "en"
+        except ApiError:
+            guild_lang = "en"
+        guild_locale = utils.pick_locale(ctx.client.locales, guild_lang)
+        guild_lines = utils.resolve_tokens(
+            guild_locale["lines"],
+            utils.token_resolvers(ctx.client.locales, guild_lang),
+        )
+        guild_boost_loc = ctx.client.get_lines("boost", guild_lines)
+
+        try:
             rebuilt = discord.ui.LayoutView.from_message(ctx.message, timeout=None)
             _restore_media_gallery_attachments(rebuilt, ctx.message)
             target_id = f"seggs:autodrop:claim:{self.egg_id}"
+            already_disabled = False
             for child in rebuilt.walk_children():
                 if isinstance(child, discord.ui.Button) and child.custom_id == target_id:
+                    already_disabled = bool(child.disabled)
                     child.disabled = True
                     child.style = discord.ButtonStyle.secondary
                     child.emoji = "✅"
-                    child.label = boost_loc["auto_drop_claimed_btn"]
+                    child.label = guild_boost_loc["auto_drop_claimed_btn"]
             header = rebuilt.find_item(utils.AUTO_DROP_HEADER_COMPONENT_ID)
             if (
                 isinstance(header, discord.ui.TextDisplay)
                 and claimer_name
-                and boost_loc["auto_drop_claimed_marker"] not in header.content
+                and not already_disabled
+                and guild_boost_loc["auto_drop_claimed_marker"] not in header.content
             ):
                 header.content = (
                     f"{header.content} · "
-                    f"{boost_loc['auto_drop_claimed_by'].format(user=claimer_name)}"
+                    f"{guild_boost_loc['auto_drop_claimed_by'].format(user=claimer_name)}"
                 )
             await ctx.message.edit(view=rebuilt)
         except discord.HTTPException:

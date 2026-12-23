@@ -1,3 +1,7 @@
+from importlib import metadata as importlib_metadata
+from pathlib import Path
+import tomllib
+
 import aiohttp
 import discord
 from discord import app_commands as app
@@ -6,6 +10,24 @@ from discord.ext import commands
 from schema import Rating, default_ratings
 
 from . import sku
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def get_version() -> str:
+    try:
+        return importlib_metadata.version("seggs")
+    except importlib_metadata.PackageNotFoundError:
+        pass
+
+    try:
+        with open(BASE_DIR / "pyproject.toml", "rb") as f:
+            return tomllib.load(f)["project"]["version"]
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        return "unknown"
+
+
+VERSION = get_version()
 
 RATING_CHOICES = [
     app.Choice(name=app.locale_str("rating_safe"), value=Rating.SAFE),
@@ -152,6 +174,8 @@ async def beg(myloc: dict, ctx: discord.Interaction, creator_egg_count: int):
         return
 
     try:
-        await ctx.user.send(myloc["beg"].format(user=ctx.user.display_name))
+        await ctx.user.send(
+            myloc["beg"].format(user=discord.utils.escape_markdown(ctx.user.display_name))
+        )
     except discord.HTTPException:
         pass

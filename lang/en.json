@@ -316,7 +316,7 @@
                 "id_rating_not_allowed": "**Egg #{egg_id}** was found, but its **rating** isn't allowed in this channel.",
                 "secret": "**Egg #{egg_id}** is secret!\nYou can only find it randomly...",
                 "filtered": "**Egg #{egg_id}** exists, but **{guild}**'s moderators have decided to **block it** from showing up here.\nTry again **somewhere else**, like a **different server** or **my DMs**.",
-                "lang_not_allowed": "**Egg #{egg_id}** exists, but it's not in **English**, which is the **only language allowed** by **this server**.",
+                "lang_not_allowed": "**Egg #{egg_id}** exists, but it's not in a language allowed by **this server**.",
                 "rating_not_allowed": "You may not search for **Egg**s with this **content rating** in this channel.",
                 "no_egg": "Could not find any **Egg**s.",
                 "eggn": "Egg #{egg_id}",

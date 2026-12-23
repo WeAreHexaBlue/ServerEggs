@@ -287,32 +287,32 @@ class Eggs(commands.Cog):
             await ctx.response.defer()
             return
 
+        myloc = self.bot.get_lines("eggs/create_edit", lines)
+        modal_loc = self.bot.get_lines("eggs/modal", lines)
+        is_edit = draft.egg_id is not None
+
+        err = views.validate_draft(self.bot, draft, myloc)
+        if err:
+            view = views.EggDraftView(self.bot, lines, draft, error=err, can_submit=False)
+            await ctx.response.edit_message(view=view)
+            return
+
+        if is_edit:
+            diff = build_edit_payload_diff(draft)
+            if diff is None:
+                view = views.EggDraftView(
+                    self.bot, lines, draft, error=myloc["empty_edit"], can_submit=True
+                )
+                await ctx.response.edit_message(view=view)
+                return
+        else:
+            diff = None
+
         if not await utils.ensure_not_ratelimited(ctx, "create"):
             return
 
         draft.submitting = True
         try:
-            myloc = self.bot.get_lines("eggs/create_edit", lines)
-            modal_loc = self.bot.get_lines("eggs/modal", lines)
-            is_edit = draft.egg_id is not None
-
-            err = views.validate_draft(self.bot, draft, myloc)
-            if err:
-                view = views.EggDraftView(self.bot, lines, draft, error=err, can_submit=False)
-                await ctx.response.edit_message(view=view)
-                return
-
-            if is_edit:
-                diff = build_edit_payload_diff(draft)
-                if diff is None:
-                    view = views.EggDraftView(
-                        self.bot, lines, draft, error=myloc["empty_edit"], can_submit=True
-                    )
-                    await ctx.response.edit_message(view=view)
-                    return
-            else:
-                diff = None
-
             await ctx.response.edit_message(attachments=[], view=views.text_view(myloc["processing"]))
 
             guild_id = ctx.guild.id if ctx.guild else None

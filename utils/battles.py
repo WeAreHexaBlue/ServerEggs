@@ -233,4 +233,7 @@ async def finalize_due_battles(bot: commands.Bot):
         await log.log_error(bot, f"More than {FINALIZE_BATCH_LIMIT} battles due; finalized first {FINALIZE_BATCH_LIMIT}, remainder next tick.")
 
     for battle in finalized:
-        await finalize_battle_message(bot, battle)
+        try:
+            await finalize_battle_message(bot, battle)
+        except Exception as err:  # noqa: BLE001
+            await log.log_error(bot, f"Failed to finalize battle {battle.id}: {err}")

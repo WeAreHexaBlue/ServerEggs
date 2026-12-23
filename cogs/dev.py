@@ -44,6 +44,8 @@ class Dev(commands.GroupCog):
                     found = await self.bot.api.search_guilds(query)
                     if found:
                         dbguild = await self.bot.api.get_guild(found[0].id, with_counts=True)
+                        if dbguild is not None:
+                            guild = self.bot.get_guild(dbguild.id)
 
             if guild is None and dbguild is None:
                 await ctx.followup.send(content=f"No guild found for `{query}`.")
@@ -84,7 +86,7 @@ class Dev(commands.GroupCog):
     async def reload_locales(self, ctx: discord.Interaction):
         await ctx.response.defer()
 
-        self.bot.locales, warnings = await asyncio.to_thread(utils.load_locales, "./lang")
+        self.bot.locales, warnings = await asyncio.to_thread(utils.load_locales, str(utils.BASE_DIR / "lang"))
         for warning in warnings:
             await utils.log_long(self.bot, warning)
 

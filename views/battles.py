@@ -146,6 +146,7 @@ class BattleStealButton(
         if not await utils.ensure_not_ratelimited(ctx, "interact"):
             return
 
+        await ctx.response.defer(ephemeral=True)
         _, myloc = await ctx.client.get_section(ctx, "battles/battle")
 
         try:
@@ -166,7 +167,7 @@ class BattleStealButton(
                 msg = myloc["steal_unavailable"]
             else:
                 msg = err.message
-            await ctx.response.send_message(msg, ephemeral=True)
+            await ctx.followup.send(msg, ephemeral=True)
             return
 
         locale = utils.pick_locale(ctx.client.locales, updated_battle.guild_lang)
@@ -220,19 +221,13 @@ class BattleStealButton(
             steal_note=steal_note,
         )
 
-        edited = False
-        try:
-            await ctx.response.edit_message(view=result_view)
-            edited = True
-        except discord.DiscordException:
-            pass
+        if ctx.message is not None:
+            try:
+                await ctx.message.edit(view=result_view)
+            except discord.DiscordException:
+                pass
 
-        if edited:
-            await ctx.followup.send(winner_confirm, ephemeral=True)
-        elif not ctx.response.is_done():
-            await ctx.response.send_message(winner_confirm, ephemeral=True)
-        else:
-            await ctx.followup.send(winner_confirm, ephemeral=True)
+        await ctx.followup.send(winner_confirm, ephemeral=True)
 
 
 class BattleRematchButton(
@@ -367,8 +362,16 @@ class BattleView(discord.ui.LayoutView):
         self.add_item(sides[0]["container"])
         self.add_item(sides[1]["container"])
 
-        self.vote_a_button = BattleVoteButton(battle.id, 0, self.myloc["vote"].format(side="A"))
-        self.vote_b_button = BattleVoteButton(battle.id, 1, self.myloc["vote"].format(side="B"))
+        votes_a = int(getattr(battle, "votes_a", 0) or 0)
+        votes_b = int(getattr(battle, "votes_b", 0) or 0)
+        label_a = self.myloc["vote"].format(side="A")
+        label_b = self.myloc["vote"].format(side="B")
+        if votes_a > 0 or votes_b > 0:
+            label_a = f"{label_a} ({votes_a})"
+            label_b = f"{label_b} ({votes_b})"
+
+        self.vote_a_button = BattleVoteButton(battle.id, 0, label_a)
+        self.vote_b_button = BattleVoteButton(battle.id, 1, label_b)
 
         self.add_item(discord.ui.ActionRow(self.vote_a_button, self.vote_b_button))
 

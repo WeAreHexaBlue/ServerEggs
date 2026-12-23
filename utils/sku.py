@@ -53,7 +53,7 @@ async def is_ctx_supporter(ctx: discord.Interaction) -> bool:
 
     for entitlement in ctx.entitlements:
         if entitlement.sku_id == USER_SUPPORTER_SKU_ID and not entitlement.deleted and not entitlement.is_expired():
-            if _supporter_cache_ids is not None:
+            if _supporter_cache_ids is not None and (time.monotonic() - _supporter_cache_at) < SUPPORTER_CACHE_TTL:
                 _supporter_cache_ids.add(ctx.user.id)
             return True
 

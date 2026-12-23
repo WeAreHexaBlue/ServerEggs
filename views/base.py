@@ -190,14 +190,21 @@ class LangModal(EggSelectModal):
 
     def build_options(self):
         current = self.egg.lang
+        codes = sorted(self.bot.locales)
+        selected_code = next(
+            (c for c in codes if c == current),
+            next((c for c in codes if utils.lang_base(c) == current), None),
+        )
+        if selected_code and selected_code in codes[25:]:
+            codes = [selected_code] + [c for c in codes if c != selected_code]
         return [
             discord.SelectOption(
-                label=data.get("language_name", code),
+                label=self.bot.locales[code].get("language_name", code),
                 value=code,
-                default=(code == current),
+                default=(code == selected_code),
             )
-            for code, data in sorted(self.bot.locales.items())
-        ][:25]
+            for code in codes[:25]
+        ]
 
     def parse(self, raw: str):
         if raw not in self.bot.locales:

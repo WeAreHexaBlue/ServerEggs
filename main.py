@@ -1,10 +1,7 @@
 import asyncio
 import datetime
 import os
-import tomllib
 import traceback
-from importlib import metadata as importlib_metadata
-from pathlib import Path
 
 import aiohttp
 import discord
@@ -19,21 +16,7 @@ from schema import Achievement, EmbedHost, Presence, SeasonalEvent
 
 dotenv.load_dotenv()
 
-
-def get_version() -> str:
-    try:
-        return importlib_metadata.version("seggs")
-    except importlib_metadata.PackageNotFoundError:
-        pass
-
-    try:
-        with open(Path(__file__).with_name("pyproject.toml"), "rb") as f:
-            return tomllib.load(f)["project"]["version"]
-    except (OSError, KeyError, tomllib.TOMLDecodeError):
-        return "unknown"
-
-
-VERSION = get_version()
+VERSION = utils.VERSION
 
 
 class ServerEggs(commands.Bot):
@@ -64,12 +47,13 @@ class ServerEggs(commands.Bot):
 
         self.add_dynamic_items(*views.PERSISTENT_DYNAMIC_ITEMS)
 
-        self.locales, warnings = await asyncio.to_thread(utils.load_locales, "./lang")
+        self.locales, warnings = await asyncio.to_thread(utils.load_locales, str(utils.BASE_DIR / "lang"))
         self.locale_warnings = warnings
 
         await self.tree.set_translator(utils.UITranslator(self))
 
-        for file in os.listdir("./cogs"):
+        cogs_dir = utils.BASE_DIR / "cogs"
+        for file in os.listdir(cogs_dir):
             if file.endswith(".py") and not file.startswith("__"):
                 await self.load_extension(f"cogs.{file[:-3]}")
         await self.load_extension("jishaku")
@@ -105,7 +89,7 @@ class ServerEggs(commands.Bot):
         except Exception as e:  # noqa: BLE001
             print(f"log: failed to load initial guild boost tiers: {e}")
 
-        asyncio.create_task(self._resume_scans(), name="csam-scan-resume")
+        self._resume_scans_task = asyncio.create_task(self._resume_scans(), name="csam-scan-resume")
 
     async def _resume_scans(self):
         try:

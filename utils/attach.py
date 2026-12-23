@@ -3,11 +3,13 @@ import mimetypes
 from urllib.parse import urlparse
 
 import aiohttp
+from cachetools import TTLCache
 import discord
 
 from . import api, log
 
 UPLOAD_LIMIT = 20 * 1024 * 1024
+_failed_preview_cache: TTLCache[int, bool] = TTLCache(500, ttl=300)
 
 _EXT_KINDS = {
     "gif": "image",
@@ -54,38 +56,46 @@ async def get_media(egg, bot):
         item = discord.MediaGalleryItem(media=f"attachment://{egg.media_filename}")
         return item, discord.File(io.BytesIO(raw), filename=egg.media_filename), None
 
-    if getattr(egg, "attach_link", None) and egg.attach_link.startswith(("http://", "https://")):
-        if get_content_type(egg.attach_link) in ("image", "video"):
-            return discord.MediaGalleryItem(media=egg.attach_link), None, None
+    link = getattr(egg, "attach_link", None)
+    if link and link.lower().startswith(("http://", "https://")):
+        if get_content_type(link) in ("image", "video"):
+            return discord.MediaGalleryItem(media=link), None, None
 
         existing_preview = getattr(egg, "embed_preview", None)
-        if (existing_preview is None or getattr(existing_preview, "failed", False)) and getattr(
-            bot, "api", None
-        ) is not None:
+        if (
+            (existing_preview is None or getattr(existing_preview, "failed", False))
+            and getattr(bot, "api", None) is not None
+            and egg.id not in _failed_preview_cache
+        ):
             try:
                 refreshed = await bot.api.fetch_egg_preview(egg.id)
                 egg.embed_preview = refreshed.embed_preview
+                if refreshed.embed_preview is None or getattr(refreshed.embed_preview, "failed", False):
+                    _failed_preview_cache[egg.id] = True
             except (api.ApiError, aiohttp.ClientError, TimeoutError):
-                pass
+                _failed_preview_cache[egg.id] = True
 
         preview = getattr(egg, "embed_preview", None)
         media_url = (preview.direct_media_url or preview.thumbnail_url) if preview else None
         media = (
             discord.MediaGalleryItem(media=media_url)
-            if media_url and media_url.startswith(("http://", "https://"))
+            if media_url and media_url.lower().startswith(("http://", "https://"))
             else None
         )
-        return media, None, (egg.attach_link, preview)
+        return media, None, (link, preview)
 
     return None, None, None
 
 
 def normalize_host(value: str) -> str:
     value = value.strip().lower()
+    if not value:
+        return ""
 
-    if "//" in value:
-        value = urlparse(value).netloc
-    else:
-        value = value.split("/")[0]
+    candidate = value if "://" in value else f"https://{value.lstrip('/')}"
+    try:
+        hostname = urlparse(candidate).hostname or ""
+    except ValueError:
+        return ""
 
-    return value.split(":")[0].strip(".").removeprefix("www.")
+    return hostname.strip(".").removeprefix("www.")

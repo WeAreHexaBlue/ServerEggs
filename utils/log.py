@@ -19,10 +19,17 @@ async def log_error(bot: commands.Bot | None, message: str) -> None:
 
     logch = bot.get_channel(logch_id)
     if logch is None:
-        return
+        try:
+            logch = await bot.fetch_channel(logch_id)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            return
+
+    content = f"⚠️ {message}"
+    if len(content) > 1950:
+        content = content[:1949] + "…"
 
     try:
-        await logch.send(f"⚠️ {message}")
+        await logch.send(content)
     except discord.HTTPException:
         pass
 

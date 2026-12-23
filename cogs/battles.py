@@ -104,7 +104,7 @@ class Battles(commands.Cog):
             try:
                 message = await ctx.channel.send(files=files, view=battle_view)
             except (discord.Forbidden, discord.HTTPException):
-                message = await ctx.followup.send(files=files, view=battle_view)
+                return False
         else:
             message = await ctx.followup.send(files=files, view=battle_view)
 
@@ -113,6 +113,7 @@ class Battles(commands.Cog):
             channel_id=ctx.channel.id,
             message_id=message.id,
         )
+        return True
 
     @app.command(name="battle", description="battle_description")
     @app.rename(a="battle_a", b="battle_b", tag="battle_tag")
@@ -199,7 +200,7 @@ class Battles(commands.Cog):
 
         if ctx.guild is not None and ctx.channel is not None:
             perms = ctx.channel.permissions_for(ctx.guild.me)
-            if not (perms.view_channel and perms.send_messages):
+            if not (perms.view_channel and perms.send_messages and perms.embed_links and perms.attach_files):
                 await ctx.followup.send(myloc["send_failed"], ephemeral=True)
                 return
 
@@ -287,7 +288,7 @@ class Battles(commands.Cog):
 
         if ctx.guild is not None and ctx.channel is not None:
             perms = ctx.channel.permissions_for(ctx.guild.me)
-            if not (perms.view_channel and perms.send_messages):
+            if not (perms.view_channel and perms.send_messages and perms.embed_links and perms.attach_files):
                 await ctx.followup.send(myloc["send_failed"], ephemeral=True)
                 return
 
@@ -334,16 +335,19 @@ class Battles(commands.Cog):
                 await self._send_api_error(ctx, lines, myloc, err, egg_id=chosen_id, ephemeral=True)
                 return
 
-            challenge_view.done = True
-            challenge_view.stop()
-
-            await self.start_battle(
+            sent = await self.start_battle(
                 ctx,
                 battle,
                 user_a_id=challenger.id,
                 user_b_id=challenged.id,
                 channel_send=True,
             )
+            if not sent:
+                await ctx.followup.send(myloc["send_failed"], ephemeral=True)
+                return
+
+            challenge_view.done = True
+            challenge_view.stop()
 
             accepted_text = myloc["accepted"].format(challenged.display_name)
             if prompt is not None:

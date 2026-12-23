@@ -1,4 +1,5 @@
 import asyncio
+import re
 from contextlib import asynccontextmanager
 
 import discord
@@ -11,6 +12,7 @@ from schema import Egg, Guild, Rating, UploadedFile
 from utils.api import ApiError
 
 EGG_EMOJI = "🥚"
+_CUSTOM_EMOJI_ID_RE = re.compile(r"^<a?:[A-Za-z0-9_]{2,32}:(\d+)>$")
 EXPECTED_SKIP_CODES = frozenset(
     {
         "eggboard_disabled",
@@ -72,12 +74,19 @@ class Eggboard(commands.Cog):
             return guild_cfg.effective_eggboard_emoji
         return EGG_EMOJI
 
+    @staticmethod
+    def _emoji_matches(reaction_emoji, target_emoji: str) -> bool:
+        custom_match = _CUSTOM_EMOJI_ID_RE.match(target_emoji)
+        if custom_match:
+            return getattr(reaction_emoji, "id", None) == int(custom_match.group(1))
+        return str(reaction_emoji) == target_emoji
+
     async def _count_valid_egg_reactors(self, message: discord.Message, target_emoji: str = EGG_EMOJI) -> int | None:
         author_id = getattr(message.author, "id", None)
         count = 0
 
         for reaction in getattr(message, "reactions", ()) or ():
-            if str(reaction.emoji) != target_emoji:
+            if not self._emoji_matches(reaction.emoji, target_emoji):
                 continue
             try:
                 async for user in reaction.users(limit=None):
@@ -185,7 +194,7 @@ class Eggboard(commands.Cog):
             author,
             guild=guild_cfg,
             include_links=True,
-            max_total=utils.CV2_TEXT_LIMIT - header_len - 20,
+            max_total=utils.CV2_TEXT_LIMIT - header_len - 30,
         )
         jump_url = f"https://discord.com/channels/{discord_guild.id}/{source_channel_id}/{source_message_id}"
         board_view = views.EggboardView(
@@ -241,7 +250,7 @@ class Eggboard(commands.Cog):
         if not guild_cfg or not guild_cfg.eggboard_channel_id:
             return
         target_emoji = self._target_emoji(guild_cfg)
-        if str(payload.emoji) != target_emoji:
+        if not self._emoji_matches(payload.emoji, target_emoji):
             return
         if await self._is_bot_reactor(payload):
             return
@@ -253,7 +262,7 @@ class Eggboard(commands.Cog):
             if not guild_cfg or not guild_cfg.eggboard_channel_id:
                 return
             target_emoji = self._target_emoji(guild_cfg)
-            if str(payload.emoji) != target_emoji:
+            if not self._emoji_matches(payload.emoji, target_emoji):
                 return
             if payload.channel_id == guild_cfg.eggboard_channel_id:
                 return
@@ -505,7 +514,7 @@ class Eggboard(commands.Cog):
         if not payload.guild_id:
             return
         guild_cfg = await self._get_guild_config(payload.guild_id)
-        if not guild_cfg or str(payload.emoji) != self._target_emoji(guild_cfg):
+        if not guild_cfg or not self._emoji_matches(payload.emoji, self._target_emoji(guild_cfg)):
             return
         await self._handle_reaction_clear(payload.guild_id, payload.channel_id, payload.message_id)
 
