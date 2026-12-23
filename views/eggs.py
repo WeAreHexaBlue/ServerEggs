@@ -1,5 +1,5 @@
 import collections
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import re
 
 import discord
@@ -13,6 +13,43 @@ from .base import LoopView, action_button, text_view
 
 
 SERVER_DEFAULT_VALUE = "server_default"
+MAX_EGG_TAGS = 3
+MAX_TAG_LENGTH = 24
+_VALID_TAG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,23}$")
+
+
+def normalize_tag(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    cleaned = raw.strip().lstrip("#").lower()
+    cleaned = re.sub(r"[\s_]+", "-", cleaned)
+    cleaned = re.sub(r"[^a-z0-9-]", "", cleaned)
+    cleaned = re.sub(r"-+", "-", cleaned).strip("-")
+    if not cleaned or len(cleaned) > MAX_TAG_LENGTH:
+        return None
+    return cleaned if _VALID_TAG_RE.match(cleaned) else None
+
+
+def parse_and_validate_tags(raw: str | None) -> tuple[list[str], str | None]:
+    if raw is None or not raw.strip():
+        return [], None
+    tokens = [tok.strip() for tok in re.split(r"[\s,]+", raw) if tok.strip()]
+    out: list[str] = []
+    seen: set[str] = set()
+    for token in tokens:
+        norm = normalize_tag(token)
+        if norm is None:
+            return (
+                [],
+                f'Invalid tag "{token}". Use lowercase letters, numbers, and hyphens (max {MAX_TAG_LENGTH} chars).',
+            )
+        if norm in seen:
+            continue
+        seen.add(norm)
+        out.append(norm)
+    if len(out) > MAX_EGG_TAGS:
+        return [], f"An Egg can have at most {MAX_EGG_TAGS} tags."
+    return out, None
 
 
 def clip_modal(text: str | None, limit: int) -> str | None:
@@ -34,6 +71,8 @@ class EggDraft:
     secret: bool = False
     credit: str | None = None
     lang: str | None = None
+    tags: list[str] = field(default_factory=list)
+    tags_raw: str | None = None
     clear_attachment: bool = False
     server_default_label: str = "Server Default"
     submitting: bool = False
@@ -122,6 +161,11 @@ def validate_draft(bot: commands.Bot, draft: EggDraft, create_edit_loc: dict) ->
     locales = getattr(bot, "locales", {}) or {}
     if draft.lang is not None and draft.lang not in locales:
         return create_edit_loc["bad_lang"]
+
+    if draft.tags_raw is not None:
+        _, tag_err = parse_and_validate_tags(draft.tags_raw)
+        if tag_err:
+            return tag_err
 
     return None
 
@@ -325,6 +369,14 @@ class EggStep2Modal(discord.ui.Modal):
             min_values=1,
             max_values=1,
         )
+        default_tags = draft.tags_raw if draft.tags_raw is not None else (", ".join(draft.tags) or None)
+        self.tags_input = discord.ui.TextInput(
+            style=discord.TextStyle.short,
+            placeholder=clip_modal(self.myloc["tags_placeholder"], 100),
+            default=default_tags,
+            required=False,
+            max_length=120,
+        )
 
         self.add_item(
             discord.ui.Label(
@@ -338,6 +390,13 @@ class EggStep2Modal(discord.ui.Modal):
                 text=clip_modal(self.myloc["lang"], 45) or "Language",
                 description=clip_modal(self.myloc["lang_desc"], 100),
                 component=self.lang_select,
+            )
+        )
+        self.add_item(
+            discord.ui.Label(
+                text=clip_modal(self.myloc["tags"], 45) or "Tags",
+                description=clip_modal(self.myloc["tags_desc"], 100),
+                component=self.tags_input,
             )
         )
 
@@ -371,6 +430,14 @@ class EggStep2Modal(discord.ui.Modal):
             self.lang_select.values[0] if self.lang_select.values else SERVER_DEFAULT_VALUE
         )
         self.draft.lang = None if lang_raw in ("", SERVER_DEFAULT_VALUE) else lang_raw
+
+        raw_tags = (self.tags_input.value or "").strip()
+        parsed_tags, tag_err = parse_and_validate_tags(raw_tags)
+        if tag_err:
+            self.draft.tags_raw = raw_tags
+        else:
+            self.draft.tags = parsed_tags
+            self.draft.tags_raw = None
 
         if self.remove_checkbox is not None:
             if self.remove_checkbox.value:
@@ -447,6 +514,12 @@ class EggDraftView(discord.ui.LayoutView):
         credit_val = clip_modal(draft.credit, 150) if draft.credit else self.myloc["draft_none"]
         secret_val = self.myloc["yes"] if draft.secret else self.myloc["no"]
         rating_val = _rating_label(self.myloc, draft.rating)
+        if draft.tags:
+            tags_val = " ".join(f"`#{t}`" for t in draft.tags)
+        elif draft.tags_raw:
+            tags_val = clip_modal(draft.tags_raw, 120) or self.myloc["draft_none"]
+        else:
+            tags_val = self.myloc["draft_none"]
 
         summary_lines = [
             f"* **{self.myloc['draft_text']}**: {text_val}",
@@ -455,6 +528,7 @@ class EggDraftView(discord.ui.LayoutView):
             f"* **{self.myloc['draft_secret']}**: {secret_val}",
             f"* **{self.myloc['draft_credit']}**: {credit_val}",
             f"* **{self.myloc['draft_lang']}**: {lang_val}",
+            f"* **{self.myloc['draft_tags']}**: {tags_val}",
         ]
 
         container = discord.ui.Container(accent_color=utils.get_egg_color(draft))

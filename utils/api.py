@@ -691,13 +691,18 @@ class ApiClient:
 
     async def search_eggs(
         self,
-        query: str,
+        query: str = "",
         *,
+        tag: str | None = None,
         guild_id: int | None = None,
         is_nsfw: bool = False,
         limit: int = 200,
     ) -> list[Egg]:
-        params: dict[str, str] = {"q": query, "limit": str(limit)}
+        params: dict[str, str] = {"limit": str(limit)}
+        if query:
+            params["q"] = query
+        if tag and tag.strip():
+            params["tag"] = tag.strip()
         if guild_id is not None:
             params["guild_id"] = str(guild_id)
         if is_nsfw:

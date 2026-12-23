@@ -99,29 +99,39 @@ class Eggstras(commands.Cog):
         await self.egg_loop(ctx, "created", check, rating, secret)
 
     @app.command(name="search", description="search_description")
-    @app.rename(text="search_text")
-    @app.describe(text="search_text_description")
+    @app.rename(text="search_text", tags="search_tags")
+    @app.describe(text="search_text_description", tags="search_tags_description")
     @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
-    async def search(self, ctx: discord.Interaction, text: str):
+    async def search(self, ctx: discord.Interaction, text: str | None = None, tags: str | None = None):
         if not await utils.ensure_not_ratelimited(ctx, "search"):
+            return
+
+        query = (text or "").strip()
+        tag_query = (tags or "").strip()
+        lines, myloc = await self.bot.get_section(ctx, "eggstras/search")
+
+        if not query and not tag_query:
+            await ctx.response.send_message(myloc["no_query"], ephemeral=True)
             return
 
         await ctx.response.defer()
 
-        lines, myloc = await self.bot.get_section(ctx, "eggstras/search")
-
-        query = text.strip()
-        if not query:
-            await ctx.followup.send(myloc["empty"].format(query=text))
-            return
-
         guild_id = ctx.guild.id if ctx.guild else None
         is_nsfw = utils.channel_is_nsfw(ctx.channel)
 
-        eggs = await self.bot.api.search_eggs(query, guild_id=guild_id, is_nsfw=is_nsfw)
+        eggs = await self.bot.api.search_eggs(
+            query,
+            tag=tag_query or None,
+            guild_id=guild_id,
+            is_nsfw=is_nsfw,
+        )
 
         if not eggs:
-            await ctx.followup.send(myloc["empty"].format(query=query))
+            raw_display = " · ".join(
+                part for part in (query, f"tags: {tag_query}" if tag_query else "") if part
+            )
+            display_query = discord.utils.escape_markdown(raw_display)
+            await ctx.followup.send(myloc["empty"].format(query=display_query))
             return
 
         guild = await self.bot.api.get_guild(guild_id) if guild_id else None

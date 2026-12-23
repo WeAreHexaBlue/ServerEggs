@@ -60,6 +60,11 @@ def build_edit_payload_diff(draft: views.EggDraft) -> dict | None:
     if draft.lang is not None and draft.lang != existing.lang:
         diff["lang"] = draft.lang
 
+    existing_tags = list(existing.tags or [])
+    if draft.tags != existing_tags:
+        diff["tags"] = list(draft.tags)
+        diff["has_tags"] = True
+
     return diff or None
 
 
@@ -328,6 +333,7 @@ class Eggs(commands.Cog):
                         rating=draft.rating,
                         secret=draft.secret,
                         lang=draft.lang,
+                        tags=draft.tags or None,
                     )
                     await utils.beg(myloc, ctx, creator_egg_count)
                 else:
@@ -356,6 +362,8 @@ class Eggs(commands.Cog):
                         rating=diff.get("rating"),
                         secret=diff.get("secret"),
                         lang=diff.get("lang"),
+                        tags=diff.get("tags"),
+                        has_tags=diff.get("has_tags", False),
                     )
             except ApiError as api_err:
                 err_text = self._format_create_edit_error(myloc, api_err, fallback_id=draft.egg_id)
@@ -595,6 +603,7 @@ class Eggs(commands.Cog):
             secret=existing.secret,
             credit=existing.media_credit,
             lang=existing.lang,
+            tags=list(existing.tags or []),
             server_default_label=server_default,
         )
         await ctx.response.send_modal(views.EggStep1Modal(self.bot, lines, draft))
