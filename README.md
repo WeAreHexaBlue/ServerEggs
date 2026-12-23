@@ -64,22 +64,10 @@ The following guide assumes **Git**, **Python** (>=3.12, 3.14 recommended) and *
         ```sh
         uv sync
         ```
-- **Set up** a **PostgreSQL database**.
-- **Create a folder** to store **file-based Egg attachments**.
-    ```sh
-    mkdir media
-    ```
+- Set up the **Server Eggs Website / API** (it owns the PostgreSQL schema via Drizzle migrations and serves `/api/v1/*` for the bot).
 - Set the **environment variables**.
     - **Create a file** called `.env` in the root of the folder.
-    - **Use [.env.example](https://github.com/WeAreHexaBlue/ServerEggs/blob/main/.env.example)** as a guide to the **secret strings** you have to put in it.
-- Run the **Tortoise Migrations** to set up the database schema.
-    ```sh
-    tortoise migrate
-    ```
-    - With `uv sync` (without an activated venv):
-        ```sh
-        uv run tortoise migrate
-        ```
+    - **Use [.env.example](https://github.com/WeAreHexaBlue/ServerEggs/blob/main/.env.example)** as a guide to the values you have to put in it (`DISCORD_TOKEN`, `API_URL`, `BOT_API_SECRET`, etc.).
 - If you are **hosting your instance on a server**, set up an appropriate **systemd unit file**.
     - Otherwise, if you're just running it manually:
         ```sh

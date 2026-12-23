@@ -304,11 +304,6 @@ class ApiClient:
         )
         return [User.from_api(row) for row in payload.get("users", [])]
 
-    async def roll_daily_egg(self, user_id: int) -> tuple[Egg | None, bool]:
-        payload = await self._request("POST", f"/api/v1/users/{user_id}/daily/roll")
-        egg_data = payload.get("egg")
-        return (Egg.from_api(egg_data) if egg_data else None), bool(payload.get("collected", False))
-
     async def claim_daily_egg(
         self,
         user_id: int,
