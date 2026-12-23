@@ -82,7 +82,22 @@ async def can_override_user_privacy(bot, ctx: discord.Interaction) -> bool:
     if mod_role is None or everyone is None:
         return False
 
-    return (
+    if not (
         base_channel.overwrites_for(everyone).view_channel is False
         and base_channel.overwrites_for(mod_role).view_channel is True
-    )
+    ):
+        return False
+
+    me = ctx.guild.me
+    for target, overwrite in base_channel.overwrites.items():
+        if overwrite.view_channel is not True:
+            continue
+        if isinstance(target, discord.Role):
+            if target.id == mod_role.id or target.is_bot_managed():
+                continue
+            return False
+        if me is not None and target.id == me.id:
+            continue
+        return False
+
+    return True

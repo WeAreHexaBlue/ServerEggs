@@ -329,14 +329,19 @@ async def app_command_error(ctx: discord.Interaction, error):
         lines = utils.resolve_tokens(fallback, utils.token_resolvers(bot.locales or None, locale_tag))
         myloc = lines.get("error", {"title": "An error occurred"})
 
-    e = discord.Embed(title=myloc["title"], color=0xD62450, description=utils.truncate(str(error), 3990))
+    if isinstance(error, (app.CheckFailure, utils.ApiError)):
+        safe_desc = utils.truncate(str(error), 3990)
+    else:
+        safe_desc = myloc.get("generic", "An unexpected error occurred. Please try again later.")
+
+    e = discord.Embed(title=myloc["title"], color=0xD62450, description=safe_desc)
     utils.brand_embed(e, lines)
 
     try:
         if ctx.response.is_done():
-            await ctx.followup.send(embed=e)
+            await ctx.followup.send(embed=e, ephemeral=True)
         else:
-            await ctx.response.send_message(embed=e)
+            await ctx.response.send_message(embed=e, ephemeral=True)
     except discord.HTTPException:
         pass
 

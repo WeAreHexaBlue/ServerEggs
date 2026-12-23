@@ -706,23 +706,25 @@ class Eggs(commands.Cog):
         if not await utils.ensure_not_ratelimited(ctx, "interact" if is_edit else "read"):
             return
 
-        await ctx.response.defer(ephemeral=is_edit)
         lines, myloc = await self.bot.get_section(ctx, "eggs/tags")
 
         try:
             egg = await self.bot.api.get_egg(id, skip_preview=True)
         except ApiError as err:
             if err.status == 404:
-                await ctx.followup.send(myloc["not_found"].format(egg_id=id), ephemeral=is_edit)
+                await ctx.response.send_message(myloc["not_found"].format(egg_id=id), ephemeral=is_edit)
             else:
-                await ctx.followup.send(err.message, ephemeral=is_edit)
+                await ctx.response.send_message(err.message, ephemeral=is_edit)
             return
+
+        ephemeral = is_edit or egg.secret
+        await ctx.response.defer(ephemeral=ephemeral)
 
         can_manage, is_mod_override = await self.manage_check(ctx, egg)
 
         if not is_edit:
             if egg.pending_scan and not can_manage:
-                await ctx.followup.send(myloc["not_found"].format(egg_id=id))
+                await ctx.followup.send(myloc["not_found"].format(egg_id=id), ephemeral=ephemeral)
                 return
             if egg.secret and not can_manage:
                 try:
@@ -736,14 +738,16 @@ class Eggs(commands.Cog):
                 except ApiError:
                     has_collected = False
                 if not has_collected:
-                    await ctx.followup.send(myloc["secret"].format(egg_id=id))
+                    await ctx.followup.send(myloc["secret"].format(egg_id=id), ephemeral=ephemeral)
                     return
 
             if egg.tags:
                 tag_text = " ".join(f"`#{t}`" for t in egg.tags)
-                await ctx.followup.send(myloc["current"].format(egg_id=id, tags=tag_text))
+                await ctx.followup.send(
+                    myloc["current"].format(egg_id=id, tags=tag_text), ephemeral=ephemeral
+                )
             else:
-                await ctx.followup.send(myloc["none"].format(egg_id=id))
+                await ctx.followup.send(myloc["none"].format(egg_id=id), ephemeral=ephemeral)
             return
 
         if not can_manage:

@@ -83,7 +83,7 @@ class ApiClient:
                     extra = {k: v for k, v in err.items() if k not in {"code", "message"}}
                 else:
                     code = "api_error"
-                    msg = raw[:300] or f"HTTP {res.status}"
+                    msg = f"HTTP {res.status}"
                     extra = {}
                 raise ApiError(res.status, code, msg, extra)
 
@@ -282,8 +282,19 @@ class ApiClient:
             raise
         return User.from_api(payload["user"])
 
-    async def get_user_stats(self, user_id: int) -> dict:
-        return await self._request("GET", f"/api/v1/users/{user_id}/stats")
+    async def get_user_stats(
+        self,
+        user_id: int,
+        *,
+        viewer_id: int | None = None,
+        can_override_privacy: bool = False,
+    ) -> dict:
+        params: dict[str, str] = {}
+        if viewer_id is not None:
+            params["viewer_id"] = str(viewer_id)
+        if can_override_privacy:
+            params["can_override_privacy"] = "true"
+        return await self._request("GET", f"/api/v1/users/{user_id}/stats", params=params or None)
 
     async def get_due_daily_users(self, supporter_ids: list[int], limit: int = 20) -> list[User]:
         payload = await self._request(
@@ -415,6 +426,7 @@ class ApiClient:
         can_override_privacy: bool = False,
         owner_is_supporter: bool | None = None,
         is_nsfw: bool = False,
+        guild_id: int | None = None,
     ) -> dict:
         params: dict[str, str] = {}
         if viewer_id is not None:
@@ -425,6 +437,8 @@ class ApiClient:
             params["owner_is_supporter"] = "true" if owner_is_supporter else "false"
         if is_nsfw:
             params["is_nsfw"] = "true"
+        if guild_id is not None:
+            params["guild_id"] = str(guild_id)
         return await self._request("GET", f"/api/v1/users/{user_id}/showcase", params=params or None)
 
     async def get_pending_dm_notifications(self, limit: int = 20) -> list[dict]:

@@ -222,6 +222,7 @@ class Eggstras(commands.Cog):
                 can_override_privacy=can_override,
                 owner_is_supporter=owner_is_supporter,
                 is_nsfw=utils.channel_is_nsfw(ctx.channel),
+                guild_id=ctx.guild.id if ctx.guild else None,
             )
         except ApiError as err:
             if err.status == 403:
@@ -458,7 +459,7 @@ class Eggstras(commands.Cog):
         guild_id = int(entry["id"])
         guild = bot.get_guild(guild_id) if bot is not None else None
         raw_name = guild.name if guild is not None else f"Server #{str(guild_id)[-4:]}"
-        safe_name = discord.utils.escape_markdown(raw_name)
+        safe_name = discord.utils.escape_markdown(raw_name).replace("[", r"\[").replace("]", r"\]")
         boost_count = int(entry.get("boost_count") or 0)
         badge = ""
         if boost_count >= 2:
@@ -496,8 +497,12 @@ class Eggstras(commands.Cog):
             await ctx.followup.send(myloc["bot"])
             return
 
-        res = await self.bot.api.get_user_stats(target.id)
         can_override = await utils.can_override_user_privacy(self.bot, ctx)
+        res = await self.bot.api.get_user_stats(
+            target.id,
+            viewer_id=ctx.user.id,
+            can_override_privacy=can_override,
+        )
         user_info = res.get("user")
         is_self = target.id == ctx.user.id
         is_public = bool(user_info.get("public", True)) if user_info else True
@@ -598,6 +603,7 @@ class Eggstras(commands.Cog):
                 can_override_privacy=can_override,
                 owner_is_supporter=is_supporter,
                 is_nsfw=utils.channel_is_nsfw(ctx.channel),
+                guild_id=ctx.guild.id if ctx.guild else None,
             )
         except ApiError:
             showcase_res = {}

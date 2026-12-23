@@ -114,6 +114,20 @@ class EggSelectModal(discord.ui.Modal):
             if self.on_save is not None:
                 await self.on_save(ctx, self.egg, value)
             else:
+                is_mod = await utils.is_global_mod(self.bot, ctx.user.id)
+                is_guild_mgr = bool(
+                    ctx.guild is not None
+                    and isinstance(ctx.user, discord.Member)
+                    and ctx.user.guild_permissions.manage_guild
+                    and (self.egg.origin_id is None or ctx.guild.id == self.egg.origin_id)
+                )
+                if not (is_mod or is_guild_mgr):
+                    await ctx.followup.send(
+                        self.myloc.get("cannot", "You don't have permission to manage this Egg."),
+                        ephemeral=True,
+                    )
+                    return
+
                 updated = await self.bot.api.edit_egg(
                     self.egg.id,
                     actor_id=ctx.user.id,
