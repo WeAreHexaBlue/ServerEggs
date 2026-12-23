@@ -28,52 +28,84 @@ To install the main instance of **Server Eggs** in Discord, head to the *App Dis
 
 Running your own instance of **Server Eggs** will ***NOT*** connect it to the main database. But it can be useful for small projects, like if a content creator wanted to take in submissions from their community and see random ones.
 
-The following guide assumes **Git**, **Python** (>=3.12, 3.14 recommended) and **PostgreSQL** are *already installed* on your target system. If you want to use [`uv`](https://docs.astral.sh/uv/), install it as well.
+### Architecture note
 
-- **Clone** the repository and enter it.
-    ```sh
-    git clone https://github.com/WeAreHexaBlue/ServerEggs.git
-    cd ServerEggs
-    ```
-- Create a **Python Virtual Environment**
-    - You can name it however you like, but I like the name *"eggvironment"*. Because I'm funny.
-    - With `venv`:
-        ```sh
-        python3 -m venv eggvironment
-        ```
-    - With `uv`:
-        ```sh
-        uv venv eggvironment
-        ```
-- **Enter** the **virtual environment**
-    ```sh
-    source eggvironment/bin/activate
-    ```
-    - **Note**: on certain shells (such as `fish`), there are special scripts to enter a venv, and the main one *will not work*.
-    - **Note**: if you use `uv sync` below, activation is optional since you can run everything with `uv run`.
-- **Install** the **dependencies**.
-    - With `pip`:
-        ```sh
-        pip install -r requirements.txt
-        ```
-    - With `uv` (inside the activated venv):
-        ```sh
-        uv pip install -r requirements.txt
-        ```
-    - With `uv` (no activated venv):
-        ```sh
-        uv sync
-        ```
-- Set up the **Server Eggs Website / API** (it owns the PostgreSQL schema via Drizzle migrations and serves `/api/v1/*` for the bot).
-- Set the **environment variables**.
-    - **Create a file** called `.env` in the root of the folder.
-    - **Use [.env.example](https://github.com/WeAreHexaBlue/ServerEggs/blob/main/.env.example)** as a guide to the values you have to put in it (`DISCORD_TOKEN`, `API_URL`, `BOT_API_SECRET`, etc.).
-- If you are **hosting your instance on a server**, set up an appropriate **systemd unit file**.
-    - Otherwise, if you're just running it manually:
-        ```sh
-        python3 main.py
-        ```
-        - With `uv`:
-            ```sh
-            uv run python main.py
-            ```
+In **v3.0.0**, the bot does **not** connect to PostgreSQL directly. Instead, it talks over HTTP to the **Server Eggs Website / API** (`eggs_website`, `/api/v1/*`), which owns the PostgreSQL database, Drizzle migrations, media storage and FFmpeg conversion, and optional CSAM scans.
+
+### Prerequisites
+
+- **Git**
+- **Python** `>=3.12` (3.14 recommended), optionally with [`uv`](https://docs.astral.sh/uv/)
+- A **Discord application** with a Bot token and **Message Content Intent** enabled in the Discord Developer Portal
+- A running **Server Eggs Website / API** instance (backed by PostgreSQL)
+
+### Setup steps
+
+1. **Set up and start the Server Eggs Website / API first.**
+   - Apply its database migrations with `bun run db:migrate`.
+   - Generate a strong random shared `BOT_API_SECRET` and set it in the website's `.env`.
+2. **Clone** the repository and enter it.
+   ```sh
+   git clone https://github.com/WeAreHexaBlue/ServerEggs.git
+   cd ServerEggs
+   ```
+3. **Create a Python virtual environment.**
+   - You can name it however you like, but I like the name *"eggvironment"*. Because I'm funny.
+   - With `venv`:
+     ```sh
+     python3 -m venv eggvironment
+     ```
+   - With `uv`:
+     ```sh
+     uv venv eggvironment
+     ```
+4. **Enter the virtual environment.**
+   ```sh
+   source eggvironment/bin/activate
+   ```
+   - **Note**: on certain shells (such as `fish`), there are special scripts to enter a venv, and the main one *will not work*.
+   - **Note**: if you use `uv sync` below, activation is optional since you can run everything with `uv run`.
+5. **Install the dependencies.**
+   - With `pip`:
+     ```sh
+     pip install -r requirements.txt
+     ```
+   - With `uv` (inside the activated venv):
+     ```sh
+     uv pip install -r requirements.txt
+     ```
+   - With `uv` (no activated venv):
+     ```sh
+     uv sync
+     ```
+6. **Configure environment variables.**
+   - Copy [.env.example](./.env.example) to `.env` in the root of the repository:
+     ```sh
+     cp .env.example .env
+     ```
+   - Fill in the variables below:
+
+     | Variable | Required | Description |
+     | --- | --- | --- |
+     | `DISCORD_TOKEN` | Yes | Bot token from the Discord Developer Portal. |
+     | `API_URL` | Yes | Base URL of the Server Eggs website API (default: `http://127.0.0.1:5173`). Non-loopback URLs must use `https://` unless `ALLOW_INSECURE_API_URL=1`. |
+     | `BOT_API_SECRET` | Yes | Shared Bearer secret; must match the website's `BOT_API_SECRET`. |
+     | `ALLOW_INSECURE_API_URL` | No | Set to `1` only if `API_URL` uses plain `http://` on a non-loopback trusted private network. |
+     | `DEVELOPER_GUILD_ID` | No | Guild ID used for `/dev` guild-scoped command sync and global moderator role checks. Note that `/dev` commands are restricted to the Discord application owner (`bot.is_owner()`). |
+     | `DEVELOPER_LOG_CHANNEL` | No | Channel ID for startup notices, locale warnings, and error logs. |
+     | `MOD_ROLE_ID` | No | Global Egg Moderator role ID inside `DEVELOPER_GUILD_ID`. |
+     | `REPORT_CHANNEL` | No | Channel ID where Egg reports are logged. |
+     | `USER_SUPPORTER_SKU_ID` | No | Discord User Subscription SKU ID for Supporter perks. |
+     | `DEV_SUPPORTER_IDS` | No | Comma-separated Discord user IDs treated as Supporters for local/private-bot testing. |
+
+7. **Start the bot.**
+   - If you are hosting your instance on a server, set up an appropriate **systemd unit file**.
+   - Otherwise, run it manually:
+     ```sh
+     python3 main.py
+     ```
+     With `uv`:
+     ```sh
+     uv run python main.py
+     ```
+   - Slash commands sync automatically on startup (`tree.sync()`). If `DEVELOPER_GUILD_ID` is set, dev commands sync to that guild as well.
