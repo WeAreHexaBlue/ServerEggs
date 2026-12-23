@@ -1,6 +1,5 @@
 import asyncio
 import collections
-import os
 
 import discord
 from discord import app_commands as app
@@ -11,20 +10,8 @@ import views
 from utils.api import ApiError
 
 
-def is_dev(ctx: discord.Interaction):
-    dev_guild = utils.developer_guild()
-    if dev_guild is None or not ctx.guild or ctx.guild.id != dev_guild.id:
-        return False
-
-    try:
-        dev_role_id = int(os.getenv("DEVELOPER_ROLE_ID") or 0)
-    except ValueError:
-        return False
-
-    if not dev_role_id:
-        return False
-
-    return ctx.guild.get_role(dev_role_id) in ctx.user.roles
+async def is_dev(ctx: discord.Interaction) -> bool:
+    return await ctx.client.is_owner(ctx.user)
 
 
 class Dev(commands.GroupCog):

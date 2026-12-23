@@ -40,7 +40,11 @@ class ServerEggs(commands.Bot):
     def __init__(self):
         intents = discord.Intents.default()
         intents.message_content = True
-        super().__init__(commands.when_mentioned, intents=intents)
+        super().__init__(
+            commands.when_mentioned,
+            intents=intents,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
         self.locales = {}
         self.lang_cache = TTLCache(10000, ttl=60)

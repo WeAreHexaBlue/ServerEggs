@@ -203,10 +203,21 @@ async def finalize_battle_message(bot: commands.Bot, battle: Battle):
     except discord.HTTPException:
         pass
 
+    participant_mentions = [
+        discord.Object(id=uid)
+        for uid in (battle.user_a_id, battle.user_b_id)
+        if uid is not None
+    ]
+    reply_mentions = (
+        discord.AllowedMentions(everyone=False, roles=False, users=participant_mentions, replied_user=False)
+        if participant_mentions
+        else discord.AllowedMentions.none()
+    )
+
     try:
         await message.reply(
             content=format_battle_finish_reply(myloc, battle),
-            allowed_mentions=discord.AllowedMentions(users=True),
+            allowed_mentions=reply_mentions,
         )
     except discord.HTTPException:
         pass

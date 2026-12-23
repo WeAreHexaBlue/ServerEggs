@@ -17,13 +17,13 @@ def executor(bot, code: str) -> AsyncCodeExecutor:
     )
 
 
-async def run_code(bot, code: str) -> str:
-    async def execute() -> str:
+async def run_code(bot, code: str) -> str | None:
+    async def execute() -> str | None:
         result: Any = None
         async for result in executor(bot, code):
             pass
 
-        return str(result)
+        return None if result is None else str(result)
 
     return await asyncio.wait_for(execute(), 10)
 
@@ -32,4 +32,5 @@ async def run_presence(bot, presence) -> str:
     if not presence.code:
         return presence.text
 
-    return await run_code(bot, presence.code)
+    rendered = await run_code(bot, presence.code)
+    return presence.text if rendered is None else rendered

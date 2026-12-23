@@ -220,6 +220,12 @@ class Battles(commands.Cog):
             prompt = await ctx.channel.send(
                 content=myloc["prompt"].format(challenged=against.mention, challenger=ctx.user.mention),
                 view=challenge_view,
+                allowed_mentions=discord.AllowedMentions(
+                    everyone=False,
+                    roles=False,
+                    users=[against],
+                    replied_user=False,
+                ),
             )
         except (discord.Forbidden, discord.HTTPException):
             await ctx.followup.send(myloc["send_failed"], ephemeral=True)

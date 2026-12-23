@@ -122,21 +122,25 @@ async def grant_dev_entitlements(bot: commands.Bot) -> None:
     if not USER_SUPPORTER_SKU_ID:
         return
 
+    owner_ids: set[int] = set()
+    if bot.owner_id:
+        owner_ids.add(bot.owner_id)
+    if bot.owner_ids:
+        owner_ids.update(bot.owner_ids)
+
     try:
-        dev_guild_id = int(os.getenv("DEVELOPER_GUILD_ID") or 0)
-        dev_role_id = int(os.getenv("DEVELOPER_ROLE_ID") or 0)
-    except ValueError:
-        return
+        app_info = await bot.application_info()
+    except (discord.Forbidden, discord.HTTPException) as err:
+        await log_error(bot, f"Failed to fetch application info for owner entitlements: {err}")
+        if not owner_ids:
+            return
+    else:
+        if app_info.team:
+            owner_ids.update(member.id for member in app_info.team.members)
+        elif app_info.owner:
+            owner_ids.add(app_info.owner.id)
 
-    if not dev_guild_id or not dev_role_id:
-        return
-
-    devguild = bot.get_guild(dev_guild_id)
-    if devguild is None:
-        return
-
-    role = devguild.get_role(dev_role_id)
-    if role is None:
+    if not owner_ids:
         return
 
     try:
@@ -145,14 +149,19 @@ async def grant_dev_entitlements(bot: commands.Bot) -> None:
         await log_error(bot, f"Failed to fetch supporter entitlements: {err}")
         return
 
-    sku_obj = discord.Object(id=USER_SUPPORTER_SKU_ID)
-    db_user_ids = set(await bot.api.get_user_ids())
+    try:
+        db_user_ids = set(await bot.api.get_user_ids())
+    except Exception as err:  # noqa: BLE001
+        await log_error(bot, f"Failed to fetch DB user IDs for owner entitlements: {err}")
+        return
 
-    for member in role.members:
-        if member.id not in db_user_ids or member.id in entitled:
+    sku_obj = discord.Object(id=USER_SUPPORTER_SKU_ID)
+
+    for uid in owner_ids:
+        if uid not in db_user_ids or uid in entitled:
             continue
 
         try:
-            await bot.create_entitlement(sku_obj, discord.Object(id=member.id), discord.EntitlementOwnerType.user)
+            await bot.create_entitlement(sku_obj, discord.Object(id=uid), discord.EntitlementOwnerType.user)
         except (discord.Forbidden, discord.HTTPException) as err:
-            await log_error(bot, f"Failed to grant dev entitlement to {member.id}: {err}")
+            await log_error(bot, f"Failed to grant dev entitlement to {uid}: {err}")

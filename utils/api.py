@@ -1,6 +1,6 @@
 import json as jsonlib
 import os
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import aiohttp
 import discord
@@ -28,6 +28,22 @@ class ApiClient:
         self.bot = bot
         self.base_url = (base_url or os.getenv("API_URL") or "http://127.0.0.1:5173").rstrip("/")
         self.secret = secret if secret is not None else (os.getenv("BOT_API_SECRET") or "")
+
+        if not self.secret.strip():
+            raise RuntimeError("BOT_API_SECRET must be set.")
+
+        parsed = urlparse(self.base_url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            raise RuntimeError(f"Invalid API_URL: {self.base_url!r}")
+
+        if (
+            parsed.scheme == "http"
+            and parsed.hostname.lower() not in {"127.0.0.1", "localhost", "::1"}
+            and os.getenv("ALLOW_INSECURE_API_URL") != "1"
+        ):
+            raise RuntimeError(
+                "Non-loopback API_URL must use https:// (set ALLOW_INSECURE_API_URL=1 to override)."
+            )
 
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.secret}"}
