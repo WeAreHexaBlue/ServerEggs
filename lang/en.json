@@ -49,7 +49,7 @@
                 "steal_egg_deleted": "The opponent's **Egg** no longer exists, so it cannot be stolen.",
                 "steal_unavailable": "You cannot steal an **Egg** from this battle.",
                 "send_failed": "I don't have permission to send battle messages in this channel.",
-                "showdown_intro": "🌐 **Daily Global Showdown** (*{date} UTC*) — **Egg #{egg_a}** vs **Egg #{egg_b}**!\nVote below or on the website before 00:00 UTC!"
+                "showdown_intro": "🌐 **Daily Global Showdown** (*{date} UTC*) — **Egg #{egg_a}** vs **Egg #{egg_b}**.\nVote below or on the website before 00:00 UTC."
             },
             "challenge": {
                 "self": "You cannot challenge yourself to a battle!",
@@ -193,8 +193,8 @@
             "supporter_required": "Boosting a server is a **💎 Supporter** perk! Subscribe on the [Discord Store]({store_url}).",
             "cooldown_ts": "You can switch your boosted server again <t:{ts}:R>.",
             "already": "You're already boosting **{guild}**!",
-            "set_success": "💎 You're now boosting **{guild}** (**{count}** active boost(s), **Tier {tier}**)! Server managers can now configure custom Eggboard emoji & Auto-Drop Eggs.",
-            "set_tier_2": "💎✨ **Tier 2 Unlocked!** You boosted **{guild}** (**{count}** active boosts) — **2×** guild rate-limits and **3h Auto-Drop** are now available!",
+            "set_success": "💎 Now boosting **{guild}** (**{count}** active boost(s), **Tier {tier}**). Server managers can configure custom Eggboard emoji and Auto-Drop Eggs.",
+            "set_tier_2": "💎 **Tier 2 active** on **{guild}** (**{count}** boosts) — **2×** guild rate-limits and **3h Auto-Drop** unlocked.",
             "remove_none": "You don't have an active server boost.",
             "remove_success": "Removed your server boost (**{count}** active boost(s) remaining, **Tier {tier}**).",
             "remove_paused": "Removed your server boost. That server now has **0** active boosts, so its custom Eggboard emoji and Auto-Drop settings are soft-paused until boosted again."
@@ -256,7 +256,7 @@
                 "edit_title": "Edit Egg #{egg_id}",
                 "step2_title": "Credit, Language & Tags",
                 "text": "Egg Text",
-                "text_desc": "Optional text included with the Egg.",
+                "text_desc": "Optional text for the Egg.",
                 "text_placeholder": "Insert the Egg text here...",
                 "file": "Attachment (File)",
                 "file_desc": "Optional image, video, or audio (max 20 MB).",
@@ -274,7 +274,7 @@
                 "secret": "Mark as Secret",
                 "secret_desc": "Make this Egg only obtainable randomly?",
                 "credit": "Media Credit",
-                "credit_desc": "Optional credit for the media's creator or source.",
+                "credit_desc": "Creator or source for the media.",
                 "credit_placeholder": "Artist name, handle, or source link...",
                 "lang": "$lang.lang",
                 "lang_desc": "$lang.lang_desc",
@@ -489,14 +489,14 @@
             },
             "event": {
                 "title": "Seasonal Egg Hunts",
-                "none": "There are no active or upcoming **Seasonal Egg Hunts** right now. Check back soon!",
+                "none": "No active or upcoming **Seasonal Egg Hunts** right now.",
                 "upcoming_title": "🗓️ Upcoming Seasonal Egg Hunts",
                 "how_to_join": "Tag your new **Egg**s with `#{tag}` using `/tags` to enter the leaderboard!",
                 "ends_label": "⏳ Ends <t:{ts}:R>",
                 "starts_label": "Starts <t:{ts}:R>",
                 "stats_label": "Event Progress",
                 "top_creators": "🏆 Top Hunt Creators",
-                "no_entries": "No **Egg**s tagged `#{tag}` during this event window yet — be the first!",
+                "no_entries": "No **Egg**s tagged `#{tag}` yet.",
                 "creator_score": [
                     {
                         "declarations": [
@@ -538,9 +538,9 @@
                 "title": "Donate to {brand_name}",
                 "desc": "Here's the ways in which you can **monetarily support {brand_name}'s development**!",
                 "sku": "Buy from the Store",
-                "sku_desc": "Visit our [**Discord Store**]({link_store}), where you can **buy**:\n- **💎 Supporter** (User Subscription for 2 USD/mo)\n  - **💎 Supporter badge** across Discord & web!\n  - **Upgraded Daily Egg**: auto-DM delivery when unclaimed, **1× Swap Reroll** per day, **2 automatic Streak Freezes/week**, and **50% Secret odds** on Day-7 milestones!\n  - **6 Showcase Egg slots** on your profile & `/stats` (double the free limit of 3)!\n  - **Boost 1 Server** (stackable!): custom Eggboard emoji, Auto-Drop **Egg** channel, and 1.5× guild rate-limits (**Tier 2** at 2+ boosts: 2× rate-limits + 3h Auto-Drop)!\n  - **Higher chance** to get **secret Eggs** (on Discord & web)!\n  - **Nicer** rate-limits and faster web cooldowns.\n  - **No** donation reminder DMs.",
+                "sku_desc": "Visit our [**Discord Store**]({link_store}), where you can **buy**:\n- **💎 Supporter** (User Subscription for 2 USD/mo)\n  - **💎 Supporter badge** across Discord & web\n  - **Upgraded Daily Egg**: auto-DM delivery when unclaimed, **1× Swap Reroll** per day, **2 automatic Streak Freezes/week**, and **50% Secret odds** on Day-7 milestones\n  - **6 Showcase Egg slots** on your profile & `/stats` (double the free limit of 3)\n  - **Boost 1 Server** (stackable): custom Eggboard emoji, Auto-Drop **Egg** channel, and 1.5× guild rate-limits (**Tier 2** at 2+ boosts: 2× rate-limits + 3h Auto-Drop)\n  - **25% Secret Egg odds** on random rolls (Discord & web)\n  - **Relaxed** rate-limits and faster web cooldowns\n  - **No** donation reminder DMs",
                 "supporter_active": "💎 Active Supporter",
-                "supporter_active_desc": "Thank you for **supporting {brand_name}**! Your Supporter perks (💎 Supporter badge, upgraded Daily **Egg**s with auto-DM, 1× Swap Reroll, 2 weekly Streak Freezes, and 50% Day-7 milestone Secret odds, 6 Showcase **Egg** slots, stackable **Boost 1 Server**, 25% secret **Egg** chance, relaxed rate-limits on Discord & web, and no donation reminders) are active.",
+                "supporter_active_desc": "Thank you for supporting {brand_name}. Your Supporter perks are active on Discord and the web.",
                 "kofi": "Donate on Ko-fi",
                 "kofi_desc": "Visit our [**Ko-fi page**]({link_kofi}) and **leave a tip**!"
             },
