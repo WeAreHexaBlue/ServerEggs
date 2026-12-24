@@ -359,10 +359,22 @@ async def eggify(ctx: discord.Interaction, message: discord.Message):
         return
 
     guild = await bot.api.get_guild(ctx.guild.id, ensure=True) if ctx.guild else None
+    _, default_rating = utils.modal_rating_options(guild, ctx.channel)
+    server_default = utils.pick_locale(bot.locales, ctx.locale.value).get(
+        "lang_default", "Server Default"
+    )
+    draft = views.EggDraft(
+        guild=guild,
+        channel=ctx.channel,
+        text=content,
+        file=file,
+        link=link,
+        rating=default_rating,
+        server_default_label=server_default,
+    )
 
     await ctx.followup.send(
-        content=myloc["ready"],
-        view=views.PreEggify(bot, lines, content, file, link, guild=guild, channel=ctx.channel),
+        view=views.EggDraftView(bot, lines, draft),
         ephemeral=True,
     )
 
