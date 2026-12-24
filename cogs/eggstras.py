@@ -685,6 +685,7 @@ class Eggstras(commands.Cog):
         )
 
         if active:
+            lang = await self.bot.get_lang(ctx)
             can_override = await utils.can_override_user_privacy(self.bot, ctx)
             supporter_ids = await utils.get_supporter_ids(self.bot)
             embeds: list[discord.Embed] = []
@@ -733,8 +734,14 @@ class Eggstras(commands.Cog):
                                 label = f"`{uid}`"
                             else:
                                 label = "Private User"
+                            score_text = utils.format_message(
+                                myloc["creator_score"],
+                                locale=lang,
+                                eggs=int(entry.get("egg_count", 0)),
+                                votes=int(entry.get("total_votes", 0)),
+                            )
                             creator_lines.append(
-                                f"**#{entry.get('rank', 1)}** {label} — {entry.get('egg_count', 0)} Egg(s) · {entry.get('total_votes', 0)} votes"
+                                f"**#{entry.get('rank', 1)}** {label} — {score_text}"
                             )
                         e.add_field(
                             name=myloc["top_creators"],

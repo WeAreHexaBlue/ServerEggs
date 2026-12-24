@@ -497,6 +497,23 @@
                 "stats_label": "Event Progress",
                 "top_creators": "🏆 Top Hunt Creators",
                 "no_entries": "No **Egg**s tagged `#{tag}` during this event window yet — be the first!",
+                "creator_score": [
+                    {
+                        "declarations": [
+                            "input eggs",
+                            "input votes",
+                            "local eggsPlural = eggs: plural",
+                            "local votesPlural = votes: plural"
+                        ],
+                        "selectors": ["eggsPlural", "votesPlural"],
+                        "match": {
+                            "eggsPlural=one, votesPlural=one": "{eggs} Egg · {votes} vote",
+                            "eggsPlural=one, votesPlural=*": "{eggs} Egg · {votes} votes",
+                            "eggsPlural=*, votesPlural=one": "{eggs} Eggs · {votes} vote",
+                            "eggsPlural=*, votesPlural=*": "{eggs} Eggs · {votes} votes"
+                        }
+                    }
+                ],
                 "view_web": "View Event Leaderboards"
             }
         },
