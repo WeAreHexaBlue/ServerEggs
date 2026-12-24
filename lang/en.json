@@ -184,6 +184,7 @@
             "status_title": "💎 Server Boost Status",
             "your_boost_field": "Your Boost",
             "your_boost_active": "Boosting **{guild}** ({count} active boost(s), **Tier {tier}**)\n{switch_note}",
+            "your_boost_paused": "Your boost for **{guild}** is paused while your **💎 Supporter** subscription is inactive. Resubscribe to resume it, or run `/{command_boost} {command_boost_remove}` to clear it.",
             "your_boost_none": "You aren't boosting any server right now. Run `/{command_boost} {command_boost_set}` in a server to unlock perks!",
             "switch_at": "Switch cooldown ends <t:{ts}:R>.",
             "switch_ready": "You can switch your boost anytime.",

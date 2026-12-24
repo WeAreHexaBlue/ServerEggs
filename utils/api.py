@@ -926,8 +926,11 @@ class ApiClient:
         tiers = payload.get("tiers") or {}
         return {int(gid): int(tier) for gid, tier in tiers.items()}
 
-    async def get_user_boost(self, user_id: int) -> dict | None:
-        payload = await self._request("GET", f"/api/v1/users/{user_id}/boost")
+    async def get_user_boost(self, user_id: int, *, is_supporter: bool | None = None) -> dict | None:
+        params = {}
+        if is_supporter is not None:
+            params["is_supporter"] = "true" if is_supporter else "false"
+        payload = await self._request("GET", f"/api/v1/users/{user_id}/boost", params=params or None)
         return payload.get("boost")
 
     async def set_user_boost(

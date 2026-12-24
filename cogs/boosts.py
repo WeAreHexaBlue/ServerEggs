@@ -74,7 +74,8 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
         await ctx.response.defer(ephemeral=True)
         lines, myloc = await self.bot.get_section(ctx, "boost")
 
-        user_boost = await self.bot.api.get_user_boost(ctx.user.id)
+        is_supporter = await utils.is_ctx_supporter(ctx)
+        user_boost = await self.bot.api.get_user_boost(ctx.user.id, is_supporter=is_supporter)
         e = discord.Embed(
             title=myloc["status_title"],
             color=discord.Color(utils.SUPPORTER_COLOR),
@@ -84,20 +85,25 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
             gid = int(user_boost["guild_id"])
             cached = self.bot.get_guild(gid)
             gname = discord.utils.escape_markdown(cached.name) if cached else f"Server #{str(gid)[-4:]}"
-            switch_ts = _iso_to_unix(user_boost.get("can_switch_free_at"))
-            switch_note = (
-                myloc["switch_at"].format(ts=switch_ts)
-                if switch_ts and switch_ts > int(datetime.now().timestamp())
-                else myloc["switch_ready"]
-            )
-            e.add_field(
-                name=myloc["your_boost_field"],
-                value=myloc["your_boost_active"].format(
+            is_paused = bool(user_boost.get("paused")) or not is_supporter
+            if is_paused:
+                value = myloc["your_boost_paused"].format(guild=gname)
+            else:
+                switch_ts = _iso_to_unix(user_boost.get("can_switch_free_at"))
+                switch_note = (
+                    myloc["switch_at"].format(ts=switch_ts)
+                    if switch_ts and switch_ts > int(datetime.now().timestamp())
+                    else myloc["switch_ready"]
+                )
+                value = myloc["your_boost_active"].format(
                     guild=gname,
                     count=user_boost.get("guild_boost_count", 1),
                     tier=user_boost.get("guild_boost_tier", 1),
                     switch_note=switch_note,
-                ),
+                )
+            e.add_field(
+                name=myloc["your_boost_field"],
+                value=value,
                 inline=False,
             )
         else:
@@ -154,7 +160,7 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
             )
             return
 
-        current = await self.bot.api.get_user_boost(ctx.user.id)
+        current = await self.bot.api.get_user_boost(ctx.user.id, is_supporter=True)
         old_gid = int(current["guild_id"]) if current and current.get("guild_id") else None
         bot_in_old_guild = (
             self.bot.get_guild(old_gid) is not None if old_gid is not None else True
