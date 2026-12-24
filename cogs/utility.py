@@ -13,9 +13,10 @@ class Utility(commands.Cog):
     @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @utils.ratelimit("read")
     async def ping(self, ctx: discord.Interaction):
+        await ctx.response.defer()
         _, myloc = await self.bot.get_section(ctx, "utility/ping")
 
-        await ctx.response.send_message(f"**{myloc["latency"]}**: {round(self.bot.latency * 1000, 1)}ms")
+        await ctx.followup.send(f"**{myloc['latency']}**: {round(self.bot.latency * 1000, 1)}ms")
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(Utility(bot))

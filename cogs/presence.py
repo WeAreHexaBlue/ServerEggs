@@ -35,23 +35,28 @@ class Presence(commands.Cog):
     async def render(self, presence) -> str:
         try:
             return await utils.run_presence(self.bot, presence)
-        except:  # noqa: E722
+        except Exception:  # noqa: BLE001
             await utils.log_error(self.bot, f"Presence `{presence.id}` failed to render, falling back to its text.")
             return presence.text
 
     @tasks.loop(seconds=30)
     async def update_presence(self):
-        presences = await self.bot.refresh_presences()
+        try:
+            presences = await self.bot.refresh_presences()
 
-        if not presences: return
+            if not presences:
+                return
 
-        presence = presences[self.index % len(presences)]
-        self.index += 1
+            presence = presences[self.index % len(presences)]
+            self.index += 1
 
-        for other in presences:
-            other.current = other is presence
+            for other in presences:
+                other.current = other is presence
 
-        await self.bot.change_presence(activity=discord.CustomActivity(name=await self.render(presence)))
+            activity_name = utils.truncate(await self.render(presence), 128) or ""
+            await self.bot.change_presence(activity=discord.CustomActivity(name=activity_name))
+        except Exception as e:  # noqa: BLE001
+            await utils.log_error(self.bot, f"Presence update loop failed: {e}")
 
     @update_presence.before_loop
     async def before_update_presence(self):

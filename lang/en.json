@@ -13,17 +13,43 @@
                 "begin_random": "## Battle started!\n**__A__**: **Egg #{egg_a}**\n**__B__**: **Egg #{egg_b}**",
                 "begin_challenge": "## Battle started!\n**__A__**: **Egg #{egg_a}**, fighting for {user_a}!\n**__B__**: **Egg #{egg_b}**, fighting for {user_b}!",
                 "eggn": "Egg #{egg_id} ({side})",
-                "creator": "$eggs.send.creator",
+                "data_heading": "$eggs.send.data_heading",
+                "creator_label": "$eggs.send.creator_label",
+                "media_credit": "$eggs.send.media_credit",
+                "tags_label": "$eggs.send.tags_label",
                 "unknown_creator": "$eggs.send.unknown_creator",
                 "vote": "Vote {side}",
                 "voted": "Your vote has been counted! You can switch sides until the battle ends.",
                 "ended": "This battle has already ended.",
-                "show": "Show Attachment for {side}",
+                "open_link": "$common.open_link",
                 "result_win_title": "Egg #{egg_id} wins!",
                 "result_win": "**Egg #{egg_id}** claims victory with **{votes}** votes against **{opponent_votes}**!",
                 "result_tie_title": "Tied!",
                 "result_tie": "The battle ended **{votes_a} - {votes_b}**. No **Egg** claims victory.",
-                "finished": "**Battle finished**!"
+                "finished": "**Battle finished**!",
+                "finished_public_win": "**Battle finished!** **Egg #{egg_id}** wins!",
+                "finished_challenge_win": "**Battle finished!** {winner} (**Egg #{winner_egg}**) beat {loser}!",
+                "finished_challenge_steal": "**Battle finished!** {winner} (**Egg #{winner_egg}**) beat {loser} — click **Steal Egg #{steal_egg}** above to claim it!",
+                "finished_challenge_tie": "**Battle finished!** {user_a} and {user_b} tied!",
+                "rematch_button": "Rematch",
+                "new_battle_button": "New Battle",
+                "rematch_not_participant": "Only the original battle participants can request a rematch.",
+                "rematch_opponent_missing": "Could not find your previous opponent.",
+                "guild_only": "Battles can only be started in servers.",
+                "steal_button": "Steal Egg #{egg_id}",
+                "steal_available": "The winner can **steal Egg #{egg_id}** from their opponent's collection below!",
+                "steal_already_owned_note": "-# The winner already had the opponent's **Egg** in their collection, so nothing can be stolen.",
+                "steal_result_stolen": "{winner} stole **Egg #{egg_id}** from {loser}'s collection!",
+                "steal_result_claimed": "{winner} claimed {loser}'s **Egg #{egg_id}** for their collection!",
+                "steal_success_stolen": "Stole **Egg #{egg_id}** from your opponent's collection!",
+                "steal_success_claimed": "Added your opponent's **Egg #{egg_id}** to your collection!",
+                "steal_not_winner": "Only the **battle winner** can steal the opponent's **Egg**.",
+                "steal_already": "The opponent's **Egg** from this battle has already been stolen.",
+                "steal_already_collected": "You already have **Egg #{egg_id}** in your collection, so nothing was stolen.",
+                "steal_egg_deleted": "The opponent's **Egg** no longer exists, so it cannot be stolen.",
+                "steal_unavailable": "You cannot steal an **Egg** from this battle.",
+                "send_failed": "I don't have permission to send battle messages in this channel.",
+                "showdown_intro": "🌐 **Daily Global Showdown** (*{date} UTC*) — **Egg #{egg_a}** vs **Egg #{egg_b}**!\nVote below or on the website before 00:00 UTC!"
             },
             "challenge": {
                 "self": "You cannot challenge yourself to a battle!",
@@ -33,7 +59,7 @@
                 "rating_not_allowed": "$eggstras.loop.rating_not_allowed",
                 "lang_not_allowed": "$eggstras.loop.lang_not_allowed",
                 "empty_pool": "You don't have any **Egg**s that can fight! Create or collect some first.",
-                "prompt": "{challenged}, you have been challenged to an **Egg battle** by **{challenger}**!\nAccept below, then choose which of your **Egg**s (created or collected) will fight, or leave it to chance.",
+                "prompt": "{challenged}, you have been challenged to an **Egg battle** by **{challenger}**!\nAccept below, then choose which of your **Egg**s (created or collected) will fight, or leave it to chance.\n\n-# ⚠️ The winner will be able to **steal the loser's Egg** from their collection!",
                 "sent": "Challenge sent successfully.",
                 "accept": "Accept",
                 "decline": "Decline",
@@ -45,7 +71,8 @@
                 "modal_id_placeholder": "Leave empty to pick a random Egg from your pool",
                 "invalid_egg": "**\"{input}\"** isn't a valid **Egg ID**.",
                 "same_egg": "That's the same **Egg** your opponent is bringing! Pick a different one.",
-                "accepted": "The challenge was **accepted**: let the battle begin!"
+                "accepted": "The challenge was **accepted**: let the battle begin!",
+                "send_failed": "I don't have permission to send challenge messages in this channel."
             }
         },
         "config": {
@@ -82,12 +109,14 @@
             "log": {
                 "already": "$common.already",
                 "missing_perms": "I don't have permission to write logs there!",
-                "success": "{channel} is now the **Egg log** for this server."
+                "success": "{channel} is now the **Egg log** for this server.",
+                "cleared": "Disabled the **Egg log** for this server."
             },
             "allowed-ratings": {
                 "already": "$common.already",
                 "no_changes": "You didn't specify any changes.",
                 "no_explicit_in_normal": "You may not allow **Explicit** **Egg**s in **SFW channels**.",
+                "at_least_one": "At least one **rating** must remain allowed.",
                 "success": "Applied your changes successfully."
             },
             "join-button": {
@@ -101,22 +130,91 @@
             },
             "channel-rating": {
                 "already": "$common.already",
-                "success": "Successfully set the default rating for {channel} to `{rating}`."
+                "success": "Successfully set the default rating for {channel} to `{rating}`.",
+                "cleared": "Cleared the default rating override for {channel}.",
+                "explicit_requires_nsfw": "You may not set **Explicit** as the default rating for a non-NSFW channel."
+            },
+            "eggboard": {
+                "already": "$common.already",
+                "already_disabled": "The **Eggboard** is already **disabled** in this server.",
+                "missing_perms": "I don't have permission to post in {channel}! Make sure I have **View Channel**, **Send Messages**, **Embed Links**, and **Attach Files** there.",
+                "set_success": "{channel} is now the **Eggboard** for this server (threshold: `{threshold}` 🥚 reactions).",
+                "threshold_success": "Successfully set the **Eggboard** threshold to `{threshold}` 🥚 reactions.",
+                "threshold_success_disabled": "Saved **Eggboard** threshold `{threshold}`.\n\n-# Note: Eggboard is currently disabled. Enable it with `/{command_config} {command_eggboard} {command_eggboard_set}`.",
+                "secret_enabled": "Eggboard **Egg**s will now become **Secret** when they reach **2×** the reaction threshold.",
+                "secret_disabled": "Eggboard **Egg**s will no longer automatically become **Secret** at **2×** the reaction threshold.",
+                "disabled_success": "**Eggboard** is now **disabled** in this server.",
+                "emoji_reset": "Reset the **Eggboard** reaction emoji back to **🥚**.",
+                "emoji_not_in_guild": "That custom emoji must belong to **this server**.",
+                "emoji_invalid": "Please enter a single Unicode emoji or a custom emoji from this server.",
+                "emoji_boost_required": "Custom **Eggboard** emojis require at least **1 active 💎 Supporter Boost** in this server (`/boost set`).",
+                "emoji_success": "Updated the **Eggboard** reaction emoji to {emoji}!"
+            },
+            "auto_drop": {
+                "missing_perms": "I don't have permission to post in {channel}! Make sure I have **View Channel**, **Send Messages**, **Embed Links**, and **Attach Files** there.",
+                "boost_required": "**Auto-Drop Eggs** require at least **1 active 💎 Supporter Boost** in this server (`/boost set`).",
+                "tier_2_required": "The **3-hour** Auto-Drop interval requires **Tier 2** (**2+ active 💎 Supporter Boosts** in this server).",
+                "set_success": "Scheduled **Auto-Drop Eggs** in {channel} every **{hours} hours**!",
+                "disabled_success": "**Auto-Drop Eggs** are now **disabled** in this server."
+            },
+            "notifications": {
+                "current": "Your current **creator milestone notification** settings:",
+                "updated": "Updated your **creator milestone notification** settings:",
+                "on": "ON",
+                "off": "OFF",
+                "summary": "- **Web Inbox**: `{web}`\n- **Discord DMs**: `{dm}`\n- **Collection Milestones** (10/50/100/500): `{collections}`\n- **Vote Milestones** (+10/+25/+50/+100): `{votes}`\n- **Eggboard 2× Secret**: `{eggboard_secret}`\n- **Battle Win Milestones** (1/5/10/25): `{battle_wins}`"
             }
+        },
+        "notifications": {
+            "collection_milestone": "🎉 Your **Egg #{egg_id}** reached **{count} collectors**!",
+            "vote_milestone": "▲ Your **Egg #{egg_id}** reached **+{count} vote score**!",
+            "eggboard_secret": "💎 Your **Egg #{egg_id}** was promoted to **Secret** on the Eggboard!",
+            "battle_win_milestone": "⚔️ Your **Egg #{egg_id}** reached **{count} battle win(s)**!",
+            "fallback": "🔔 Milestone reached for **Egg #{egg_id}**!"
+        },
+        "boost": {
+            "auto_drop_header": "-# 💎 Auto-Drop · Tier {tier} Server Boost",
+            "auto_drop_collect_btn": "Collect",
+            "auto_drop_claimed_btn": "Claimed",
+            "auto_drop_claimed_marker": "Claimed by",
+            "auto_drop_claimed_by": "Claimed by **{user}**",
+            "auto_drop_claimed_success": "🥚 You collected **Egg #{egg_id}** from the Auto-Drop!",
+            "auto_drop_already_claimed": "Too slow! **Egg #{egg_id}** from this Auto-Drop was already claimed.",
+            "auto_drop_already_owned": "You already have **Egg #{egg_id}** in your collection, so this Auto-Drop is still up for grabs!",
+            "status_title": "💎 Server Boost Status",
+            "your_boost_field": "Your Boost",
+            "your_boost_active": "Boosting **{guild}** ({count} active boost(s), **Tier {tier}**)\n{switch_note}",
+            "your_boost_none": "You aren't boosting any server right now. Run `/{command_boost} {command_boost_set}` in a server to unlock perks!",
+            "switch_at": "Switch cooldown ends <t:{ts}:R>.",
+            "switch_ready": "You can switch your boost anytime.",
+            "server_boost_field": "This Server",
+            "server_boost_summary": "**{guild}** — **{count}** active boost(s) (**Tier {tier}**)\n- Rate-limit multiplier: **{mult}**\n- Eggboard emoji: {emoji}\n- Auto-Drop: **{auto_drop}**",
+            "disabled": "Disabled",
+            "supporter_required": "Boosting a server is a **💎 Supporter** perk! Subscribe on the [Discord Store]({store_url}).",
+            "cooldown_ts": "You can switch your boosted server again <t:{ts}:R>.",
+            "already": "You're already boosting **{guild}**!",
+            "set_success": "💎 You're now boosting **{guild}** (**{count}** active boost(s), **Tier {tier}**)! Server managers can now configure custom Eggboard emoji & Auto-Drop Eggs.",
+            "set_tier_2": "💎✨ **Tier 2 Unlocked!** You boosted **{guild}** (**{count}** active boosts) — **2×** guild rate-limits and **3h Auto-Drop** are now available!",
+            "remove_none": "You don't have an active server boost.",
+            "remove_success": "Removed your server boost (**{count}** active boost(s) remaining, **Tier {tier}**).",
+            "remove_paused": "Removed your server boost. That server now has **0** active boosts, so its custom Eggboard emoji and Auto-Drop settings are soft-paused until boosted again."
+        },
+        "eggboard": {
+            "jump_button": "Jump to Message"
         },
         "eggs": {
             "create_edit": {
                 "empty_create": "Cannot create an **empty Egg**.\nPlease try again and include some text, an attachment, or both.",
                 "empty_edit": "You didn't specify any edits.",
                 "rating_not_allowed": "Cannot create or edit an **Egg** with this **rating** in this channel.",
-                "toomanyattach": "You may not use both `{param_create_file}` and `{param_create_link}` at the same time.\nChoose between the two.",
+                "toomanyattach": "You may not use both a **File** and a **Link** at the same time.\nChoose between the two.",
                 "bad_lang": "This language is **not supported**.\nIf you would like to **contribute to {brand_name} localization**, you can **add it** on [Weblate]({link_weblate})!",
                 "lang_not_allowed": "You **may not** use a language other than **{language}** in this server.",
                 "banned": "You are **banned** from creating and editing **Egg**s.\nAppealing is not possible *at this time*.",
                 "not_found": "$common.not_found",
                 "cannot": "$common.cannot",
                 "supported_only": "You may **only** attach **images** (`gif`, `png`, `jpg`, `jpeg`, `webp`), **videos** (`mp4`, `webm`), or **audio** (`mp3`, `ogg`, `wav`, `opus`, `m4a`).",
-                "invalid_url": "The specified `{param_create_link}` parameter does *not* resolve to any **supported media format** (image, video, audio).",
+                "invalid_url": "The specified **Link** does *not* resolve to any **supported media format** (image, video, audio).",
                 "could_not_scan": "Failed to retrieve the media for the harmful content scan.",
                 "processing": "Processing your **Egg**...",
                 "too_big": "Your attachment is **too large**! The limit is **20 MB**.",
@@ -124,21 +222,22 @@
                 "illegal": "**ILLEGAL CONTENT DETECTED**. You have now been **banned** from creating **Egg**s.",
                 "duplicate": "An **Egg** with these specifics **already exists**.\nView it with: `/{command_get} id:{egg_id}`",
                 "beg": "Hey **{user}**! If you enjoy **{brand_name}** and would like to see its development continue and its servers to stay up, consider [**making a purchase on our Discord Store**]({link_store}) or [**donating to our Ko-fi**]({link_kofi})!\nRemember that **{brand_name}** is *open-source software*, and therefore developed by *volunteers*. Without help from people like *you*, it couldn't exist.\n\n-# You are receiving this message because you've created several **Egg**s.",
-                "beg_supporter": "Hey **{user}**! I know you're already **Support**ing us, and that's why you're receiving this message **less often**, but we just want to remind you that, at any time, you may **donate more** than you already are (which we're grateful for) on our [**Ko-fi page**]({link_kofi}).\n\n-# You are receiving this message because you've created several **Egg**s.",
                 "title": "Egg #{egg_id} {action}!",
                 "created": "created",
-                "edited": "edited",
-                "show_extra_attachment": "$common.show_extra_attachment"
+                "edited": "edited"
             },
             "eggify": {
-                "no_attach": "You may not **Eggify** a message without an **attachment** or **link**.",
+                "no_content": "You may not **Eggify** an empty message. The message must contain **text**, an **attachment**, or a **link**.",
                 "ready": "Create an **Egg** from this message?",
                 "confirm": "$common.affirm",
                 "cancel": "$common.negate",
                 "cancelled": "Creation cancelled.",
                 "title": "Create Egg from Message",
                 "text": "Egg Text (optional)",
+                "text_required": "Egg Text",
                 "text_placeholder": "Insert the Egg text here...",
+                "credit": "Media Credit (optional)",
+                "credit_placeholder": "Artist name, handle, or source link...",
                 "secret": "Mark as Secret",
                 "secret_desc": "Make this Egg only obtainable randomly?",
                 "rating": "$rating.rating",
@@ -152,31 +251,100 @@
                 "lang_placeholder": "$lang.lang_placeholder",
                 "continued": "Continued to **Egg** creation from this message."
             },
+            "modal": {
+                "create_title": "Create an Egg",
+                "edit_title": "Edit Egg #{egg_id}",
+                "step2_title": "Credit, Language & Tags",
+                "text": "Egg Text",
+                "text_desc": "Optional text included with the Egg.",
+                "text_placeholder": "Insert the Egg text here...",
+                "file": "Attachment (File)",
+                "file_desc": "Optional image, video, or audio (max 20 MB).",
+                "file_desc_edit": "Upload a new file to replace the current attachment (max 20 MB).",
+                "link": "Attachment (Link)",
+                "link_desc": "Optional media URL. Do not use together with File.",
+                "link_desc_edit": "Media URL. Clear to remove link, or upload a File to replace.",
+                "link_placeholder": "https://...",
+                "rating": "$rating.rating",
+                "rating_desc": "$rating.rating_desc",
+                "rating_placeholder": "$rating.rating_placeholder",
+                "rating_safe": "$rating.safe",
+                "rating_questionable": "$rating.questionable",
+                "rating_explicit": "$rating.explicit",
+                "secret": "Mark as Secret",
+                "secret_desc": "Make this Egg only obtainable randomly?",
+                "credit": "Media Credit",
+                "credit_desc": "Optional credit for the media's creator or source.",
+                "credit_placeholder": "Artist name, handle, or source link...",
+                "lang": "$lang.lang",
+                "lang_desc": "$lang.lang_desc",
+                "lang_placeholder": "$lang.lang_placeholder",
+                "tags": "Tags",
+                "tags_desc": "Up to 3 lowercase tags (space/comma-separated).",
+                "tags_placeholder": "e.g. meme, winter-2026, art",
+                "remove_attach": "Remove Current Attachment",
+                "remove_attach_desc": "Remove the existing file or link from this Egg?",
+                "draft_create_title": "Egg Draft",
+                "draft_edit_title": "Edit Draft — Egg #{egg_id}",
+                "draft_hint": "Review your draft below. Click **{publish}** to finish now, or **{extra}** to set Credit, Language, or Tags.",
+                "draft_text": "Text",
+                "draft_attachment": "Attachment",
+                "draft_rating": "Rating",
+                "draft_secret": "Secret",
+                "draft_credit": "Media Credit",
+                "draft_lang": "Language",
+                "draft_tags": "Tags",
+                "draft_none": "*None*",
+                "draft_keep_attach": "*Keeping current attachment*",
+                "draft_remove_attach": "*Will be removed*",
+                "yes": "$common.affirm",
+                "no": "$common.negate",
+                "publish": "Publish Egg",
+                "save": "Save Changes",
+                "extra": "Credit, Lang & Tags",
+                "edit_step1": "Edit Step 1",
+                "cancel": "$common.cancel",
+                "cancelled": "Egg creation cancelled.",
+                "cancelled_edit": "Egg edit cancelled.",
+                "done_create": "**Egg #{egg_id}** created!",
+                "done_edit": "**Egg #{egg_id}** edited!",
+                "clear_file": "Clear File"
+            },
             "send": {
                 "not_found": "**Egg #{egg_id}** was not found.",
                 "pending_scan": "**Egg #{egg_id}** exists, but it was created very recently, and the **content scans** have **not finished yet**. Try again later.",
                 "id_rating_not_allowed": "**Egg #{egg_id}** was found, but its **rating** isn't allowed in this channel.",
                 "secret": "**Egg #{egg_id}** is secret!\nYou can only find it randomly...",
                 "filtered": "**Egg #{egg_id}** exists, but **{guild}**'s moderators have decided to **block it** from showing up here.\nTry again **somewhere else**, like a **different server** or **my DMs**.",
-                "lang_not_allowed": "**Egg #{egg_id}** exists, but it's not in **English**, which is the **only language allowed** by **this server**.",
+                "lang_not_allowed": "**Egg #{egg_id}** exists, but it's not in a language allowed by **this server**.",
                 "rating_not_allowed": "You may not search for **Egg**s with this **content rating** in this channel.",
                 "no_egg": "Could not find any **Egg**s.",
-                "collection_status": "Collection Status",
-                "collected": "You have **collected** **Egg #{egg_id}**!\nIt has now been collected **{count} times**.\n-# Check your collected **Egg**s with `/{command_collected}`!",
-                "collections": "**Egg #{egg_id}** was collected **{count} times**.",
-                "battle_wins": "Battle Wins",
-                "wins": "**Egg #{egg_id}** has won **{count} battles**.",
                 "eggn": "Egg #{egg_id}",
-                "creator": "Created by",
+                "data_heading": "Egg Data",
+                "creator_label": "Creator",
                 "unknown_creator": "Unknown User {user_id}",
-                "origin": "In server",
+                "server_label": "Server",
                 "unknown_origin": "Unknown Server {guild_id}",
                 "origin_name": "Name",
                 "origin_desc": "Description",
+                "media_credit": "Media Credit",
+                "tags_label": "Tags",
+                "stats_heading": "Egg Statistics",
+                "votes_label": "Votes",
+                "collections_label": "Collections",
+                "new_to_you": "**[New to you!]**",
+                "battles_label": "Battles",
+                "battles_record": "{wins} W, {losses} L, {ties} T",
+                "open_link": "$common.open_link",
+                "vote_upvoted": "Upvoted **Egg #{egg_id}**! (**Votes**: {score})",
+                "vote_downvoted": "Downvoted **Egg #{egg_id}**! (**Votes**: {score})",
+                "vote_removed": "Removed your vote on **Egg #{egg_id}**. (**Votes**: {score})",
                 "button": {
                     "origin": "Join Origin Server",
                     "creator": "View Creator Profile",
-                    "show_extra_attachment": "$common.show_extra_attachment",
+                    "roll": "Roll Another",
+                    "battle": "Battle",
+                    "battle_guild_only": "Battles can only be started in servers.",
                     "report": "$common.report"
                 }
             },
@@ -188,7 +356,6 @@
                     "question": "Are you sure you want to delete this **Egg**?"
                 },
                 "confirm": "Confirm Deletion",
-                "show_extra_attachment": "$common.show_extra_attachment",
                 "cancel": "$common.cancel",
                 "success": "**Egg #{egg_id}** was deleted successfully.",
                 "cancelled": "Deletion cancelled."
@@ -200,8 +367,10 @@
                     "title": "Report Egg #{egg_id}",
                     "question": "Are you sure you want to report this **Egg**?"
                 },
+                "secret_unseen_confirm": "Are you sure you want to report a secret **Egg** (#{egg_id}) you might have not seen?",
+                "redacted_confirm": "Are you sure you want to report **Egg #{egg_id}**? Its preview is hidden in this channel.",
+                "empty_reason": "Please specify a reason when choosing **Other**.",
                 "confirm": "Start Report",
-                "show_extra_attachment": "$common.show_extra_attachment",
                 "cancel": "$common.cancel",
                 "cancelled": "Report cancelled.",
                 "title": "$eggs.report.ready.title",
@@ -229,30 +398,123 @@
                     "delete_ban": "Deleted, creator (`{user_id}`) banned"
                 },
                 "result": "We have taken action on your report for **Egg #{egg_id}**.\n**Result**: {action}"
+            },
+            "tags": {
+                "current": "🏷️ Tags for **Egg #{egg_id}**: {tags}",
+                "none": "**Egg #{egg_id}** doesn't have any tags yet.",
+                "updated": "🏷️ Updated tags for **Egg #{egg_id}**: {tags}",
+                "cleared": "Cleared all tags from **Egg #{egg_id}**.",
+                "not_found": "$common.not_found",
+                "cannot": "$common.cannot",
+                "secret": "$eggs.send.secret"
             }
         },
         "eggstras": {
             "loop": {
                 "not_collected": "You haven't collected **Egg #{egg_id}**.",
                 "not_created": "You aren't the creator of **Egg #{egg_id}**.",
+                "not_favorited": "**Egg #{egg_id}** isn't in your Favorites.",
                 "rating_not_allowed": "You have **Egg #{egg_id}**, but its **rating** isn't allowed in this channel.",
                 "lang_not_allowed": "You have **Egg #{egg_id}**, but its **language** isn't allowed in this server.",
                 "rating_not_allowed_filter": "You can't filter by this **rating** in this channel.",
                 "empty": "No **Egg**s with this criteria!",
-                "show_extra_attachment": "$common.show_extra_attachment",
                 "not_yours": "$common.not_yours"
+            },
+            "favorites": {
+                "not_found": "$common.not_found",
+                "added": "★ Saved **Egg #{egg_id}** to your private Favorites.",
+                "removed": "Removed **Egg #{egg_id}** from your Favorites.",
+                "not_saved": "**Egg #{egg_id}** wasn't in your Favorites."
+            },
+            "showcase": {
+                "bot": "Bots don't have a **Showcase**!",
+                "private": "{user} keeps their profile private.",
+                "empty_user": "{user} hasn't pinned any **Showcase Eggs** yet.",
+                "not_found": "$common.not_found",
+                "not_owned": "You can only pin **Egg**s that you have **collected** or **created**.",
+                "full": "Your **Showcase** is full (**{count}/{limit}**). Unpin an **Egg** first (or upgrade to **💎 Supporter** for **6** slots).",
+                "pinned": "📌 Pinned **Egg #{egg_id}** to your **Showcase** (**{count}/{limit}**).",
+                "unpinned": "Removed **Egg #{egg_id}** from your **Showcase**.",
+                "not_pinned": "**Egg #{egg_id}** wasn't pinned to your **Showcase**."
             },
             "search": {
                 "empty": "No **Egg**s match your search for **\"{query}\"**.",
-                "show_extra_attachment": "$common.show_extra_attachment",
+                "no_query": "Please provide search **text**, **tags**, or both.",
                 "not_yours": "$common.not_yours"
             },
             "leaderboard": {
                 "you": " **__[YOU]__**",
+                "this_server": " **__[THIS SERVER]__**",
                 "collections": "Egg Collectors' Leaderboard",
                 "creations": "Egg Creators' Leaderboard",
                 "battles": "Most Winning Eggs' Leaderboard",
-                "battlers": "Most Winning Battlers' Leaderboard"
+                "battlers": "Most Winning Battlers' Leaderboard",
+                "votes": "Highest Voted Eggs' Leaderboard",
+                "servers": "Top Servers' Leaderboard"
+            },
+            "stats": {
+                "bot": "Bots don't have **Egg** stats!",
+                "private": "{user} keeps their profile private.",
+                "no_data": "{user} hasn't interacted with **{brand_name}** yet.",
+                "title": "Egg Stats",
+                "collection": "Collection",
+                "collection_value": "**Collected**: {collected} / {total} ({percent}%)\n**Secret Eggs**: {secret}\n**Rank**: {rank}\n**Daily Streak**: 🔥 {daily_streak} (Best: {daily_best_streak})",
+                "creations": "Creations",
+                "creations_value": "**Created**: {created} ({secret} secret)\n**Times Collected**: {times_collected}\n**Egg Battle Wins**: {egg_wins}\n**Total Votes**: {total_votes}\n**Rank**: {rank}",
+                "battles": "Battles",
+                "battles_value": "**Record**: {wins}W / {losses}L / {ties}T ({win_rate})\n**Votes Cast**: {votes}\n**Rank**: {rank}",
+                "highlights": "Top Eggs",
+                "most_collected": "**Most Collected**: **Egg #{egg_id}** ({count})",
+                "most_wins": "**Most Battle Wins**: **Egg #{egg_id}** ({count})",
+                "highest_voted": "**Highest Voted**: **Egg #{egg_id}** ({score})",
+                "unranked": "Unranked",
+                "showcase": "📌 Showcase",
+                "supporter_badge": "-# 💎 **Server Eggs Supporter**",
+                "achievements": "🏆 Achievements ({unlocked}/{total})",
+                "achievements_items": {
+                    "first_egg": "First Egg",
+                    "prolific_creator": "Creator (10+ Eggs)",
+                    "collector_10": "10% Collector",
+                    "collector_25": "25% Collector",
+                    "collector_50": "50% Collector",
+                    "collector_100": "100% Collector",
+                    "secret_hunter": "Secret Hunter (10+)",
+                    "heist_master": "Heist Master (5+ Steals)",
+                    "eggboard_legend": "Eggboard Legend",
+                    "polyglot": "Polyglot (5+ Langs)",
+                    "champion": "Battler (10+ Wins)",
+                    "streak_7": "7-Day Streak",
+                    "streak_30": "30-Day Streak"
+                }
+            },
+            "event": {
+                "title": "Seasonal Egg Hunts",
+                "none": "There are no active or upcoming **Seasonal Egg Hunts** right now. Check back soon!",
+                "upcoming_title": "🗓️ Upcoming Seasonal Egg Hunts",
+                "how_to_join": "Tag your new **Egg**s with `#{tag}` using `/tags` to enter the leaderboard!",
+                "ends_label": "⏳ Ends <t:{ts}:R>",
+                "starts_label": "Starts <t:{ts}:R>",
+                "stats_label": "Event Progress",
+                "top_creators": "🏆 Top Hunt Creators",
+                "no_entries": "No **Egg**s tagged `#{tag}` during this event window yet — be the first!",
+                "creator_score": [
+                    {
+                        "declarations": [
+                            "input eggs",
+                            "input votes",
+                            "local eggsPlural = eggs: plural",
+                            "local votesPlural = votes: plural"
+                        ],
+                        "selectors": ["eggsPlural", "votesPlural"],
+                        "match": {
+                            "eggsPlural=one, votesPlural=one": "{eggs} Egg · {votes} vote",
+                            "eggsPlural=one, votesPlural=*": "{eggs} Egg · {votes} votes",
+                            "eggsPlural=*, votesPlural=one": "{eggs} Eggs · {votes} vote",
+                            "eggsPlural=*, votesPlural=*": "{eggs} Eggs · {votes} votes"
+                        }
+                    }
+                ],
+                "view_web": "View Event Leaderboards"
             }
         },
         "error": {
@@ -276,7 +538,9 @@
                 "title": "Donate to {brand_name}",
                 "desc": "Here's the ways in which you can **monetarily support {brand_name}'s development**!",
                 "sku": "Buy from the Store",
-                "sku_desc": "Visit our [**Discord Store**]({link_store}), where you can **buy**:\n- **Supporter** (User Subscription for 2 USD/mo)\n  - **Daily Egg** for your **collection**!\n  - **Higher chance** to get **secret Eggs**!\n  - **Nicer** rate-limits.",
+                "sku_desc": "Visit our [**Discord Store**]({link_store}), where you can **buy**:\n- **💎 Supporter** (User Subscription for 2 USD/mo)\n  - **💎 Supporter badge** across Discord & web!\n  - **Upgraded Daily Egg**: auto-DM delivery when unclaimed, **1× Swap Reroll** per day, **2 automatic Streak Freezes/week**, and **50% Secret odds** on Day-7 milestones!\n  - **6 Showcase Egg slots** on your profile & `/stats` (double the free limit of 3)!\n  - **Boost 1 Server** (stackable!): custom Eggboard emoji, Auto-Drop **Egg** channel, and 1.5× guild rate-limits (**Tier 2** at 2+ boosts: 2× rate-limits + 3h Auto-Drop)!\n  - **Higher chance** to get **secret Eggs** (on Discord & web)!\n  - **Nicer** rate-limits and faster web cooldowns.\n  - **No** donation reminder DMs.",
+                "supporter_active": "💎 Active Supporter",
+                "supporter_active_desc": "Thank you for **supporting {brand_name}**! Your Supporter perks (💎 Supporter badge, upgraded Daily **Egg**s with auto-DM, 1× Swap Reroll, 2 weekly Streak Freezes, and 50% Day-7 milestone Secret odds, 6 Showcase **Egg** slots, stackable **Boost 1 Server**, 25% secret **Egg** chance, relaxed rate-limits on Discord & web, and no donation reminders) are active.",
                 "kofi": "Donate on Ko-fi",
                 "kofi_desc": "Visit our [**Ko-fi page**]({link_kofi}) and **leave a tip**!"
             },
@@ -300,7 +564,7 @@
                 },
                 "create": {
                     "title": "About Creating Eggs",
-                    "desc": "**Commands**: `/{command_create}`, `/{command_lay}`\n\nUsing these commands, you may **create an Egg**. The **Egg** you create will then be available **anywhere that {brand_name} is**.\n\n**Parameters**:\n- `{param_create_text}`: [Optional] Add **text** to the **Egg**.\n  - It will appear as the description of the Embed.\n- `{param_create_file}`: [Optional] Add an **attachment** to the **Egg**, as a file.\n- `{param_create_link}`: [Optional] Add an **attachment** to the **Egg**, as a URL.\n  - Useful if you want to use GIF providers such as Klipy.\n  - ***Note**: You may not use both `{param_create_file}` and `{param_create_link}` at the same time.*\n- `{param_create_secret}`: [Optional] Mark an **Egg** as **Secret**!\n  - This means that it **won't be possible** to view this **Egg** by ID: only randomly!\n- `{param_create_rating}`: [Optional] The **content rating** of the **Egg**.\n  - `{choice_rating_safe}`, `{choice_rating_questionable}`, or `{choice_rating_explicit}`.\n    - **More explicit ratings** are only allowed in **NSFW channels**. It depends on the server's settings."
+                    "desc": "**Commands**: `/{command_create}`, `/{command_lay}`\n\nUsing these commands opens a **modal form** to create an **Egg**. The **Egg** you create will then be available **anywhere that {brand_name} is**.\n\n**Step 1**: Set optional **Text**, attach a **File** or a **Link** (not both), choose a **Rating** (`{choice_rating_safe}`, `{choice_rating_questionable}`, or `{choice_rating_explicit}`), and mark it as **Secret**.\n**Step 2 (Optional)**: Add a **Media Credit** and choose a **Language** before publishing from the draft screen."
                 },
                 "get": {
                     "title": "About Obtaining Eggs",
@@ -308,7 +572,7 @@
                 },
                 "edit": {
                     "title": "About Editing Eggs",
-                    "desc": "**Commands**: `/{command_edit}`\n\nUsing this command, you may **edit an Egg**. You must have permission to manage it: so you must either **be its creator** or **be a Server Manager where it was created**.\nYou **only override the parameters you select here**, meaning that, if you made a text-only **Egg** and wanted to make it Secret, you would only need to set `{param_edit_secret}` to `True` here, without touching `{param_edit_text}`.\n\n**Parameters**:\n- `{param_edit_id}`: The ID of the **Egg** you want to edit.\n- Other parameters are the same as `/{command_create}`/`/{command_lay}`."
+                    "desc": "**Commands**: `/{command_edit}`\n\nUsing this command opens a **modal form** prefilled with your **Egg**'s current values. You must have permission to manage it: either **be its creator** or **be a Server Manager where it was created**.\nOnly changed fields are updated, and Step 2 also lets you set a **Media Credit**, change **Language**, or remove an existing attachment.\n\n**Parameters**:\n- `{param_edit_id}`: The ID of the **Egg** you want to edit."
                 },
                 "report": {
                     "title": "About Reporting Eggs",
@@ -320,19 +584,43 @@
                 },
                 "eggify": {
                     "title": "About Eggifying Messages",
-                    "desc": "You may **turn a message into an Egg** by right-clicking it (or holding it, on mobile), going to the *Apps* menu, and choosing ***Eggify***.\nFrom there, you can **modify the text** (by default, it'll be the *original message's content*), set its **Secret** status, and choose its **rating**."
+                    "desc": "You may **turn a message into an Egg** (text, media, or link) by right-clicking it (or holding it, on mobile), going to the *Apps* menu, and choosing ***Eggify***.\nFrom there, you can **modify the text** (by default, it'll be the *original message's content*, or a **quote** for text-only messages), optionally add a **media credit** and **tags**, set its **Secret** status, and choose its **rating**."
                 },
                 "collected": {
                     "title": "About Egg Collections",
                     "desc": "**Commands**: `/{command_collected}`\n\nUsing this command, you can **view your Egg collection**, which is comprised of all the **Egg**s you found randomly. Alternatively, you may also use the `{param_collected_check}` parameter to see if you have collected a specific **Egg**.\n\n**Parameters**:\n- `{param_collected_check}`: [Optional] The ID of an **Egg**, to see if you've collected it.\n- `{param_collected_rating}`: [Optional] Filters your collection by a specific **rating**.\n- `{param_collected_secret}`: [Optional] Filters your collection, and shows you only the **Secret Egg**s you've found."
                 },
+                "daily": {
+                    "title": "About Daily Eggs & Streaks",
+                    "desc": "**Commands**: `/{command_daily}`\n\nEvery day (resetting at **00:00 UTC**), you can claim **1 guaranteed-uncollected Egg** on Discord (`/{command_daily}`) or the website and build your **🔥 streak**!\n- **Day 7, 14, 21… Milestones**: Boosted **Secret Egg** odds (**25%** free / **50%** 💎 Supporter).\n- **💎 Supporter upgrades**: Auto-DM delivery if unclaimed (and DMs are open), **1× Swap Reroll** per day, and **2 automatic Streak Freezes** per week."
+                },
+                "boost": {
+                    "title": "About Server Boosts",
+                    "desc": "**Commands**: `/{command_boost} {command_boost_status}`, `/{command_boost} {command_boost_set}`, `/{command_boost} {command_boost_remove}`\n\nEach **💎 Supporter** can boost **1 Discord server** (7-day switch cooldown, waived if the bot left your old server):\n- **Tier 1 (1 boost)**: `💎` badge, custom Eggboard reaction emoji (`/{command_config} {command_eggboard} {command_eggboard_emoji}`), Auto-Drop **Egg** channel (`/{command_config} {command_auto_drop} {command_auto_drop_set}` every 6h–24h), and **1.5×** guild rate-limits.\n- **Tier 2 (2+ boosts)**: **2×** guild rate-limits, **3h** Auto-Drop interval, and zero-downtime redundancy!"
+                },
+                "favorites": {
+                    "title": "About Favorites",
+                    "desc": "**Commands**: `/{command_favorites} {command_favorites_list}`, `/{command_favorites} {command_favorites_add}`, `/{command_favorites} {command_favorites_remove}`\n\nSave **Egg**s to your **private Favorites** list so you can revisit them anytime on Discord or under the **Favorites** tab on the website."
+                },
+                "showcase": {
+                    "title": "About Showcase Eggs",
+                    "desc": "**Commands**: `/{command_showcase} {command_showcase_view}`, `/{command_showcase} {command_showcase_pin}`, `/{command_showcase} {command_showcase_unpin}`\n\nPin your favorite **collected or created Eggs** to show off on your public profile, `/{command_stats}`, and `/{command_showcase} {command_showcase_view}` (**3** slots free / **6** for 💎 Supporters)."
+                },
                 "leaderboard": {
                     "title": "About Leaderboards",
-                    "desc": "**Commands**: `/{command_leaderboard} {command_leaderboard_collections}`, `/{command_leaderboard} {command_leaderboard_creations}`, `/{command_leaderboard} {command_leaderboard_battles}`, `/{command_leaderboard} {command_leaderboard_battlers}`\n\nThe leaderboard commands allow you to view the **Top 15** of a certain category.\nThese categories are:\n- **Collections**: Users who have collected the most **Egg**s.\n- **Creations**: Users who have created the most **Egg**s.\n- **Battles**: **Egg**s that have won the most battles.\n- **Battlers**: Users who have won the most battles."
+                    "desc": "**Commands**: `/{command_leaderboard} {command_leaderboard_collections}`, `/{command_leaderboard} {command_leaderboard_creations}`, `/{command_leaderboard} {command_leaderboard_battles}`, `/{command_leaderboard} {command_leaderboard_battlers}`, `/{command_leaderboard} {command_leaderboard_votes}`, `/{command_leaderboard} {command_leaderboard_servers}`\n\nThe leaderboard commands allow you to view the **Top 15** of a certain category.\nThese categories are:\n- **Collections**: Users who have collected the most **Egg**s.\n- **Creations**: Users who have created the most **Egg**s.\n- **Battles**: **Egg**s that have won the most battles.\n- **Battlers**: Users who have won the most battles.\n- **Votes**: **Egg**s with the highest vote score.\n- **Servers**: Public servers that have created the most **Egg**s."
+                },
+                "stats": {
+                    "title": "About Egg Stats",
+                    "desc": "**Commands**: `/{command_stats}`\n\nUsing this command, you can **view Egg stats** for yourself or another user, including collection progress, created **Egg**s, battle record, leaderboard ranks, top-performing **Egg**s, Showcase **Egg**s, and unlocked achievements.\n\n**Parameters**:\n- `{param_stats_user}`: [Optional] The user whose stats you want to view. Defaults to yourself."
+                },
+                "eggboard": {
+                    "title": "About the Eggboard",
+                    "desc": "**Commands**: `/{command_config} {command_eggboard} {command_eggboard_set}`, `/{command_config} {command_eggboard} {command_eggboard_threshold}`, `/{command_config} {command_eggboard} {command_eggboard_secret}`, `/{command_config} {command_eggboard} {command_eggboard_disable}`\n\nWhen enabled in a server, messages that receive enough **🥚** reactions are automatically turned into **Egg**s (Eggboard **Egg**s have a **Teal** card border and a **🍳** badge) and showcased in the configured **Eggboard** channel!\n\nIf a post reaches **2×** the reaction threshold (unless disabled via `/{command_config} {command_eggboard} {command_eggboard_secret}`), the Egg is promoted to **Secret** (**Diamond Cyan** card border and **🍳 ⭐** badge) and remains Secret even if reactions later drop.\n\n**Rules**:\n- Bot/webhook messages, posts inside the Eggboard channel, and the author's own **🥚** reactions are ignored.\n- NSFW channel messages are skipped if the Eggboard channel is SFW.\n- Reaction counts update live on the Eggboard post."
                 },
                 "config": {
                     "title": "About Configuring {brand_name}",
-                    "desc": "**Commands**: `/{command_config} {command_lang}`, `/{command_config} {command_allow-ext-lang}`, `/{command_config} {command_privacy}`, `/{command_config} {command_log}`, `/{command_config} {command_allowed-ratings}`, `/{command_config} {command_join-button}`, `/{command_config} {command_battle-time}`, `/{command_config} {command_channel-rating}`\n\nThe configuration commands allow Server Managers to set up **{brand_name}** the way they see fit.\n\n- `/{command_config} {command_lang}`: Sets the bot's **response language** in this server (or for a user, if ran in DMs).\n  - `{param_lang_language}` parameter: The language to set.\n- `/{command_config} {command_allow-ext-lang}`: Permit usage of **user-specified languages** in this server.\n  - `{param_allow-ext-lang_allow}` parameter: True or False.\n- `/{command_config} {command_privacy}`: Change the **privacy setting** for this server (or for a user, if ran in DMs).\n  - `{param_privacy_public}` parameter: True or False.\n    - **In servers**: Allow **anyone** to **join this server** through **Egg**s created in it.\n    - **In DMs**: Allow anyone who **views one of your Eggs** to see your **username** and **profile**.\n- `/{command_config} {command_log}`: Set a **log channel** for **Egg creations and edits** that happen in this server.\n  - `{param_log_channel}` parameter: The log channel to use.\n- `/{command_config} {command_allowed-ratings} {command_allowed-ratings_normal}`: Change which **ratings** are allowed in **SFW channels**.\n  - `{param_allowed-ratings_normal_s}`, `{param_allowed-ratings_normal_q}`, `{param_allowed-ratings_normal_e}` parameters: Whether each rating is allowed. Omitted ones keep their current value.\n- `/{command_config} {command_allowed-ratings} {command_allowed-ratings_nsfw}`: Change which **ratings** are allowed in **NSFW channels**.\n  - `{param_allowed-ratings_nsfw_s}`, `{param_allowed-ratings_nsfw_q}`, `{param_allowed-ratings_nsfw_e}` parameters: Whether each rating is allowed. Omitted ones keep their current value.\n- `/{command_config} {command_join-button}`: Change whether the **\"Join Origin Server\"** button appears on **Egg**s gotten here.\n  - `{param_join-button_viewable}` parameter: True or False.\n- `/{command_config} {command_battle-time}`: Change how **long battles** last before they expire.\n  - `{param_battle-time_minutes}` parameter: How many minutes a battle should last.\n- `/{command_config} {command_channel-rating}`: Set the **default rating** for **Egg**s created in a channel.\n  - `{param_channel-rating_channel}` parameter: The channel to set the rating for.\n  - `{param_channel-rating_rating}` parameter: The new default rating for that channel."
+                    "desc": "**Commands**: `/{command_config} {command_lang}`, `/{command_config} {command_allow-ext-lang}`, `/{command_config} {command_privacy}`, `/{command_config} {command_log}`, `/{command_config} {command_allowed-ratings}`, `/{command_config} {command_join-button}`, `/{command_config} {command_battle-time}`, `/{command_config} {command_channel-rating}`, `/{command_config} {command_eggboard}`\n\nThe configuration commands allow Server Managers to set up **{brand_name}** the way they see fit.\n\n- `/{command_config} {command_lang}`: Sets the bot's **response language** in this server (or for a user, if ran in DMs).\n  - `{param_lang_language}` parameter: The language to set.\n- `/{command_config} {command_allow-ext-lang}`: Permit usage of **user-specified languages** in this server.\n  - `{param_allow-ext-lang_allow}` parameter: True or False.\n- `/{command_config} {command_privacy}`: Change the **privacy setting** for this server (or for a user, if ran in DMs).\n  - `{param_privacy_public}` parameter: True or False.\n    - **In servers**: Allow **anyone** to **join this server** through **Egg**s created in it.\n    - **In DMs**: Allow anyone who **views one of your Eggs** to see your **username** and **profile**.\n- `/{command_config} {command_log}`: Set a **log channel** for **Egg creations and edits** that happen in this server.\n  - `{param_log_channel}` parameter: The log channel to use.\n- `/{command_config} {command_allowed-ratings} {command_allowed-ratings_normal}`: Change which **ratings** are allowed in **SFW channels**.\n  - `{param_allowed-ratings_normal_s}`, `{param_allowed-ratings_normal_q}`, `{param_allowed-ratings_normal_e}` parameters: Whether each rating is allowed. Omitted ones keep their current value.\n- `/{command_config} {command_allowed-ratings} {command_allowed-ratings_nsfw}`: Change which **ratings** are allowed in **NSFW channels**.\n  - `{param_allowed-ratings_nsfw_s}`, `{param_allowed-ratings_nsfw_q}`, `{param_allowed-ratings_nsfw_e}` parameters: Whether each rating is allowed. Omitted ones keep their current value.\n- `/{command_config} {command_join-button}`: Change whether the **\"Join Origin Server\"** button appears on **Egg**s gotten here.\n  - `{param_join-button_viewable}` parameter: True or False.\n- `/{command_config} {command_battle-time}`: Change how **long battles** last before they expire.\n  - `{param_battle-time_minutes}` parameter: How many minutes a battle should last.\n- `/{command_config} {command_channel-rating}`: Set the **default rating** for **Egg**s created in a channel.\n  - `{param_channel-rating_channel}` parameter: The channel to set the rating for.\n  - `{param_channel-rating_rating}` parameter: The new default rating for that channel.\n- `/{command_config} {command_eggboard}` (`{command_eggboard_set}`, `{command_eggboard_threshold}`, `{command_eggboard_secret}`, `{command_eggboard_disable}`): Configure the server **Eggboard** channel, **🥚** threshold, and **2×** auto-Secret promotion."
                 },
                 "filter": {
                     "title": "About Filtering Eggs",
@@ -344,7 +632,6 @@
             "log": "**{actor}** ({username}) {action} **Egg #{egg_id}**",
             "afterdel": "**{actor}** ({username}) had {action} **Egg #{egg_id}**, but it was deleted.",
             "not_allowed": "Only **Server Managers** can execute actions.",
-            "show_extra_attachment": "$common.show_extra_attachment",
             "change_rating": "$rating.title",
             "change_lang": "$lang.title",
             "delete": "Delete",
@@ -360,8 +647,25 @@
         },
         "premium": {
             "daily": {
-                "text": "Here's your **Daily Egg** for today (*{date}*). Thanks for **supporting {brand_name}**!",
-                "title": "$eggs.send.eggn"
+                "title": "$eggs.send.eggn",
+                "text": "Here's your **Daily Egg** for today (*{date}*)!",
+                "text_dm": "Here's your **Daily Egg** for today (*{date}*). Thanks for **supporting {brand_name}**!",
+                "streak": "🔥 **{streak}-day streak**",
+                "best_suffix": " · 🏆 Best: **{best}**",
+                "milestone": "🎉 **Day {streak} Milestone!** Boosted **Secret Egg** odds active!",
+                "freeze_used": "❄️ **{count} Supporter Streak Freeze(s)** saved your streak! ({remaining}/{max} left this week)",
+                "rerolled": "🔁 Swapped out **Egg #{old_id}** using your **Supporter Reroll**!",
+                "next_reset": "-# Next Daily Egg <t:{ts}:R>",
+                "already_claimed": "You already claimed today's **Daily Egg** (**Egg #{egg_id}**).\n🔥 **{streak}-day streak**\n-# Next Daily Egg <t:{ts}:R>",
+                "already_claimed_no_egg": "You already claimed today's **Daily Egg**.\n🔥 **{streak}-day streak**\n-# Next Daily Egg <t:{ts}:R>",
+                "reroll_button": "Reroll",
+                "not_yours": "Only the owner of this **Daily Egg** can reroll it.",
+                "no_eggs": "No matching **Egg**s are available to claim right now.",
+                "err_supporter_only": "Daily Egg rerolls are a **💎 Supporter** perk.",
+                "err_daily_expired": "This **Daily Egg** is from a previous day and can no longer be rerolled.",
+                "err_daily_not_claimed": "Claim today's **Daily Egg** before rerolling.",
+                "err_daily_already_rerolled": "You already used today's **Daily Egg** reroll.",
+                "err_no_reroll_candidate": "No other **Egg**s are available to reroll right now."
             },
             "consent": {
                 "prompt": "As a **Supporter**, you get a **new Egg** in your DMs every day!\nBut, by default, **Explicit Eggs** are not part of the pool. Would you like to **include them** in your daily **Egg**s?\n\n-# By saying \"*Yes*\", you confirm that you are over 18.",
@@ -396,7 +700,7 @@
             "success": "Changed **Egg #{egg_id}**'s language to **{value}**."
         },
         "common": {
-            "show_extra_attachment": "Show Extra Attachment",
+            "open_link": "Open",
             "cancel": "Cancel",
             "not_found": "**Egg #{egg_id}** does not exist.",
             "cannot": "You don't have permission to manage this **Egg**.",
@@ -419,6 +723,8 @@
     "battle_a_description": "The ID of the first Egg in the fight.",
     "battle_b": "b",
     "battle_b_description": "The ID of the second Egg in the fight.",
+    "battle_tag": "tag",
+    "battle_tag_description": "Optional #tag to theme random picks (e.g. winter-2026).",
 
     "challenge": "challenge",
     "challenge_description": "Challenge another user to an Egg battle.",
@@ -426,6 +732,7 @@
     "challenge_against_description": "The user you want to challenge.",
     "challenge_using": "using",
     "challenge_using_description": "The ID of an Egg you've created or collected to bring into battle.",
+    "challenge_user": "Challenge",
 
     "config": "config",
     "config_description": "Configuration commands.",
@@ -494,20 +801,71 @@
     "channel-rating_rating": "rating",
     "channel-rating_rating_description": "The new default rating for that channel.",
 
+    "eggboard": "eggboard",
+    "eggboard_description": "Configure the server Eggboard.",
+    "eggboard_set": "set",
+    "eggboard_set_description": "Enable or move the Eggboard to a text channel.",
+    "eggboard_set_channel": "channel",
+    "eggboard_set_channel_description": "The text channel to post Eggboard Eggs in.",
+    "eggboard_set_threshold": "threshold",
+    "eggboard_set_threshold_description": "How many 🥚 reactions a message needs (1-1000).",
+    "eggboard_threshold": "threshold",
+    "eggboard_threshold_description": "Change how many 🥚 reactions a message needs.",
+    "eggboard_threshold_count": "count",
+    "eggboard_threshold_count_description": "Number of 🥚 reactions required (1-1000).",
+    "eggboard_secret": "secret",
+    "eggboard_secret_description": "Toggle making Eggboard Eggs secret at 2x the threshold.",
+    "eggboard_secret_enabled": "enabled",
+    "eggboard_secret_enabled_description": "Make Eggboard Eggs secret when they reach 2x the reaction threshold.",
+    "eggboard_disable": "disable",
+    "eggboard_disable_description": "Disable the Eggboard in this server.",
+    "eggboard_emoji": "emoji",
+    "eggboard_emoji_description": "Set a custom Eggboard reaction emoji (Supporter Boost perk).",
+    "eggboard_emoji_emoji": "emoji",
+    "eggboard_emoji_emoji_description": "Unicode emoji or custom server emoji. Leave blank to reset to 🥚.",
+
+    "auto_drop": "auto-drop",
+    "auto_drop_description": "Configure boosted Auto-Drop Eggs.",
+    "auto_drop_set": "set",
+    "auto_drop_set_description": "Schedule automatic random Eggs (Supporter Boost perk).",
+    "auto_drop_set_channel": "channel",
+    "auto_drop_set_channel_description": "The text channel for Auto-Drop Eggs.",
+    "auto_drop_set_interval": "interval",
+    "auto_drop_set_interval_description": "How often to post a random Egg (3h requires Tier 2).",
+    "auto_drop_disable": "disable",
+    "auto_drop_disable_description": "Disable Auto-Drop Eggs in this server.",
+
+    "boost": "boost",
+    "boost_description": "Boost a server with your 💎 Supporter subscription!",
+    "boost_status": "status",
+    "boost_status_description": "View your active boost and this server's boost status.",
+    "boost_set": "set",
+    "boost_set_description": "Boost this server to unlock custom Eggboard emoji, Auto-Drop, and higher rate-limits.",
+    "boost_remove": "remove",
+    "boost_remove_description": "Remove your active server boost.",
+
+    "notifications": "notifications",
+    "notifications_description": "Configure your creator milestone notification preferences.",
+    "notifications_web": "web",
+    "notifications_web_description": "Show milestone notifications in your website inbox (default: True).",
+    "notifications_dm": "dm",
+    "notifications_dm_description": "Receive milestone notifications via Discord DM (default: False).",
+    "notifications_collections": "collections",
+    "notifications_collections_description": "Notify on collection milestones (10 / 50 / 100 / 500).",
+    "notifications_votes": "votes",
+    "notifications_votes_description": "Notify on vote score milestones (+10 / +25 / +50 / +100).",
+    "notifications_eggboard_secret": "eggboard-secret",
+    "notifications_eggboard_secret_description": "Notify when your Egg is promoted to Secret on an Eggboard.",
+    "notifications_battle_wins": "battle-wins",
+    "notifications_battle_wins_description": "Notify on battle win milestones (1 / 5 / 10 / 25).",
+
     "create": "create",
     "create_description": "Create an Egg.",
     "create_text": "text",
-    "create_text_description": "The text included with the Egg.",
     "create_file": "file",
-    "create_file_description": "The attachment included with the Egg as a file.",
     "create_link": "link",
-    "create_link_description": "The attachment included with the Egg as a URL.",
     "create_rating": "rating",
-    "create_rating_description": "The content rating of the Egg.",
     "create_secret": "secret",
-    "create_secret_description": "This Egg should only appear randomly.",
-    "create_lang": "language",
-    "create_lang_description": "The language used by the Egg's content.",
 
     "lay": "lay",
 
@@ -537,17 +895,14 @@
     "edit_id": "id",
     "edit_id_description": "The ID of the Egg to edit.",
     "edit_text": "text",
-    "edit_text_description": "The new text included with the Egg.",
-    "edit_file": "file",
-    "edit_file_description": "The new attachment included with the Egg as a file.",
-    "edit_link": "link",
-    "edit_link_description": "The new attachment included with the Egg as a URL.",
-    "edit_rating": "rating",
-    "edit_rating_description": "The content rating of the Egg.",
     "edit_secret": "secret",
-    "edit_secret_description": "This Egg should only appear randomly.",
-    "edit_lang": "language",
-    "edit_lang_description": "The language used by the Egg's content.",
+
+    "tags": "tags",
+    "tags_description": "View or edit up to 3 lowercase #tags on an Egg.",
+    "tags_id": "id",
+    "tags_id_description": "The ID of the Egg.",
+    "tags_tags": "tags",
+    "tags_tags_description": "Up to 3 comma/space-separated tags (or 'clear' to remove all). Leave blank to view.",
 
     "report": "report",
     "report_description": "Report an Egg.",
@@ -570,6 +925,39 @@
     "collected_secret": "only-secret",
     "collected_secret_description": "You want to filter your collection by \"secret only\".",
 
+    "daily": "daily",
+    "daily_description": "Claim your free Daily Egg and build your streak!",
+
+    "favorites": "favorites",
+    "favorites_description": "Manage and browse your private favorite Eggs.",
+    "favorites_list": "list",
+    "favorites_list_description": "Browse your private Favorites list.",
+    "favorites_check": "check",
+    "favorites_check_description": "Check if a specific Egg ID is in your Favorites.",
+    "favorites_rating": "rating",
+    "favorites_rating_description": "Filter your Favorites by a content rating.",
+    "favorites_secret": "only-secret",
+    "favorites_secret_description": "Filter your Favorites by \"secret only\".",
+    "favorites_add": "add",
+    "favorites_add_description": "Save an Egg to your private Favorites.",
+    "favorites_remove": "remove",
+    "favorites_remove_description": "Remove an Egg from your private Favorites.",
+    "favorites_egg_id": "id",
+    "favorites_egg_id_description": "The ID of the Egg.",
+
+    "showcase": "showcase",
+    "showcase_description": "View or manage pinned Showcase Eggs.",
+    "showcase_view": "view",
+    "showcase_view_description": "View your or another user's pinned Showcase Eggs.",
+    "showcase_user": "user",
+    "showcase_user_description": "The user whose Showcase you want to view. Defaults to yourself.",
+    "showcase_pin": "pin",
+    "showcase_pin_description": "Pin a collected or created Egg to your public Showcase.",
+    "showcase_unpin": "unpin",
+    "showcase_unpin_description": "Remove an Egg from your public Showcase.",
+    "showcase_egg_id": "id",
+    "showcase_egg_id_description": "The ID of the Egg.",
+
     "my-eggs": "my-eggs",
     "my-eggs_description": "View your created Eggs, or check a specific Egg you created.",
     "my-eggs_check": "check",
@@ -580,9 +968,11 @@
     "my-eggs_secret_description": "You want to filter your creations by \"secret only\".",
 
     "search": "search",
-    "search_description": "Search for an Egg by its text.",
+    "search_description": "Search for Eggs by text and/or tags.",
     "search_text": "text",
-    "search_text_description": "The text to search for.",
+    "search_text_description": "Text to search for.",
+    "search_tags": "tags",
+    "search_tags_description": "Tags filter: space/comma = AND, ~tag = OR, -tag = exclude.",
 
     "leaderboard": "leaderboard",
     "leaderboard_description": "View leaderboards for various stats.",
@@ -598,6 +988,23 @@
 
     "leaderboard_battlers": "battlers",
     "leaderboard_battlers_description": "See who has won the most battles.",
+
+    "leaderboard_votes": "votes",
+    "leaderboard_votes_description": "See which Eggs have the highest vote score.",
+
+    "leaderboard_servers": "servers",
+    "leaderboard_servers_description": "See which public servers have created the most Eggs.",
+
+    "stats": "stats",
+    "stats_description": "View Egg stats for yourself or another user.",
+    "stats_user": "user",
+    "stats_user_description": "The user to view stats for. Defaults to yourself.",
+
+    "showdown": "showdown",
+    "showdown_description": "View and vote on today's Daily Global Showdown battle!",
+
+    "event": "event",
+    "event_description": "View active Seasonal Egg Hunts and event leaderboards!",
 
     "help": "help",
     "help_description": "Get info about {brand_name} or a command.",

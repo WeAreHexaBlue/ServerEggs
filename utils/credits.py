@@ -1,3 +1,5 @@
+import asyncio
+
 from discord.ext import commands
 
 from . import misc
@@ -22,6 +24,19 @@ async def credit_name(bot: commands.Bot, uid: int) -> str | None:
     return misc.format_user_display(user, username=user.name)
 
 async def render_credits(bot: commands.Bot, roles: dict, locales: dict) -> str:
+    unique_uids: list[int] = []
+    seen: set[int] = set()
+    for entries in CREDITS.values():
+        groups = entries.values() if isinstance(entries, dict) else (entries,)
+        for group in groups:
+            for uid in group:
+                if uid not in seen:
+                    seen.add(uid)
+                    unique_uids.append(uid)
+
+    resolved = await asyncio.gather(*(credit_name(bot, uid) for uid in unique_uids))
+    name_map = dict(zip(unique_uids, resolved))
+
     sections = []
 
     for role, entries in CREDITS.items():
@@ -29,7 +44,7 @@ async def render_credits(bot: commands.Bot, roles: dict, locales: dict) -> str:
 
         if isinstance(entries, dict):
             for code, uids in entries.items():
-                users = [name for uid in uids if (name := await credit_name(bot, uid))]
+                users = [name for uid in uids if (name := name_map.get(uid))]
 
                 if not users:
                     continue
@@ -38,7 +53,7 @@ async def render_credits(bot: commands.Bot, roles: dict, locales: dict) -> str:
                 lines.append(f"- ***{lang}***: {', '.join(users)}")
         else:
             for uid in entries:
-                if name := await credit_name(bot, uid):
+                if name := name_map.get(uid):
                     lines.append(f"- {name}")
 
         sections.append("\n".join(lines))

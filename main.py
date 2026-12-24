@@ -1,11 +1,7 @@
 import asyncio
 import datetime
 import os
-import re
-import tomllib
 import traceback
-from importlib import metadata as importlib_metadata
-from pathlib import Path
 
 import aiohttp
 import discord
@@ -13,53 +9,51 @@ import dotenv
 from cachetools import TTLCache
 from discord import app_commands as app
 from discord.ext import commands
-from tortoise import Tortoise
 
 import utils
 import views
-from schema import EmbedHost, Guild, Presence, User
-from tortoise_config import TORTOISE_ORM
+from schema import Achievement, EmbedHost, Presence, SeasonalEvent
 
 dotenv.load_dotenv()
 
-def get_version() -> str:
-    try:
-        return importlib_metadata.version("seggs")
-    except importlib_metadata.PackageNotFoundError:
-        pass
+VERSION = utils.VERSION
 
-    try:
-        with open(Path(__file__).with_name("pyproject.toml"), "rb") as f:
-            return tomllib.load(f)["project"]["version"]
-    except (OSError, KeyError, tomllib.TOMLDecodeError):
-        return "unknown"
-
-VERSION = get_version()
 
 class ServerEggs(commands.Bot):
     def __init__(self):
-        super().__init__(commands.when_mentioned, intents=discord.Intents.default())
+        intents = discord.Intents.default()
+        intents.message_content = True
+        super().__init__(
+            commands.when_mentioned,
+            intents=intents,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
         self.locales = {}
-        self.lang_cache = TTLCache(10000, ttl=3600)
+        self.lang_cache = TTLCache(10000, ttl=60)
 
         self.presences = []
         self.embed_hosts = []
+        self.achievements = []
+        self.events = []
+        self.guild_boost_tiers: dict[int, int] = {}
 
         self.startup_announced = False
         self.locale_warnings = []
 
     async def setup_hook(self):
-        await Tortoise.init(config=TORTOISE_ORM)
-
         self.http_session = aiohttp.ClientSession()
+        self.api = utils.ApiClient(self)
 
-        self.locales, warnings = await asyncio.to_thread(utils.load_locales, "./lang")
+        self.add_dynamic_items(*views.PERSISTENT_DYNAMIC_ITEMS)
+
+        self.locales, warnings = await asyncio.to_thread(utils.load_locales, str(utils.BASE_DIR / "lang"))
         self.locale_warnings = warnings
 
         await self.tree.set_translator(utils.UITranslator(self))
 
-        for file in os.listdir("./cogs"):
+        cogs_dir = utils.BASE_DIR / "cogs"
+        for file in os.listdir(cogs_dir):
             if file.endswith(".py") and not file.startswith("__"):
                 await self.load_extension(f"cogs.{file[:-3]}")
         await self.load_extension("jishaku")
@@ -69,12 +63,42 @@ class ServerEggs(commands.Bot):
         dev_guild = utils.developer_guild()
         if dev_guild is not None:
             await self.tree.sync(guild=dev_guild)
-        
-        await self.refresh_presences()
-        await self.refresh_embed_hosts()
+
+        try:
+            await self.refresh_presences()
+        except Exception as e:  # noqa: BLE001
+            print(f"log: failed to load initial presences: {e}")
+
+        try:
+            await self.refresh_embed_hosts()
+        except Exception as e:  # noqa: BLE001
+            print(f"log: failed to load initial embed hosts: {e}")
+
+        try:
+            await self.refresh_achievements()
+        except Exception as e:  # noqa: BLE001
+            print(f"log: failed to load initial achievements: {e}")
+
+        try:
+            await self.refresh_events()
+        except Exception as e:  # noqa: BLE001
+            print(f"log: failed to load initial events: {e}")
+
+        try:
+            await self.refresh_guild_boost_tiers()
+        except Exception as e:  # noqa: BLE001
+            print(f"log: failed to load initial guild boost tiers: {e}")
+
+        self._resume_scans_task = asyncio.create_task(self._resume_scans(), name="csam-scan-resume")
+
+    async def _resume_scans(self):
+        try:
+            await self.api.resume_scans()
+        except Exception as e:  # noqa: BLE001
+            await utils.log_error(self, f"Failed to resume pending CSAM scans: {e}")
 
     async def refresh_presences(self) -> list[Presence]:
-        presences = await Presence.all()
+        presences = await self.api.list_presences()
 
         for presence in presences:
             presence.current = False
@@ -84,40 +108,70 @@ class ServerEggs(commands.Bot):
         return self.presences
 
     async def refresh_embed_hosts(self) -> list[EmbedHost]:
-        embed_hosts = await EmbedHost.all()
+        embed_hosts = await self.api.list_embed_hosts()
 
         self.embed_hosts[:] = embed_hosts
 
         return self.embed_hosts
 
+    async def refresh_achievements(self) -> list[Achievement]:
+        achievements = await self.api.list_achievements()
+
+        self.achievements[:] = achievements
+
+        return self.achievements
+
+    async def refresh_events(self) -> list[SeasonalEvent]:
+        events = await self.api.list_events()
+
+        self.events[:] = events
+
+        return self.events
+
+    async def refresh_guild_boost_tiers(self) -> dict[int, int]:
+        tiers = await self.api.get_active_guild_boost_tiers()
+
+        self.guild_boost_tiers = tiers
+
+        return self.guild_boost_tiers
+
     async def get_lang(self, ctx: discord.Interaction) -> str:
         if not ctx.guild:
             cache_key = f"user_{ctx.user.id}"
+            user_lang = self.lang_cache.get(cache_key)
 
-            if cache_key not in self.lang_cache:
-                user, _ = await User.get_or_create(id=ctx.user.id)
-                self.lang_cache[cache_key] = user.lang
+            if user_lang is None:
+                user = await self.api.get_user(ctx.user.id, ensure=True)
+                user_lang = user.lang if user else ""
+                self.lang_cache[cache_key] = user_lang
 
-            return self.lang_cache[cache_key] or "en"
+            return user_lang or "en"
 
         guild_lang_key = f"guild_{ctx.guild.id}"
         guild_allow_key = f"guild_{ctx.guild.id}_allowextlang"
 
-        if guild_lang_key not in self.lang_cache or guild_allow_key not in self.lang_cache:
-            guild, _ = await Guild.get_or_create(id=ctx.guild.id)
-            self.lang_cache[guild_lang_key] = guild.lang
-            self.lang_cache[guild_allow_key] = guild.allow_ext_lang
+        guild_lang = self.lang_cache.get(guild_lang_key)
+        allow_ext_lang = self.lang_cache.get(guild_allow_key)
 
-        if self.lang_cache[guild_allow_key]:
+        if guild_lang is None or allow_ext_lang is None:
+            guild = await self.api.get_guild(ctx.guild.id, ensure=True)
+            guild_lang = guild.lang if guild else "en"
+            allow_ext_lang = guild.allow_ext_lang if guild else True
+            self.lang_cache[guild_lang_key] = guild_lang
+            self.lang_cache[guild_allow_key] = allow_ext_lang
+
+        if allow_ext_lang:
             user_key = f"user_{ctx.user.id}"
+            user_lang = self.lang_cache.get(user_key)
 
-            if user_key not in self.lang_cache:
-                user, _ = await User.get_or_create(id=ctx.user.id)
-                self.lang_cache[user_key] = user.lang
+            if user_lang is None:
+                user = await self.api.get_user(ctx.user.id, ensure=True)
+                user_lang = user.lang if user else ""
+                self.lang_cache[user_key] = user_lang
 
-            return self.lang_cache[user_key] or self.lang_cache[guild_lang_key]
+            return user_lang or guild_lang
         else:
-            return self.lang_cache[guild_lang_key]
+            return guild_lang
 
     async def fetch_lines(self, ctx: discord.Interaction):
         lang = await self.get_lang(ctx)
@@ -139,10 +193,11 @@ class ServerEggs(commands.Bot):
         if session is not None and not session.closed:
             await session.close()
 
-        await Tortoise.close_connections()
         await super().close()
 
+
 bot = ServerEggs()
+
 
 @bot.event
 async def on_ready():
@@ -151,11 +206,17 @@ async def on_ready():
 
     bot.launch_time = datetime.datetime.now(tz=datetime.UTC)
 
-    logch_id = int(os.getenv("DEVELOPER_LOG_CHANNEL") or 0)
+    try:
+        logch_id = int(os.getenv("DEVELOPER_LOG_CHANNEL") or 0)
+    except ValueError:
+        logch_id = 0
     logch = bot.get_channel(logch_id) if logch_id else None
 
     if logch is not None:
-        await logch.send(f"**{utils.BRAND["name"]}** has started on **discord.py {discord.__version__}**")
+        try:
+            await logch.send(f"**{utils.BRAND['name']}** has started on **discord.py {discord.__version__}**")
+        except discord.HTTPException:
+            pass
 
         for warning in getattr(bot, "locale_warnings", []):
             await utils.log_long(bot, warning)
@@ -166,45 +227,57 @@ async def on_ready():
 
     bot.startup_announced = True
 
+
 @bot.event
 async def on_guild_join(guild: discord.Guild):
     invite_url = None
-    try:
-        invite = await guild.rules_channel.create_invite() if guild.rules_channel else await guild.text_channels[0].create_invite()
-        invite_url = invite.url
-    except discord.Forbidden:
-        pass
+    target = guild.rules_channel or (guild.text_channels[0] if guild.text_channels else None)
+    if target is not None:
+        try:
+            invite = await target.create_invite()
+            invite_url = invite.url
+        except (discord.Forbidden, discord.HTTPException):
+            pass
 
-    await Guild.update_or_create(defaults={ "invite": invite_url }, id=guild.id)
+    try:
+        await bot.api.update_guild(guild.id, invite=invite_url)
+    except Exception as e:  # noqa: BLE001
+        await utils.log_error(bot, f"Failed to register joined guild {guild.id}: {e}")
 
     e = discord.Embed(
         title=utils.BRAND["name"],
         color=discord.Color.blurple(),
-        description=f"**{utils.BRAND["name"]}** has joined **{guild.name}**!"
+        description=f"**{utils.BRAND['name']}** has joined **{guild.name}**!",
     )
     e.add_field(
         name="What to do now",
         value="- Set an **enticing description** for your server with `/config server-description`.\n- If you **don't want strangers** to join this server through the Eggs, use `/config privacy public:False`.\n- Set your **language** with `/config lang`, if it's **not English**.\n- If you want to **enforce your server language**, use `/config allow-ext-lang allow:False`.\n- If you want to **keep track of Egg creations and edits**, use `/config log`.",
-        inline=False
+        inline=False,
     )
     e.add_field(
         name="For Server Managers",
         value="**Not always** is an **Egg worth reporting** to the global **Egg Moderators**.\nIf you feel like it's not appropriate for your members, you can simply **stop it** from **appearing here** by using `/filter`.",
-        inline=False
+        inline=False,
     )
     if invite_url is None:
         e.add_field(
             name="WARNING: No Invite Permission",
-            value=f"**{utils.BRAND["name"]}** was invited without **Create Invite** permissions. This means your server is now considered private.\nIf you do not want this, **grant the permission** and run `/config privacy public:True`.",
-            inline=False
+            value=f"**{utils.BRAND['name']}** was invited without **Create Invite** permissions. This means your server is now considered private.\nIf you do not want this, **grant the permission** and run `/config privacy public:True`.",
+            inline=False,
         )
     utils.brand_embed(e)
 
     systemch = guild.system_channel
+    sent = False
 
     if systemch and systemch.permissions_for(guild.me).send_messages:
-        await systemch.send(embed=e)
-    else:
+        try:
+            await systemch.send(embed=e)
+            sent = True
+        except (discord.Forbidden, discord.HTTPException):
+            pass
+
+    if not sent:
         for channel in guild.text_channels:
             if channel.permissions_for(guild.me).send_messages:
                 try:
@@ -213,58 +286,118 @@ async def on_guild_join(guild: discord.Guild):
                 except (discord.Forbidden, discord.HTTPException):
                     continue
 
+
 @bot.event
 async def on_guild_remove(guild: discord.Guild):
-    record = await Guild.get_or_none(id=guild.id)
+    try:
+        await bot.api.delete_guild(guild.id)
+    except Exception as e:  # noqa: BLE001
+        await utils.log_error(bot, f"Failed to delete removed guild {guild.id}: {e}")
 
-    if record is not None: await record.delete()
 
 @bot.tree.error
 async def app_command_error(ctx: discord.Interaction, error):
-    lines, myloc = await bot.get_section(ctx, "error")
-
     ratelimited = error if isinstance(error, utils.RateLimited) else getattr(error, "__cause__", None)
     if isinstance(ratelimited, utils.RateLimited):
         await utils.send_ratelimited(ctx, ratelimited.retry_after)
         return
 
-    e = discord.Embed(title=myloc["title"], color=0xd62450, description=str(error))
+    try:
+        lines, myloc = await bot.get_section(ctx, "error")
+    except Exception:  # noqa: BLE001
+        locale_tag = ctx.locale.value if ctx.locale else "en"
+        fallback = utils.pick_locale(bot.locales, locale_tag)["lines"] if bot.locales else {
+            "embed": {"author": utils.BRAND["name"], "footer": utils.brand_values()["footer"]},
+            "error": {"title": "An error occurred"},
+        }
+        lines = utils.resolve_tokens(fallback, utils.token_resolvers(bot.locales or None, locale_tag))
+        myloc = lines.get("error", {"title": "An error occurred"})
+
+    if isinstance(error, (app.CheckFailure, utils.ApiError)):
+        safe_desc = utils.truncate(str(error), 3990)
+    else:
+        safe_desc = myloc.get("generic", "An unexpected error occurred. Please try again later.")
+
+    e = discord.Embed(title=myloc["title"], color=0xD62450, description=safe_desc)
     utils.brand_embed(e, lines)
 
-    if ctx.response.is_done():
-        await ctx.followup.send(embed=e)
-    else:
-        await ctx.response.send_message(embed=e)
+    try:
+        if ctx.response.is_done():
+            await ctx.followup.send(embed=e, ephemeral=True)
+        else:
+            await ctx.response.send_message(embed=e, ephemeral=True)
+    except discord.HTTPException:
+        pass
 
-    traceback.print_exception(type(error), error, error.__traceback__)
+    cmd_name = ctx.command.qualified_name if ctx.command is not None else "unknown"
+    guild_id = ctx.guild.id if ctx.guild is not None else "DM"
+    tb_text = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+    await utils.log_long(
+        bot,
+        f"Command `{cmd_name}` failed for user `{ctx.user.id}` in `{guild_id}`:\n```py\n{tb_text}\n```",
+    )
+
 
 @bot.tree.context_menu(name="eggify")
 @app.allowed_installs(guilds=True, users=False)
 @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
-@utils.ratelimit("create")
 async def eggify(ctx: discord.Interaction, message: discord.Message):
+    if not await utils.ensure_not_ratelimited_peek(ctx, "create"):
+        return
+
     await ctx.response.defer(ephemeral=True)
 
     lines, myloc = await bot.get_section(ctx, "eggs/eggify")
 
-    file = message.attachments[0] if message.attachments else None
-
-    content = message.content
-    link = None
-
-    url_match = re.search(r'(?<!\]\()<?(https?://[^\s>]+)>?\s*$', content)
-
-    if url_match and not file:
-        link = url_match.group(1)
-        content = content[:url_match.start()].strip()
-
-    if not (file or link):
-        await ctx.followup.send(content=myloc["no_attach"], ephemeral=True)
+    content, file, link, error_key = utils.extract_eggify_content(message)
+    if error_key is not None:
+        if error_key in ("too_big", "supported_only"):
+            err_msg = bot.get_lines("eggs/create_edit", lines)[error_key]
+        else:
+            err_msg = myloc[error_key]
+        await ctx.followup.send(content=err_msg, ephemeral=True)
         return
 
-    content = utils.truncate(content, 4000)
+    guild = await bot.api.get_guild(ctx.guild.id, ensure=True) if ctx.guild else None
+    _, default_rating = utils.modal_rating_options(guild, ctx.channel)
+    server_default = utils.pick_locale(bot.locales, ctx.locale.value).get(
+        "lang_default", "Server Default"
+    )
+    draft = views.EggDraft(
+        guild=guild,
+        channel=ctx.channel,
+        text=content,
+        file=file,
+        link=link,
+        rating=default_rating,
+        server_default_label=server_default,
+    )
 
-    await ctx.followup.send(content=myloc["ready"], view=views.PreEggify(bot, lines, content, file, link), ephemeral=True)
+    await ctx.followup.send(
+        view=views.EggDraftView(bot, lines, draft),
+        ephemeral=True,
+    )
+
+
+@bot.tree.context_menu(name=app.locale_str("Challenge", key="challenge_user"))
+@app.allowed_installs(guilds=True, users=False)
+@app.allowed_contexts(guilds=True, dms=False, private_channels=False)
+async def challenge_user(ctx: discord.Interaction, user: discord.Member):
+    if not await utils.ensure_not_ratelimited_peek(ctx, "battle"):
+        return
+
+    lines, myloc = await bot.get_section(ctx, "battles/challenge")
+
+    if user.id == ctx.user.id:
+        await ctx.response.send_message(myloc["self"], ephemeral=True)
+        return
+
+    if user.bot:
+        await ctx.response.send_message(myloc["bot"], ephemeral=True)
+        return
+
+    await ctx.response.send_modal(views.ChallengeStartModal(bot, lines, user))
+
 
 if __name__ == "__main__":
     bot.run(os.getenv("DISCORD_TOKEN"))

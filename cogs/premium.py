@@ -3,11 +3,12 @@ import datetime
 import random
 
 import discord
+from discord import app_commands as app
 from discord.ext import commands, tasks
 
 import utils
 import views
-from schema import Rating, User
+from schema import Egg, User
 
 DAILY_BATCH_SIZE = 20
 
@@ -21,84 +22,235 @@ class Premium(commands.Cog):
         self.send_daily_eggs.cancel()
 
     def lines_for(self, user: User) -> dict:
-        return self.bot.locales.get(user.lang or "en", self.bot.locales["en"])["lines"]
+        return utils.pick_locale(self.bot.locales, user.lang or "en")["lines"]
 
-    async def roll_daily_egg(self, user: User):
-        collected_ids = list(await user.collected.all().values_list("id", flat=True))
-
-        allowed = [Rating.SAFE, Rating.QUESTIONABLE]
-        if user.allow_explicit_dms:
-            allowed.append(Rating.EXPLICIT)
-
-        egg = await utils.random_egg(
-            None, None,
-            exclude_ids=collected_ids,
-            secret_chance=0.25,
-            allowed_ratings=allowed,
+    @staticmethod
+    def build_daily_intro(
+        myloc: dict,
+        status: dict,
+        *,
+        is_dm: bool = False,
+        freezes_consumed: int = 0,
+        is_milestone: bool = False,
+        rerolled_from: int | None = None,
+    ) -> str:
+        return views.build_daily_intro(
+            myloc,
+            status,
+            is_dm=is_dm,
+            freezes_consumed=freezes_consumed,
+            is_milestone=is_milestone,
+            rerolled_from=rerolled_from,
         )
 
-        if egg is None:
-            egg = await utils.random_egg(
-                None, None,
-                exclude_ids=collected_ids,
-                secret_chance=1.0,
-                allowed_ratings=allowed,
-            )
+    @app.command(name="daily", description="daily_description")
+    @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    async def daily(self, ctx: discord.Interaction):
+        if not await utils.ensure_not_ratelimited(ctx, "interact"):
+            return
 
-        if egg is None:
-            egg = await utils.random_egg(
-                None, None,
-                secret_chance=0.25,
-                allowed_ratings=allowed,
-            )
+        await ctx.response.defer()
 
-        return egg
+        lines, myloc = await self.bot.get_section(ctx, "premium/daily")
+        is_supporter = await utils.is_ctx_supporter(ctx)
+        guild_id = ctx.guild.id if ctx.guild else None
+        is_nsfw = utils.channel_is_nsfw(ctx.channel)
+
+        payload = await self.bot.api.claim_daily_egg(
+            ctx.user.id,
+            is_supporter=is_supporter,
+            guild_id=guild_id,
+            is_nsfw=is_nsfw,
+            source="command",
+        )
+        status = payload.get("status") or {}
+
+        if payload.get("already_claimed"):
+            reset_ts = views.daily_reset_unix(status.get("next_reset_at")) or int(
+                datetime.datetime.now(tz=datetime.UTC).timestamp()
+            )
+            egg_id = status.get("daily_egg_id")
+            if egg_id is not None:
+                msg = myloc["already_claimed"].format(
+                    egg_id=egg_id,
+                    streak=int(status.get("streak") or 0),
+                    ts=reset_ts,
+                )
+            else:
+                msg = myloc["already_claimed_no_egg"].format(
+                    streak=int(status.get("streak") or 0),
+                    ts=reset_ts,
+                )
+            try:
+                await ctx.delete_original_response()
+            except discord.HTTPException:
+                pass
+            await ctx.followup.send(
+                view=views.DailyAlreadyClaimedView(
+                    msg,
+                    owner_id=ctx.user.id,
+                    day=status.get("today_utc") or datetime.datetime.now(tz=datetime.UTC).strftime("%Y-%m-%d"),
+                    reroll_label=myloc["reroll_button"],
+                    can_reroll=bool(status.get("can_reroll")),
+                ),
+                ephemeral=True,
+            )
+            return
+
+        egg_data = payload.get("egg")
+        if not egg_data:
+            try:
+                await ctx.delete_original_response()
+            except discord.HTTPException:
+                pass
+            await ctx.followup.send(myloc["no_eggs"], ephemeral=True)
+            return
+
+        egg = Egg.from_api(egg_data)
+        collected = bool(payload.get("collected", False))
+        guild = await self.bot.api.get_guild(ctx.guild.id) if ctx.guild else None
+        creator = await utils.get_or_fetch_user(self.bot, egg.creator_id)
+        intro = self.build_daily_intro(
+            myloc,
+            status,
+            is_dm=ctx.guild is None,
+            freezes_consumed=int(payload.get("freezes_consumed") or 0),
+            is_milestone=bool(payload.get("is_milestone", False)),
+        )
+        reveal_private = await utils.can_override_user_privacy(self.bot, ctx)
+
+        container, sfile = await utils.get_egg_layout(
+            self.bot,
+            lines,
+            egg,
+            creator,
+            collected,
+            guild=guild,
+            include_links=True,
+            title=utils.egg_title(egg, myloc["title"].format(egg_id=egg.id)),
+            intro=intro,
+            reveal_private=reveal_private,
+        )
+
+        view = views.DailyEggView(
+            self.bot,
+            lines,
+            egg,
+            container,
+            owner_id=ctx.user.id,
+            day=status.get("today_utc") or datetime.datetime.now(tz=datetime.UTC).strftime("%Y-%m-%d"),
+            collected=collected,
+            can_reroll=bool(status.get("can_reroll")),
+            allow_battle=ctx.guild is not None,
+        )
+        await ctx.followup.send(
+            file=sfile or discord.utils.MISSING,
+            view=view,
+        )
 
     async def send_daily_egg(self, dbuser: User, now: datetime.datetime):
-        first = dbuser.last_daily_at is None
-
         user = await utils.get_or_fetch_user(self.bot, dbuser.id)
 
-        if user is None:
-            dbuser.last_daily_at = now
-            await dbuser.save(update_fields=["last_daily_at"])
+        payload = await self.bot.api.claim_daily_egg(
+            dbuser.id,
+            is_supporter=True,
+            source="dm",
+        )
+        if payload.get("already_claimed"):
             return
 
-        egg = await self.roll_daily_egg(dbuser)
-
-        if egg is None:
-            dbuser.last_daily_at = now
-            await dbuser.save(update_fields=["last_daily_at"])
+        egg_data = payload.get("egg")
+        if not egg_data:
             return
 
-        collected = False
-        if not await dbuser.collected.filter(id=egg.id).exists():
-            await dbuser.collected.add(egg)
-            collected = True
-
-        lines = utils.resolve_tokens(self.lines_for(dbuser), utils.token_resolvers(self.bot.locales, dbuser.lang or "en"))
-        myloc = self.bot.get_lines("premium/daily", lines)
-
-        creator = await utils.get_or_fetch_user(self.bot, egg.creator_id)
-
-        container, sfile, vfile, vlink = await utils.get_egg_layout(
-            self.bot, lines, egg, creator, collected,
-            title=utils.egg_title(egg, myloc["title"].format(egg_id=egg.id)),
-            intro=myloc["text"].format(date=now.strftime("%d/%m/%Y")),
+        egg = Egg.from_api(egg_data)
+        dm_rollback = payload.get("dm_rollback")
+        first = bool(
+            dm_rollback
+            and dm_rollback.get("last_daily_at") is None
+            and dm_rollback.get("daily_last_claim_date") is None
         )
 
+        if user is None:
+            if dm_rollback:
+                await self.bot.api.revert_daily_dm(
+                    dbuser.id,
+                    egg_id=egg.id,
+                    mark_dm_attempted=True,
+                    previous=dm_rollback,
+                )
+            return
+
         try:
+            collected = bool(payload.get("collected", False))
+            status = payload.get("status") or {}
+
+            lines = utils.resolve_tokens(
+                self.lines_for(dbuser),
+                utils.token_resolvers(self.bot.locales, dbuser.lang or "en"),
+            )
+            myloc = self.bot.get_lines("premium/daily", lines)
+
+            creator = await utils.get_or_fetch_user(self.bot, egg.creator_id)
+            intro = self.build_daily_intro(
+                myloc,
+                status,
+                is_dm=True,
+                freezes_consumed=int(payload.get("freezes_consumed") or 0),
+                is_milestone=bool(payload.get("is_milestone", False)),
+            )
+
+            container, sfile = await utils.get_egg_layout(
+                self.bot,
+                lines,
+                egg,
+                creator,
+                collected,
+                guild=None,
+                include_links=True,
+                title=utils.egg_title(egg, myloc["title"].format(egg_id=egg.id)),
+                intro=intro,
+            )
+
             await user.send(
                 file=sfile or discord.utils.MISSING,
-                view=views.GetEgg(self.bot, lines, egg, None, creator, container, vfile, vlink)
+                view=views.DailyEggView(
+                    self.bot,
+                    lines,
+                    egg,
+                    container,
+                    owner_id=dbuser.id,
+                    day=status.get("today_utc") or now.strftime("%Y-%m-%d"),
+                    collected=collected,
+                    can_reroll=bool(status.get("can_reroll")),
+                    allow_battle=False,
+                ),
             )
         except discord.Forbidden as e:
-            dbuser.last_daily_at = now
-            await dbuser.save(update_fields=["last_daily_at"])
-            await utils.log_error(self.bot, f"Daily Egg DM forbidden for {dbuser.id}: {e} (code {getattr(e, 'code', '?')})")
+            await utils.log_error(
+                self.bot,
+                f"Daily Egg DM forbidden for {dbuser.id}: {e} (code {getattr(e, 'code', '?')})",
+            )
+            if dm_rollback:
+                await self.bot.api.revert_daily_dm(
+                    dbuser.id,
+                    egg_id=egg.id,
+                    mark_dm_attempted=True,
+                    previous=dm_rollback,
+                )
             return
-        except discord.HTTPException as e:
-            await utils.log_error(self.bot, f"Daily Egg DM failed for {dbuser.id}: {e} (code {getattr(e, 'code', '?')})")
+        except Exception as e:  # noqa: BLE001
+            await utils.log_error(
+                self.bot,
+                f"Daily Egg DM failed for {dbuser.id}: {e} (code {getattr(e, 'code', '?')})",
+            )
+            if dm_rollback:
+                await self.bot.api.revert_daily_dm(
+                    dbuser.id,
+                    egg_id=egg.id,
+                    mark_dm_attempted=False,
+                    previous=dm_rollback,
+                )
             return
         else:
             if first and not dbuser.allow_explicit_dms:
@@ -107,13 +259,10 @@ class Premium(commands.Cog):
                 except Exception as e:  # noqa: BLE001
                     await utils.log_error(self.bot, f"Explicit consent view failed for {dbuser.id}: {e}")
 
-        dbuser.last_daily_at = now
-        await dbuser.save(update_fields=["last_daily_at"])
-
     @tasks.loop(minutes=10)
     async def send_daily_eggs(self):
         try:
-            if not utils.USER_SUPPORTER_SKU_ID:
+            if not utils.is_supporter_enabled():
                 return
 
             try:
@@ -126,17 +275,7 @@ class Premium(commands.Cog):
                 return
 
             now = datetime.datetime.now(tz=datetime.UTC)
-            ids = list(supporter_ids)
-
-            due = list(await User.filter(id__in=ids, last_daily_at__isnull=True).limit(DAILY_BATCH_SIZE))
-
-            if len(due) < DAILY_BATCH_SIZE:
-                seen = {user.id for user in due}
-                rest = await User.filter(
-                    id__in=[id for id in ids if id not in seen],
-                    last_daily_at__lte=now - datetime.timedelta(hours=24),
-                ).order_by("last_daily_at").limit(DAILY_BATCH_SIZE - len(due))
-                due.extend(rest)
+            due = await self.bot.api.get_due_daily_users(list(supporter_ids), limit=DAILY_BATCH_SIZE)
 
             for dbuser in due:
                 try:
@@ -151,6 +290,7 @@ class Premium(commands.Cog):
     @send_daily_eggs.before_loop
     async def before_send_daily_eggs(self):
         await self.bot.wait_until_ready()
+
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(Premium(bot))

@@ -1,153 +1,239 @@
-import datetime
-import random
-
 import discord
 from discord.ext import commands
 
-from schema import Battle, BattleStatus, BattleVote, Egg, Guild, User
+from schema import Battle
 
-from . import attach, embed, i18n, log, misc
+from . import attach, embed, i18n, log, misc, sku
 
 
-async def fight_pool_ids(user: User) -> list[int]:
-    created = await Egg.filter(creator=user).values_list("id", flat=True)
-    collected = await Egg.filter(collectors=user).values_list("id", flat=True)
-
-    return list(dict.fromkeys(created + collected))
-
-async def random_fight_egg(user: User, guild: Guild | None = None, channel=None, *, exclude_ids=None):
-    ids = await fight_pool_ids(user)
-
-    if exclude_ids:
-        ids = [egg_id for egg_id in ids if egg_id not in exclude_ids]
-
-    if not ids:
-        return None
-
-    query = Egg.filter(id__in=ids).filter(rating__in=misc.channel_ratings(guild, channel))
-
-    query = query.filter(pending_scan=False)
-
-    if guild:
-        filtered = await Egg.filter(filtered_in__id=guild.id).values_list("id", flat=True)
-        if filtered:
-            query = query.exclude(id__in=filtered)
-
-        if not guild.allow_ext_lang:
-            query = query.filter(lang=i18n.lang_base(guild.lang))
-    count = await query.count()
-
-    if count == 0:
-        return None
-
-    return await query.offset(random.randint(0, count - 1)).first()
-
-async def battle_side(bot: commands.Bot, lines: dict, myloc: dict, egg, side: str) -> dict:
+async def battle_side(
+    bot: commands.Bot,
+    lines: dict,
+    myloc: dict,
+    egg,
+    side: str,
+    *,
+    reveal_private: bool = False,
+    max_total: int = embed.CV2_TEXT_LIMIT,
+) -> dict:
     creator = await misc.get_or_fetch_user(bot, egg.creator_id)
 
-    media, sfile, extrafile, extralink = attach.get_media(egg)
+    media, sfile, link_preview = await attach.get_media(egg, bot)
 
     header = embed.brand_header(lines, embed.egg_title(egg, myloc["eggn"].format(egg_id=egg.id, side=side)))
     footer = embed.brand_footer(lines)
 
-    description = embed.fit_text(egg.text, header, footer)
+    creator_supporter = bool(
+        egg.creator_id
+        and (egg.creator_public or reveal_private)
+        and await sku.is_user_supporter(bot, egg.creator_id)
+    )
+    fields = [
+        embed.egg_data_block(
+            myloc,
+            egg,
+            creator,
+            public=egg.creator_public or reveal_private,
+            include_origin=False,
+            supporter=creator_supporter,
+        )
+    ]
 
-    body = [f"{header}\n\n{description}" if description else header]
+    preview_items = None
+    fixed_texts = list(fields)
+    if link_preview is not None:
+        preview_items, preview_text = embed.build_link_preview_items(myloc, *link_preview)
+        fixed_texts.append(preview_text)
 
-    if creator is not None:
-        value = misc.format_user_display(creator, username=creator.name)
-    else:
-        value = myloc["unknown_creator"].format(user_id=egg.creator_id)
+    description = embed.fit_text(egg.text, header, footer, *fixed_texts, max_total=max_total)
 
-    body.append(f"### {myloc["creator"]}\n{value}")
+    body: list[str | discord.ui.Item] = [
+        embed.title_section(header, embed.egg_web_url(egg.id)),
+        *([description] if description else []),
+        *fields,
+    ]
 
-    container = embed.egg_container(embed.get_egg_color(egg), body, media, lines=lines)
+    container = embed.egg_container(
+        embed.get_egg_color(egg),
+        body,
+        media,
+        preview_items=preview_items,
+        lines=lines,
+    )
 
     return {
         "container": container,
         "sfile": sfile,
-        "vfile": extrafile,
-        "vlink": extralink
     }
 
-async def build_battle_message(bot: commands.Bot, lines: dict, myloc: dict, egg_a, egg_b) -> list[dict]:
-    return [await battle_side(bot, lines, myloc, egg_a, "A"), await battle_side(bot, lines, myloc, egg_b, "B")]
 
-async def count_votes(battle) -> tuple[int, int]:
-    rows = await BattleVote.filter(battle=battle).values("choice")
+async def build_battle_message(
+    bot: commands.Bot,
+    lines: dict,
+    myloc: dict,
+    egg_a,
+    egg_b,
+    *,
+    intro_len: int = 0,
+    reveal_private: bool = False,
+) -> list[dict]:
+    side_budget = max((embed.CV2_TEXT_LIMIT - intro_len - 40) // 2, 400)
+    return [
+        await battle_side(bot, lines, myloc, egg_a, "A", reveal_private=reveal_private, max_total=side_budget),
+        await battle_side(bot, lines, myloc, egg_b, "B", reveal_private=reveal_private, max_total=side_budget),
+    ]
 
-    count_a = sum(1 for row in rows if row["choice"] == 0)
-    count_b = len(rows) - count_a
 
-    return count_a, count_b
+def result_layout(
+    lines: dict,
+    myloc: dict,
+    battle: Battle,
+    *,
+    steal_note: str | None = None,
+) -> discord.ui.LayoutView:
+    winner_id = battle.winner_id
+    count_a = battle.votes_a
+    count_b = battle.votes_b
 
-def result_layout(lines: dict, myloc: dict, winner, count_a: int, count_b: int) -> discord.ui.LayoutView:
-    if winner is not None:
+    if winner_id is not None:
         color = discord.Color.gold()
-        title = myloc["result_win_title"].format(egg_id=winner.id)
-        description = myloc["result_win"].format(egg_id=winner.id, votes=max(count_a, count_b), opponent_votes=min(count_a, count_b))
+        title = myloc["result_win_title"].format(egg_id=winner_id)
+        description = myloc["result_win"].format(
+            egg_id=winner_id,
+            votes=max(count_a, count_b),
+            opponent_votes=min(count_a, count_b),
+        )
+        if steal_note:
+            description = f"{description}\n\n{steal_note}"
+        elif battle.stealable_egg_id is not None:
+            description = f"{description}\n\n{myloc['steal_available'].format(egg_id=battle.stealable_egg_id)}"
+        elif battle.winner_already_collected:
+            description = f"{description}\n\n{myloc['steal_already_owned_note']}"
     else:
         color = discord.Color.blurple()
         title = myloc["result_tie_title"]
         description = myloc["result_tie"].format(votes_a=count_a, votes_b=count_b)
 
-    body = [f"{embed.brand_header(lines, title)}\n\n{description}"]
+    body: list[str | discord.ui.Item] = [
+        embed.title_section(embed.brand_header(lines, title), embed.battle_web_url(battle.id)),
+        description,
+    ]
 
     view = discord.ui.LayoutView(timeout=None)
     view.add_item(embed.egg_container(color, body, lines=lines))
 
+    from views.battles import BattleNewButton, BattleRematchButton, BattleStealButton
+
+    has_steal = steal_note is None and battle.stealable_egg_id is not None
+    row_buttons: list[discord.ui.Item] = []
+    if has_steal:
+        row_buttons.append(
+            BattleStealButton(
+                battle.id,
+                myloc["steal_button"].format(egg_id=battle.stealable_egg_id),
+            )
+        )
+    if battle.user_a_id is not None and battle.user_b_id is not None:
+        row_buttons.append(
+            BattleRematchButton(
+                battle.user_a_id,
+                battle.user_b_id,
+                myloc["rematch_button"],
+                style=discord.ButtonStyle.secondary if has_steal else discord.ButtonStyle.primary,
+            )
+        )
+    else:
+        row_buttons.append(BattleNewButton(myloc["new_battle_button"]))
+
+    view.add_item(discord.ui.ActionRow(*row_buttons))
+
     return view
 
-async def finalize_battle(bot: commands.Bot, battle):
-    guild = await battle.guild
-    locale = bot.locales.get(guild.lang if guild else "", bot.locales["en"])
-    lines = locale["lines"]
-    myloc = bot.get_lines("battles/battle", lines)
 
-    count_a, count_b = await count_votes(battle)
+def format_battle_finish_reply(myloc: dict, battle: Battle) -> str:
+    if battle.user_a_id is not None and battle.user_b_id is not None:
+        if battle.winner_id is not None and battle.winner_user_id is not None:
+            loser_id = battle.loser_user_id or (
+                battle.user_b_id if battle.winner_user_id == battle.user_a_id else battle.user_a_id
+            )
+            if battle.stealable_egg_id is not None:
+                return myloc["finished_challenge_steal"].format(
+                    winner=f"<@{battle.winner_user_id}>",
+                    loser=f"<@{loser_id}>",
+                    winner_egg=battle.winner_id,
+                    steal_egg=battle.stealable_egg_id,
+                )
+            return myloc["finished_challenge_win"].format(
+                winner=f"<@{battle.winner_user_id}>",
+                loser=f"<@{loser_id}>",
+                winner_egg=battle.winner_id,
+            )
+        return myloc["finished_challenge_tie"].format(
+            user_a=f"<@{battle.user_a_id}>",
+            user_b=f"<@{battle.user_b_id}>",
+        )
 
-    winner = None
-    if count_a > count_b: winner_id = battle.egg_a_id
-    elif count_b > count_a: winner_id = battle.egg_b_id
-    else: winner_id = None
+    if battle.winner_id is not None:
+        return myloc["finished_public_win"].format(egg_id=battle.winner_id)
+    return myloc["finished"]
 
-    if winner_id is not None:
-        winner = await Egg.get_or_none(id=winner_id)
 
-    winner_user_id = None
-    if winner_id is not None:
-        if winner_id == battle.egg_a_id: winner_user_id = battle.user_a_id
-        elif winner_id == battle.egg_b_id: winner_user_id = battle.user_b_id
-
-    battle.winner_id = winner_id
-    battle.winner_user_id = winner_user_id
-    battle.status = BattleStatus.FINISHED
-    await battle.save(update_fields=["winner_id", "winner_user_id", "status"])
-
+async def finalize_battle_message(bot: commands.Bot, battle: Battle):
     if battle.channel_id is None or battle.message_id is None:
         return
 
+    locale = i18n.pick_locale(bot.locales, battle.guild_lang)
+    lines = i18n.resolve_tokens(locale["lines"], i18n.token_resolvers(bot.locales, battle.guild_lang))
+    myloc = bot.get_lines("battles/battle", lines)
+
     channel = bot.get_channel(battle.channel_id)
     if channel is None:
+        try:
+            channel = await bot.fetch_channel(battle.channel_id)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            return
+
+    try:
+        message = await channel.fetch_message(battle.message_id)
+    except discord.HTTPException:
         return
 
-    try: message = await channel.fetch_message(battle.message_id)
-    except discord.HTTPException: return
+    try:
+        await message.edit(attachments=[], view=result_layout(lines, myloc, battle))
+    except discord.HTTPException:
+        pass
 
-    try: await message.edit(view=result_layout(lines, myloc, winner, count_a, count_b))
-    except discord.HTTPException: pass
+    participant_mentions = [
+        discord.Object(id=uid)
+        for uid in (battle.user_a_id, battle.user_b_id)
+        if uid is not None
+    ]
+    reply_mentions = (
+        discord.AllowedMentions(everyone=False, roles=False, users=participant_mentions, replied_user=False)
+        if participant_mentions
+        else discord.AllowedMentions.none()
+    )
 
-    try: await message.reply(content=myloc["finished"])
-    except discord.HTTPException: pass
+    try:
+        await message.reply(
+            content=format_battle_finish_reply(myloc, battle),
+            allowed_mentions=reply_mentions,
+        )
+    except discord.HTTPException:
+        pass
+
 
 FINALIZE_BATCH_LIMIT = 10
 
+
 async def finalize_due_battles(bot: commands.Bot):
-    due = await Battle.filter(status=BattleStatus.OPEN, ends_at__lte=datetime.datetime.now(datetime.UTC)).limit(FINALIZE_BATCH_LIMIT + 1)
+    finalized, overflow = await bot.api.finalize_due_battles(FINALIZE_BATCH_LIMIT)
 
-    if len(due) > FINALIZE_BATCH_LIMIT:
-        await log.log_error(bot, f"{len(due)}+ battles due; finalizing first {FINALIZE_BATCH_LIMIT}, remainder next tick.")
-        due = due[:FINALIZE_BATCH_LIMIT]
+    if overflow:
+        await log.log_error(bot, f"More than {FINALIZE_BATCH_LIMIT} battles due; finalized first {FINALIZE_BATCH_LIMIT}, remainder next tick.")
 
-    for battle in due:
-        await finalize_battle(bot, battle)
+    for battle in finalized:
+        try:
+            await finalize_battle_message(bot, battle)
+        except Exception as err:  # noqa: BLE001
+            await log.log_error(bot, f"Failed to finalize battle {battle.id}: {err}")

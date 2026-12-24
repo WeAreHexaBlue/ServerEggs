@@ -1,151 +1,15 @@
 import collections
-import difflib
 import random
-import re
-import unicodedata
 
 import discord
 from discord import app_commands as app
 from discord.ext import commands
-from tortoise.expressions import Q
-from tortoise.transactions import in_transaction
 
 import utils
 import views
-from schema import Egg, Guild, Rating, User
+from schema import Egg, Rating
+from utils.api import ApiError
 
-CUSTOM_EMOJI_RE = re.compile(r"<a?:(\w+):\d+>")
-LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)]*)\)")
-AUTOLINK_RE = re.compile(r"<(\w+://[^>]+)>")
-
-EMOJI_RANGES = (
-    (0x1F000, 0x1FAFF),
-    (0x2600, 0x27BF),
-    (0x2B00, 0x2BFF),
-)
-
-def is_emoji(code: int) -> bool:
-    return any(start <= code <= end for start, end in EMOJI_RANGES)
-
-EMOJI_ALIASES = {}
-for start, end in EMOJI_RANGES:
-    for code in range(start, end + 1):
-        name = unicodedata.name(chr(code), None)
-        if not name:
-            continue
-        for _word in name.lower().split():
-            EMOJI_ALIASES.setdefault(_word, set()).add(chr(code))
-
-ACCENT_RANGES = (
-    (0x00C0, 0x024F),
-    (0x1E00, 0x1EFF),
-)
-
-ACCENT_VARIANTS = {}
-for start, end in ACCENT_RANGES:
-    for code in range(start, end + 1):
-        ch = chr(code)
-        base = unicodedata.normalize("NFD", ch)
-        if len(base) > 1:
-            ACCENT_VARIANTS.setdefault(base[0], set()).add(ch)
-
-ACCENT_BASE = {variant: base for base, variants in ACCENT_VARIANTS.items() for variant in variants}
-
-def fold_accents(text: str) -> str:
-    decomposed = unicodedata.normalize("NFD", text)
-    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
-
-def accent_pattern(text: str) -> str:
-    out = []
-    for ch in text:
-        base = ACCENT_BASE.get(ch, ch)
-        variants = ACCENT_VARIANTS.get(base)
-        if variants:
-            out.append("[" + "".join(sorted(variants | {base})) + "]")
-        else:
-            out.append(re.escape(ch))
-    return "".join(out)
-
-def normalize(text: str) -> str:
-    text = CUSTOM_EMOJI_RE.sub(r"\1", text)
-    text = LINK_RE.sub(r"\1 \2", text)
-    text = AUTOLINK_RE.sub(r"\1", text)
-
-    out = []
-    for ch in text:
-        if is_emoji(ord(ch)):
-            name = unicodedata.name(ch, "")
-            if name:
-                out.append(name)
-                continue
-        out.append(ch)
-
-    return fold_accents("".join(out)).lower()
-
-def expand(text: str) -> set[str]:
-    terms = {text}
-
-    terms.update(CUSTOM_EMOJI_RE.findall(text))
-
-    for ch in text:
-        if is_emoji(ord(ch)):
-            terms.add(ch)
-            name = unicodedata.name(ch, "")
-            if name:
-                terms.add(name)
-                terms.update(name.lower().split())
-
-    for word in re.findall(r"[a-z0-9']+", text.lower()):
-        terms.update(EMOJI_ALIASES.get(word, ()))
-
-    return terms
-
-FUZZY_MIN_WORD = 4
-FUZZY_CUTOFF = 0.7
-
-def fuzzy_score(query: str, text: str) -> float:
-    qwords = [w for w in re.findall(r"[a-z0-9']+", query.lower()) if len(w) >= FUZZY_MIN_WORD]
-
-    if not qwords:
-        return 0.0
-
-    twords = re.findall(r"[a-z0-9']+", text.lower())
-
-    if not twords:
-        return 0.0
-
-    return max(
-        difflib.SequenceMatcher(None, q, t).ratio()
-        for q in qwords
-        for t in twords
-    )
-
-FUZZY_LIMIT = 50
-FUZZY_THRESHOLD = 0.2
-
-async def fuzzy_ids(query: str, guild_id: int | None = None, allowed_ratings: list[Rating] | None = None, lang: str | None = None) -> list[int]:
-    where = ["secret = false", "pending_scan = false"]
-
-    if allowed_ratings:
-        values = ", ".join(f"'{rating.value if hasattr(rating, 'value') else rating}'" for rating in allowed_ratings)
-        where.append(f"rating IN ({values})")
-
-    if lang is not None:
-        lang_literal = lang.replace("'", "''")
-        where.append(f"lang = '{lang_literal}'")
-
-    if guild_id is not None:
-        where.append(f"id NOT IN (SELECT egg_id FROM guild_filtered_eggs WHERE guild_id = {guild_id})")
-
-    literal = query.replace("'", "''")
-
-    sql = f"SELECT id FROM egg WHERE {' AND '.join(where)} AND text %> '{literal}' ORDER BY text <->> '{literal}' LIMIT {FUZZY_LIMIT}"
-
-    async with in_transaction() as tx:
-        await tx.execute_query(f"SELECT set_config('pg_trgm.word_similarity_threshold', '{FUZZY_THRESHOLD}', true)")
-        _, rows = await tx.execute_query(sql)
-
-    return [row[0] for row in rows]
 
 class Eggstras(commands.Cog):
     def __init__(self, bot: commands.Bot):
@@ -159,76 +23,72 @@ class Eggstras(commands.Cog):
             fn = app.describe(**{key: f"{prefix}_{key}_description" for key in ("check", "rating", "secret")})(fn)
             fn = app.rename(**{key: f"{prefix}_{key}" for key in ("check", "rating", "secret")})(fn)
             return app.command(name=name, description=f"{prefix}_description")(fn)
+
         return apply
 
-    async def egg_loop(self, ctx: discord.Interaction, mode: str, check: int | None, rating: Rating | None, secret: bool | None):
+    async def egg_loop(
+        self,
+        ctx: discord.Interaction,
+        mode: str,
+        check: int | None,
+        rating: Rating | None,
+        secret: bool | None,
+        *,
+        ephemeral: bool = False,
+    ):
         if not await utils.ensure_not_ratelimited(ctx, "read"):
             return
 
-        await ctx.response.defer()
+        await ctx.response.defer(ephemeral=ephemeral)
 
         lines, myloc = await self.bot.get_section(ctx, "eggstras/loop")
 
-        guild = await Guild.get_or_none(id=ctx.guild.id) if ctx.guild else None
+        guild_id = ctx.guild.id if ctx.guild else None
+        is_nsfw = utils.channel_is_nsfw(ctx.channel)
 
-        allowed = utils.channel_ratings(guild, ctx.channel)
+        try:
+            loop = await self.bot.api.list_eggs(
+                mode=mode,
+                user_id=ctx.user.id,
+                guild_id=guild_id,
+                is_nsfw=is_nsfw,
+                check_id=check,
+                rating=rating,
+                secret=bool(secret),
+            )
+        except ApiError as err:
+            if (
+                err.code
+                in (
+                    "not_collected",
+                    "not_created",
+                    "not_favorited",
+                    "rating_not_allowed",
+                    "lang_not_allowed",
+                )
+                and err.code in myloc
+            ):
+                await ctx.followup.send(myloc[err.code].format(egg_id=check), ephemeral=ephemeral)
+            elif err.code == "rating_not_allowed_filter" and err.code in myloc:
+                await ctx.followup.send(myloc["rating_not_allowed_filter"], ephemeral=ephemeral)
+            else:
+                await ctx.followup.send(err.message, ephemeral=ephemeral)
+            return
 
-        user, _ = await User.get_or_create(id=ctx.user.id)
+        if not loop:
+            await ctx.followup.send(myloc["empty"], ephemeral=ephemeral)
+            return
 
-        match mode:
-            case "collected":
-                field = user.collected
-            case "created":
-                field = user.eggs
-
-        if check is not None:
-            egg = await field.filter(id=check).prefetch_related("creator", "origin").first()
-
-            if not egg or egg.pending_scan:
-                await ctx.followup.send(myloc[f"not_{mode}"].format(egg_id=check))
-                return
-
-            if egg.rating not in allowed:
-                await ctx.followup.send(myloc["rating_not_allowed"].format(egg_id=check))
-                return
-
-            if guild and not guild.allow_ext_lang and utils.lang_base(egg.lang) != utils.lang_base(guild.lang):
-                await ctx.followup.send(myloc["lang_not_allowed"].format(egg_id=check))
-                return
-
-            loop = [egg]
-        else:
-            query = field.all().prefetch_related("creator", "origin")
-
-            query = query.filter(pending_scan=False)
-
-            if rating is not None and rating not in allowed:
-                await ctx.followup.send(myloc["rating_not_allowed_filter"])
-                return
-
-            query = query.filter(rating__in=allowed)
-
-            if rating is not None:
-                query = query.filter(rating=rating)
-
-            if secret:
-                query = query.filter(secret=True)
-
-            if guild and not guild.allow_ext_lang:
-                query = query.filter(lang=utils.lang_base(guild.lang))
-            loop = await query
-
-            if not loop:
-                await ctx.followup.send(myloc["empty"])
-                return
+        guild = await self.bot.api.get_guild(guild_id) if guild_id else None
+        reveal_private = await utils.can_override_user_privacy(self.bot, ctx)
 
         eggs = collections.deque(loop)
         eggs.rotate(random.randint(0, len(eggs)))
 
-        view = await views.EggLoop.create(self.bot, lines, myloc, ctx.user, eggs)
+        view = await views.EggLoop.create(self.bot, lines, myloc, ctx.user, eggs, guild=guild, reveal_private=reveal_private)
         sfile = view.sfile or discord.utils.MISSING
 
-        await ctx.followup.send(file=sfile, view=view)
+        await ctx.followup.send(file=sfile, view=view, ephemeral=ephemeral)
 
     @loop_command("collected", "collected")
     async def collected(self, ctx: discord.Interaction, check: int | None, rating: Rating | None, secret: bool | None):
@@ -239,88 +99,253 @@ class Eggstras(commands.Cog):
         await self.egg_loop(ctx, "created", check, rating, secret)
 
     @app.command(name="search", description="search_description")
-    @app.rename(text="search_text")
-    @app.describe(text="search_text_description")
+    @app.rename(text="search_text", tags="search_tags")
+    @app.describe(text="search_text_description", tags="search_tags_description")
     @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
-    async def search(self, ctx: discord.Interaction, text: str):
+    async def search(self, ctx: discord.Interaction, text: str | None = None, tags: str | None = None):
         if not await utils.ensure_not_ratelimited(ctx, "search"):
+            return
+
+        query = (text or "").strip()
+        tag_query = (tags or "").strip()
+        lines, myloc = await self.bot.get_section(ctx, "eggstras/search")
+
+        if not query and not tag_query:
+            await ctx.response.send_message(myloc["no_query"], ephemeral=True)
             return
 
         await ctx.response.defer()
 
-        lines, myloc = await self.bot.get_section(ctx, "eggstras/search")
+        guild_id = ctx.guild.id if ctx.guild else None
+        is_nsfw = utils.channel_is_nsfw(ctx.channel)
 
-        guild = await Guild.get_or_none(id=ctx.guild.id) if ctx.guild else None
+        eggs = await self.bot.api.search_eggs(
+            query,
+            tag=tag_query or None,
+            guild_id=guild_id,
+            is_nsfw=is_nsfw,
+        )
 
-        allowed = utils.channel_ratings(guild, ctx.channel)
-
-        query = text.strip()
-
-        if not query:
-            await ctx.followup.send(myloc["empty"].format(query=text))
+        if not eggs:
+            raw_display = " · ".join(
+                part for part in (query, f"tags: {tag_query}" if tag_query else "") if part
+            )
+            display_query = discord.utils.escape_markdown(raw_display)
+            await ctx.followup.send(myloc["empty"].format(query=display_query))
             return
 
-        base = Egg.all().prefetch_related("creator", "origin")
-        base = base.filter(secret=False)
-        base = base.filter(pending_scan=False)
-        base = base.filter(rating__in=allowed)
-
-        if guild and not guild.allow_ext_lang:
-            base = base.filter(lang=utils.lang_base(guild.lang))
-        if ctx.guild:
-            filtered = await Egg.filter(filtered_in__id=ctx.guild.id).values_list("id", flat=True)
-            if filtered:
-                base = base.filter(id__not_in=filtered)
-
-        norm_query = normalize(query)
-
-        sql = Q(text__iposix_regex=accent_pattern(query))
-        for alt in expand(query) - {query}:
-            sql |= Q(text__icontains=alt)
-
-        eggs = [egg for egg in await base.filter(sql) if norm_query in normalize(egg.text or "")]
-
-        if eggs:
-            eggs.sort(key=lambda egg: (
-                normalize(egg.text or "") != norm_query,
-                not normalize(egg.text or "").startswith(norm_query),
-                len(egg.text or ""),
-                egg.id,
-            ))
-        else:
-            lang_filter = utils.lang_base(guild.lang) if (guild and not guild.allow_ext_lang) else None
-            ids = await fuzzy_ids(query, ctx.guild.id if ctx.guild else None, allowed, lang_filter)
-
-            if ids:
-                fetched = {egg.id: egg for egg in await base.filter(id__in=ids)}
-
-                scored = [(fuzzy_score(query, normalize(egg.text or "")), egg) for egg in fetched.values()]
-                scored = [(score, egg) for score, egg in scored if score >= FUZZY_CUTOFF]
-                scored.sort(key=lambda item: (-item[0], len(item[1].text or ""), item[1].id))
-                eggs = [egg for _, egg in scored]
-            else:
-                eggs = []
-
-            if not eggs:
-                await ctx.followup.send(myloc["empty"].format(query=query))
-                return
+        guild = await self.bot.api.get_guild(guild_id) if guild_id else None
+        reveal_private = await utils.can_override_user_privacy(self.bot, ctx)
 
         loop = collections.deque(eggs)
 
-        view = await views.EggLoop.create(self.bot, lines, myloc, ctx.user, loop)
+        view = await views.EggLoop.create(self.bot, lines, myloc, ctx.user, loop, guild=guild, reveal_private=reveal_private)
 
         await ctx.followup.send(
             file=view.sfile or discord.utils.MISSING,
-            view=view
+            view=view,
         )
+
+    favorites = app.Group(
+        name="favorites",
+        description="favorites_description",
+        allowed_contexts=app.AppCommandContext(guild=True, dm_channel=True, private_channel=True),
+    )
+
+    @favorites.command(name="favorites_list", description="favorites_list_description")
+    @app.choices(rating=list(utils.RATING_CHOICES))
+    @app.rename(check="favorites_check", rating="favorites_rating", secret="favorites_secret")
+    @app.describe(
+        check="favorites_check_description",
+        rating="favorites_rating_description",
+        secret="favorites_secret_description",
+    )
+    async def favorites_list(
+        self,
+        ctx: discord.Interaction,
+        check: int | None = None,
+        rating: Rating | None = None,
+        secret: bool | None = None,
+    ):
+        await self.egg_loop(ctx, "favorites", check, rating, secret, ephemeral=True)
+
+    @favorites.command(name="favorites_add", description="favorites_add_description")
+    @app.rename(egg_id="favorites_egg_id")
+    @app.describe(egg_id="favorites_egg_id_description")
+    async def favorites_add(self, ctx: discord.Interaction, egg_id: int):
+        if not await utils.ensure_not_ratelimited(ctx, "interact"):
+            return
+
+        await ctx.response.defer(ephemeral=True)
+        _, myloc = await self.bot.get_section(ctx, "eggstras/favorites")
+        try:
+            await self.bot.api.favorite_egg(ctx.user.id, egg_id)
+        except ApiError as err:
+            if err.code == "not_found":
+                await ctx.followup.send(myloc["not_found"].format(egg_id=egg_id), ephemeral=True)
+            else:
+                await ctx.followup.send(err.message, ephemeral=True)
+            return
+
+        await ctx.followup.send(myloc["added"].format(egg_id=egg_id), ephemeral=True)
+
+    @favorites.command(name="favorites_remove", description="favorites_remove_description")
+    @app.rename(egg_id="favorites_egg_id")
+    @app.describe(egg_id="favorites_egg_id_description")
+    async def favorites_remove(self, ctx: discord.Interaction, egg_id: int):
+        if not await utils.ensure_not_ratelimited(ctx, "interact"):
+            return
+
+        await ctx.response.defer(ephemeral=True)
+        _, myloc = await self.bot.get_section(ctx, "eggstras/favorites")
+        res = await self.bot.api.unfavorite_egg(ctx.user.id, egg_id)
+        key = "removed" if res.get("removed", True) else "not_saved"
+        await ctx.followup.send(myloc[key].format(egg_id=egg_id), ephemeral=True)
+
+    showcase = app.Group(
+        name="showcase",
+        description="showcase_description",
+        allowed_contexts=app.AppCommandContext(guild=True, dm_channel=True, private_channel=True),
+    )
+
+    @showcase.command(name="showcase_view", description="showcase_view_description")
+    @app.rename(user="showcase_user")
+    @app.describe(user="showcase_user_description")
+    async def showcase_view(self, ctx: discord.Interaction, user: discord.User | None = None):
+        if not await utils.ensure_not_ratelimited(ctx, "read"):
+            return
+
+        await ctx.response.defer()
+        lines, myloc = await self.bot.get_section(ctx, "eggstras/showcase")
+        target = user or ctx.user
+
+        if target.bot:
+            await ctx.followup.send(myloc["bot"])
+            return
+
+        can_override = await utils.can_override_user_privacy(self.bot, ctx)
+        owner_is_supporter = await utils.is_user_supporter(self.bot, target.id)
+        try:
+            res = await self.bot.api.get_user_showcase(
+                target.id,
+                viewer_id=ctx.user.id,
+                can_override_privacy=can_override,
+                owner_is_supporter=owner_is_supporter,
+                is_nsfw=utils.channel_is_nsfw(ctx.channel),
+                guild_id=ctx.guild.id if ctx.guild else None,
+            )
+        except ApiError as err:
+            if err.status == 403:
+                display = utils.format_user_display(target, supporter=False)
+                await ctx.followup.send(myloc["private"].format(user=display))
+            elif err.status == 404:
+                display = utils.format_user_display(target, supporter=False)
+                await ctx.followup.send(myloc["empty_user"].format(user=display))
+            else:
+                await ctx.followup.send(err.message)
+            return
+
+        eggs_data = res.get("eggs") or []
+        if not eggs_data:
+            display = utils.format_user_display(
+                target,
+                username=target.name if (target.id == ctx.user.id or can_override) else None,
+                supporter=bool((target.id == ctx.user.id or can_override) and owner_is_supporter),
+            )
+            await ctx.followup.send(myloc["empty_user"].format(user=display))
+            return
+
+        guild_id = ctx.guild.id if ctx.guild else None
+        guild = await self.bot.api.get_guild(guild_id) if guild_id else None
+        eggs = collections.deque(Egg.from_api(item) for item in eggs_data)
+        loop_loc = self.bot.get_lines("eggstras/loop", lines)
+        view = await views.EggLoop.create(
+            self.bot,
+            lines,
+            loop_loc,
+            ctx.user,
+            eggs,
+            guild=guild,
+            reveal_private=can_override,
+        )
+        await ctx.followup.send(file=view.sfile or discord.utils.MISSING, view=view)
+
+    @showcase.command(name="showcase_pin", description="showcase_pin_description")
+    @app.rename(egg_id="showcase_egg_id")
+    @app.describe(egg_id="showcase_egg_id_description")
+    async def showcase_pin(self, ctx: discord.Interaction, egg_id: int):
+        if not await utils.ensure_not_ratelimited(ctx, "interact"):
+            return
+
+        await ctx.response.defer(ephemeral=True)
+        _, myloc = await self.bot.get_section(ctx, "eggstras/showcase")
+        is_supporter = await utils.is_ctx_supporter(ctx)
+        try:
+            res = await self.bot.api.pin_showcase_egg(
+                ctx.user.id,
+                egg_id,
+                is_supporter=is_supporter,
+            )
+        except ApiError as err:
+            if err.code == "not_found":
+                await ctx.followup.send(myloc["not_found"].format(egg_id=egg_id), ephemeral=True)
+            elif err.code == "not_owned":
+                await ctx.followup.send(myloc["not_owned"], ephemeral=True)
+            elif err.code == "showcase_full":
+                await ctx.followup.send(
+                    myloc["full"].format(
+                        count=err.data.get("count", 0),
+                        limit=err.data.get("limit", 3),
+                    ),
+                    ephemeral=True,
+                )
+            else:
+                await ctx.followup.send(err.message, ephemeral=True)
+            return
+
+        await ctx.followup.send(
+            myloc["pinned"].format(
+                egg_id=egg_id,
+                count=res.get("showcase_count", 1),
+                limit=res.get("showcase_limit", 3),
+            ),
+            ephemeral=True,
+        )
+
+    @showcase.command(name="showcase_unpin", description="showcase_unpin_description")
+    @app.rename(egg_id="showcase_egg_id")
+    @app.describe(egg_id="showcase_egg_id_description")
+    async def showcase_unpin(self, ctx: discord.Interaction, egg_id: int):
+        if not await utils.ensure_not_ratelimited(ctx, "interact"):
+            return
+
+        await ctx.response.defer(ephemeral=True)
+        _, myloc = await self.bot.get_section(ctx, "eggstras/showcase")
+        is_supporter = await utils.is_ctx_supporter(ctx)
+        res = await self.bot.api.unpin_showcase_egg(
+            ctx.user.id,
+            egg_id,
+            is_supporter=is_supporter,
+        )
+        key = "unpinned" if res.get("removed", True) else "not_pinned"
+        await ctx.followup.send(myloc[key].format(egg_id=egg_id), ephemeral=True)
 
     leaderboard = app.Group(
         name="leaderboard",
         description="leaderboard_description",
-        allowed_contexts=app.AppCommandContext(guild=True, dm_channel=True, private_channel=True)
+        allowed_contexts=app.AppCommandContext(guild=True, dm_channel=True, private_channel=True),
     )
 
-    async def send_leaderboard(self, ctx: discord.Interaction, leaderboard: utils.Leaderboard, title_key: str, name_resolver, self_id: int):
+    async def send_leaderboard(
+        self,
+        ctx: discord.Interaction,
+        category: str,
+        title_key: str,
+        name_resolver,
+        self_id: int | None,
+        *,
+        self_suffix_key: str = "you",
+    ):
         if not await utils.ensure_not_ratelimited(ctx, "read"):
             return
 
@@ -328,57 +353,441 @@ class Eggstras(commands.Cog):
 
         lines, myloc = await self.bot.get_section(ctx, "eggstras/leaderboard")
 
-        entries = await utils.render_entries(self.bot, leaderboard, self_id, name_resolver, myloc["you"])
+        data = await self.bot.api.get_leaderboard(category, limit=15, self_id=self_id)
+        reveal_private = await utils.can_override_user_privacy(self.bot, ctx)
+        supporter_ids = await utils.get_supporter_ids(self.bot)
+
+        async def _resolve(bot, entry: dict) -> str:
+            return await name_resolver(
+                bot,
+                entry,
+                reveal_private=reveal_private,
+                supporter_ids=supporter_ids,
+                self_id=ctx.user.id,
+            )
+
+        entries = await utils.render_entries(
+            self.bot,
+            data,
+            _resolve,
+            self_id=self_id,
+            self_suffix=myloc[self_suffix_key],
+        )
 
         e = discord.Embed(
             title=myloc[title_key],
             color=discord.Color.blurple(),
-            description="\n".join(entries)
+            description="\n".join(entries),
         )
         utils.brand_embed(e, lines)
 
         await ctx.followup.send(embed=e)
 
-    async def resolve_user_name(self, bot, user_id: int) -> str:
+    async def resolve_user_name(
+        self,
+        bot,
+        entry: dict,
+        *,
+        reveal_private: bool = False,
+        supporter_ids: set[int] | None = None,
+        self_id: int | None = None,
+    ) -> str:
+        user_id = int(entry["id"])
+        is_public = bool(entry.get("public", True))
+        can_reveal = is_public or reveal_private or (self_id is not None and user_id == self_id)
+        is_supporter = bool(can_reveal and supporter_ids and user_id in supporter_ids)
         user = await utils.get_or_fetch_user(bot, user_id)
 
         if user is None:
-            return f"User `{user_id}`"
+            if not can_reveal:
+                return "Private User"
+            badge = f" {utils.SUPPORTER_BADGE}" if is_supporter else ""
+            return f"User `{user_id}`{badge}"
 
-        username = None
-        dbuser = await User.get_or_none(id=user_id)
-        if dbuser and dbuser.public:
-            username = user.name
-
-        return utils.format_user_display(user, username=username)
+        username = user.name if can_reveal else None
+        return utils.format_user_display(user, username=username, supporter=is_supporter)
 
     @leaderboard.command(name="leaderboard_collections", description="leaderboard_collections_description")
     async def lb_collections(self, ctx: discord.Interaction):
-        await self.send_leaderboard(ctx, utils.Leaderboard(User, "collected"), "collections", self.resolve_user_name, ctx.user.id)
+        await self.send_leaderboard(ctx, "collections", "collections", self.resolve_user_name, ctx.user.id)
 
     @leaderboard.command(name="leaderboard_creations", description="leaderboard_creations_description")
     async def lb_creations(self, ctx: discord.Interaction):
-        await self.send_leaderboard(ctx, utils.Leaderboard(User, "eggs"), "creations", self.resolve_user_name, ctx.user.id)
+        await self.send_leaderboard(ctx, "creations", "creations", self.resolve_user_name, ctx.user.id)
 
-    async def resolve_egg_name(self, bot, egg_id: int) -> str:
-        egg = await Egg.get_or_none(id=egg_id).prefetch_related("creator")
+    async def resolve_egg_name(
+        self,
+        bot,
+        entry: dict,
+        *,
+        reveal_private: bool = False,
+        supporter_ids: set[int] | None = None,
+        self_id: int | None = None,
+    ) -> str:
+        egg_id = int(entry["id"])
+        creator_id = int(entry["creator_id"]) if entry.get("creator_id") else None
+        creator = await utils.get_or_fetch_user(bot, creator_id) if creator_id else None
+        is_creator_public = bool(entry.get("creator_public", False))
+        can_reveal = is_creator_public or reveal_private or (self_id is not None and creator_id == self_id)
+        badge = (
+            f" {utils.SUPPORTER_BADGE}"
+            if (creator_id and can_reveal and supporter_ids and creator_id in supporter_ids)
+            else ""
+        )
 
-        if egg is None:
-            return f"Egg `{egg_id}`"
-
-        creator = await utils.get_or_fetch_user(bot, egg.creator_id)
-
-        creator_name = f"**{creator.display_name}**" if creator is not None else f"`{egg.creator_id}`"
-
-        return f"**Egg #{egg.id}** by {creator_name}"
+        if creator is not None:
+            creator_name = f"**{discord.utils.escape_markdown(creator.display_name)}**"
+        elif creator_id is None:
+            creator_name = "Anonymous"
+        elif not can_reveal:
+            creator_name = "Unknown User"
+        else:
+            creator_name = f"`{creator_id}`"
+        return f"**Egg #{egg_id}** by {creator_name}{badge}"
 
     @leaderboard.command(name="leaderboard_battles", description="leaderboard_battles_description")
     async def lb_battles(self, ctx: discord.Interaction):
-        await self.send_leaderboard(ctx, utils.Leaderboard(Egg, "battle_wins"), "battles", self.resolve_egg_name, None)
+        await self.send_leaderboard(ctx, "battles", "battles", self.resolve_egg_name, None)
 
     @leaderboard.command(name="leaderboard_battlers", description="leaderboard_battlers_description")
     async def lb_battlers(self, ctx: discord.Interaction):
-        await self.send_leaderboard(ctx, utils.Leaderboard(User, "user_battle_wins"), "battlers", self.resolve_user_name, ctx.user.id)
+        await self.send_leaderboard(ctx, "battlers", "battlers", self.resolve_user_name, ctx.user.id)
+
+    @leaderboard.command(name="leaderboard_votes", description="leaderboard_votes_description")
+    async def lb_votes(self, ctx: discord.Interaction):
+        await self.send_leaderboard(ctx, "votes", "votes", self.resolve_egg_name, None)
+
+    async def resolve_guild_name(
+        self,
+        bot,
+        entry: dict,
+        *,
+        reveal_private: bool = False,
+        supporter_ids: set[int] | None = None,
+        self_id: int | None = None,
+    ) -> str:
+        guild_id = int(entry["id"])
+        guild = bot.get_guild(guild_id) if bot is not None else None
+        raw_name = guild.name if guild is not None else f"Server #{str(guild_id)[-4:]}"
+        safe_name = discord.utils.escape_markdown(raw_name).replace("[", r"\[").replace("]", r"\]")
+        boost_count = int(entry.get("boost_count") or 0)
+        badge = ""
+        if boost_count >= 2:
+            badge = f" {utils.SUPPORTER_BADGE} ×{boost_count}"
+        elif boost_count >= 1:
+            badge = f" {utils.SUPPORTER_BADGE}"
+        return f"[**{safe_name}**]({utils.LINKS['website']}/servers/{guild_id}){badge}"
+
+    @leaderboard.command(name="leaderboard_servers", description="leaderboard_servers_description")
+    async def lb_servers(self, ctx: discord.Interaction):
+        await self.send_leaderboard(
+            ctx,
+            "servers",
+            "servers",
+            self.resolve_guild_name,
+            ctx.guild.id if ctx.guild else None,
+            self_suffix_key="this_server",
+        )
+
+    @app.command(name="stats", description="stats_description")
+    @app.rename(user="stats_user")
+    @app.describe(user="stats_user_description")
+    @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    async def stats(self, ctx: discord.Interaction, user: discord.User | None = None):
+        if not await utils.ensure_not_ratelimited(ctx, "read"):
+            return
+
+        await ctx.response.defer()
+
+        lines, myloc = await self.bot.get_section(ctx, "eggstras/stats")
+
+        target = user or ctx.user
+
+        if target.bot:
+            await ctx.followup.send(myloc["bot"])
+            return
+
+        can_override = await utils.can_override_user_privacy(self.bot, ctx)
+        res = await self.bot.api.get_user_stats(
+            target.id,
+            viewer_id=ctx.user.id,
+            can_override_privacy=can_override,
+        )
+        user_info = res.get("user")
+        is_self = target.id == ctx.user.id
+        is_public = bool(user_info.get("public", True)) if user_info else True
+        can_reveal = is_self or can_override or is_public
+        is_supporter = bool(can_reveal and await utils.is_user_supporter(self.bot, target.id))
+        display = utils.format_user_display(
+            target,
+            username=target.name if can_reveal else None,
+            supporter=is_supporter,
+        )
+
+        if not can_reveal and user_info:
+            await ctx.followup.send(myloc["private"].format(user=display))
+            return
+
+        if not res.get("exists") or not res.get("stats"):
+            await ctx.followup.send(myloc["no_data"].format(user=display))
+            return
+
+        data = res["stats"]
+
+        def fmt_rank(rank: int | None) -> str:
+            return f"#{utils.format_count(rank)}" if rank is not None else myloc["unranked"]
+
+        percent = f"{(data['collected'] / data['total_eggs']) * 100:.1f}" if data["total_eggs"] > 0 else "0.0"
+        total_battles = data["wins"] + data["losses"] + data["ties"]
+        win_rate = f"{(data['wins'] / total_battles) * 100:.1f}%" if total_battles > 0 else "—"
+
+        e = discord.Embed(
+            title=myloc["title"],
+            description=f"{display}\n{myloc['supporter_badge']}" if is_supporter else display,
+            color=discord.Color(utils.SUPPORTER_COLOR) if is_supporter else discord.Color.blurple(),
+        )
+        e.set_thumbnail(url=target.display_avatar.url)
+
+        e.add_field(
+            name=myloc["collection"],
+            value=myloc["collection_value"].format(
+                collected=utils.format_count(data["collected"]),
+                total=utils.format_count(data["total_eggs"]),
+                percent=percent,
+                secret=utils.format_count(data["collected_secret"]),
+                rank=fmt_rank(data["collected_rank"]),
+                daily_streak=utils.format_count(data.get("daily_streak", 0)),
+                daily_best_streak=utils.format_count(data.get("daily_best_streak", 0)),
+            ),
+            inline=True,
+        )
+        e.add_field(
+            name=myloc["creations"],
+            value=myloc["creations_value"].format(
+                created=utils.format_count(data["created"]),
+                secret=utils.format_count(data["created_secret"]),
+                times_collected=utils.format_count(data["times_collected"]),
+                egg_wins=utils.format_count(data["egg_wins"]),
+                total_votes=utils.format_count(data.get("total_vote_score", 0)),
+                rank=fmt_rank(data["created_rank"]),
+            ),
+            inline=True,
+        )
+        e.add_field(
+            name=myloc["battles"],
+            value=myloc["battles_value"].format(
+                wins=utils.format_count(data["wins"]),
+                losses=utils.format_count(data["losses"]),
+                ties=utils.format_count(data["ties"]),
+                win_rate=win_rate,
+                votes=utils.format_count(data["votes_cast"]),
+                rank=fmt_rank(data["battler_rank"]),
+            ),
+            inline=False,
+        )
+
+        highlights = []
+        if data["top_collected"]:
+            highlights.append(myloc["most_collected"].format(
+                egg_id=data["top_collected"]["id"],
+                count=utils.format_count(data["top_collected"]["count"]),
+            ))
+        if data["top_winner"]:
+            highlights.append(myloc["most_wins"].format(
+                egg_id=data["top_winner"]["id"],
+                count=utils.format_count(data["top_winner"]["count"]),
+            ))
+        if data.get("top_voted"):
+            highlights.append(myloc["highest_voted"].format(
+                egg_id=data["top_voted"]["id"],
+                score=utils.format_count(data["top_voted"]["score"]),
+            ))
+
+        if highlights:
+            e.add_field(name=myloc["highlights"], value="\n".join(highlights), inline=False)
+
+        try:
+            showcase_res = await self.bot.api.get_user_showcase(
+                target.id,
+                viewer_id=ctx.user.id,
+                can_override_privacy=can_override,
+                owner_is_supporter=is_supporter,
+                is_nsfw=utils.channel_is_nsfw(ctx.channel),
+                guild_id=ctx.guild.id if ctx.guild else None,
+            )
+        except ApiError:
+            showcase_res = {}
+        showcase_eggs = showcase_res.get("eggs") or []
+        if showcase_eggs:
+            labels = [
+                f"**Egg #{item['id']}**" + (" ⭐" if item.get("secret") else "")
+                for item in showcase_eggs
+            ]
+            e.add_field(name=myloc["showcase"], value=" · ".join(labels), inline=False)
+
+        achievements = data.get("achievements") or []
+        unlocked_achievements = [a for a in achievements if a.get("unlocked")]
+        if unlocked_achievements:
+            items_loc = myloc.get("achievements_items") or {}
+            parts: list[str] = []
+            used_len = 0
+            total_unlocked = len(unlocked_achievements)
+            for idx, ach in enumerate(unlocked_achievements):
+                label = items_loc.get(ach.get("key")) or ach.get("name") or ach.get("key") or "Badge"
+                piece = f"{ach.get('emoji', '🏆')} {label}"
+                sep = " · " if parts else ""
+                remaining = total_unlocked - idx - 1
+                suffix = f" · (+{remaining})" if remaining > 0 else ""
+                if parts and used_len + len(sep) + len(piece) + len(suffix) > 1024:
+                    parts.append(f"(+{total_unlocked - idx})")
+                    break
+                parts.append(piece)
+                used_len += len(sep) + len(piece)
+            value = " · ".join(parts)
+            if len(value) > 1024:
+                value = value[:1021] + "..."
+            e.add_field(
+                name=myloc["achievements"].format(
+                    unlocked=total_unlocked,
+                    total=len(achievements),
+                ),
+                value=value,
+                inline=False,
+            )
+
+        utils.brand_embed(e, lines)
+
+        await ctx.followup.send(embed=e)
+
+    @app.command(name="event", description="event_description")
+    @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    async def event(self, ctx: discord.Interaction):
+        if not await utils.ensure_not_ratelimited(ctx, "read"):
+            return
+
+        await ctx.response.defer()
+        lines, myloc = await self.bot.get_section(ctx, "eggstras/event")
+
+        events = await self.bot.api.list_events()
+        active = [ev for ev in events if ev.status == "active"]
+        upcoming = sorted(
+            [ev for ev in events if ev.status == "upcoming"],
+            key=lambda ev: ev.starts_at.timestamp() if ev.starts_at else 0,
+        )
+
+        link_view = discord.ui.View()
+        link_view.add_item(
+            discord.ui.Button(
+                emoji="🌐",
+                label=myloc["view_web"],
+                url=f"{utils.LINKS['website']}/events",
+            )
+        )
+
+        if active:
+            lang = await self.bot.get_lang(ctx)
+            can_override = await utils.can_override_user_privacy(self.bot, ctx)
+            supporter_ids = await utils.get_supporter_ids(self.bot)
+            embeds: list[discord.Embed] = []
+            for ev in active[:3]:
+                try:
+                    color = discord.Color(int(ev.accent_color.lstrip("#"), 16))
+                except ValueError:
+                    color = discord.Color.gold()
+
+                desc_parts: list[str] = []
+                if ev.description:
+                    desc_parts.append(ev.description)
+                desc_parts.append(myloc["how_to_join"].format(tag=ev.tag))
+                if ev.ends_at:
+                    desc_parts.append(myloc["ends_label"].format(ts=int(ev.ends_at.timestamp())))
+
+                e = discord.Embed(
+                    title=f"{ev.emoji} {ev.name}",
+                    description="\n\n".join(desc_parts),
+                    color=color,
+                )
+
+                lb = await self.bot.api.get_event_leaderboard(ev.id, limit=5)
+                if lb:
+                    e.add_field(
+                        name=myloc["stats_label"],
+                        value=f"🥚 **{utils.format_count(lb.get('total_eggs', 0))}** · 👥 **{utils.format_count(lb.get('participant_count', 0))}**",
+                        inline=False,
+                    )
+                    creators = lb.get("top_creators") or []
+                    if creators:
+                        creator_lines: list[str] = []
+                        for entry in creators:
+                            raw_uid = entry.get("user_id")
+                            uid = int(raw_uid) if raw_uid is not None else None
+                            is_public = bool(entry.get("public", True))
+                            reveal = is_public or can_override or (uid is not None and uid == ctx.user.id)
+                            user_obj = await utils.get_or_fetch_user(self.bot, uid) if uid else None
+                            if user_obj is not None:
+                                label = utils.format_user_display(
+                                    user_obj,
+                                    username=user_obj.name if reveal else None,
+                                    supporter=bool(reveal and uid and uid in supporter_ids),
+                                )
+                            elif uid and reveal:
+                                label = f"`{uid}`"
+                            else:
+                                label = "Private User"
+                            score_text = utils.format_message(
+                                myloc["creator_score"],
+                                locale=lang,
+                                eggs=int(entry.get("egg_count", 0)),
+                                votes=int(entry.get("total_votes", 0)),
+                            )
+                            creator_lines.append(
+                                f"**#{entry.get('rank', 1)}** {label} — {score_text}"
+                            )
+                        e.add_field(
+                            name=myloc["top_creators"],
+                            value="\n".join(creator_lines),
+                            inline=False,
+                        )
+                    else:
+                        e.add_field(
+                            name=myloc["top_creators"],
+                            value=myloc["no_entries"].format(tag=ev.tag),
+                            inline=False,
+                        )
+
+                utils.brand_embed(e, lines)
+                embeds.append(e)
+
+            await ctx.followup.send(embeds=embeds, view=link_view)
+            return
+
+        if upcoming:
+            e = discord.Embed(
+                title=myloc["upcoming_title"],
+                color=discord.Color.blurple(),
+            )
+            for ev in upcoming[:5]:
+                start_part = (
+                    myloc["starts_label"].format(ts=int(ev.starts_at.timestamp()))
+                    if ev.starts_at
+                    else ""
+                )
+                val_parts = [f"Tag: `#{ev.tag}`"]
+                if start_part:
+                    val_parts.append(start_part)
+                if ev.description:
+                    val_parts.append(ev.description)
+                e.add_field(
+                    name=f"{ev.emoji} {ev.name}",
+                    value="\n".join(val_parts),
+                    inline=False,
+                )
+            utils.brand_embed(e, lines)
+            await ctx.followup.send(embed=e, view=link_view)
+            return
+
+        await ctx.followup.send(myloc["none"], view=link_view)
+
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(Eggstras(bot))
