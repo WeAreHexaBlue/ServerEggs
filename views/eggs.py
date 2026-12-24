@@ -492,7 +492,12 @@ class EggDraftView(discord.ui.LayoutView):
             else self.myloc["draft_create_title"]
         )
 
-        text_val = utils.truncate(draft.text, 400) if draft.text else self.myloc["draft_none"]
+        if draft.text:
+            truncated_text = utils.truncate(draft.text, 400) or ""
+            indented_text = "\n".join(f"  {line}" for line in truncated_text.splitlines())
+            text_line = f"* **{self.myloc['draft_text']}**:\n{indented_text}"
+        else:
+            text_line = f"* **{self.myloc['draft_text']}**: {self.myloc['draft_none']}"
 
         if draft.file is not None:
             attach_val = f"📎 `{draft.file.filename}`"
@@ -522,7 +527,7 @@ class EggDraftView(discord.ui.LayoutView):
             tags_val = self.myloc["draft_none"]
 
         summary_lines = [
-            f"* **{self.myloc['draft_text']}**: {text_val}",
+            text_line,
             f"* **{self.myloc['draft_attachment']}**: {attach_val}",
             f"* **{self.myloc['draft_rating']}**: {rating_val}",
             f"* **{self.myloc['draft_secret']}**: {secret_val}",
