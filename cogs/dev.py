@@ -134,6 +134,7 @@ class Dev(commands.GroupCog):
         await ctx.response.defer()
 
         self.bot.locales, warnings = await asyncio.to_thread(utils.load_locales, str(utils.BASE_DIR / "lang"))
+        self.bot.clear_resolved_lines_cache()
         for warning in warnings:
             await utils.log_long(self.bot, warning)
 

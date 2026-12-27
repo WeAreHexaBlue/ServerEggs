@@ -79,6 +79,7 @@ class EggDraft:
     clear_attachment: bool = False
     server_default_label: str = "Server Default"
     submitting: bool = False
+    _active_view: object | None = field(default=None, repr=False)
 
 
 def _match_draft_event(bot: commands.Bot, draft: EggDraft):
@@ -513,6 +514,10 @@ class EggDraftView(discord.ui.LayoutView):
         can_submit: bool = True,
     ):
         super().__init__(timeout=300)
+        prev_view = draft._active_view
+        if prev_view is not None and prev_view is not self:
+            prev_view.stop()
+        draft._active_view = self
         self.bot = bot
         self.lines = lines
         self.draft = draft
@@ -638,12 +643,16 @@ class EggDraftView(discord.ui.LayoutView):
 
     async def on_cancel(self, ctx: discord.Interaction):
         self.draft.file = None
+        if self.draft._active_view is self:
+            self.draft._active_view = None
         msg = self.myloc["cancelled_edit" if self.draft.egg_id is not None else "cancelled"]
         await ctx.response.edit_message(attachments=[], view=text_view(msg))
         self.stop()
 
     async def on_timeout(self):
-        self.draft.file = None
+        if self.draft._active_view is self:
+            self.draft.file = None
+            self.draft._active_view = None
 
 
 def restore_media_gallery_attachments(view: discord.ui.LayoutView, message: discord.Message) -> None:
@@ -724,6 +733,8 @@ class EggVoteButton(
         if not await utils.ensure_not_ratelimited(ctx, "interact"):
             return
 
+        await ctx.response.defer()
+
         _, send_loc = await ctx.client.get_section(ctx, "eggs/send")
 
         value = 1 if self.direction == "up" else -1
@@ -735,7 +746,7 @@ class EggVoteButton(
             )
         except ApiError as err:
             msg = send_loc["not_found"].format(egg_id=self.egg_id) if err.code == "not_found" else err.message
-            await ctx.response.send_message(msg, ephemeral=True)
+            await ctx.followup.send(msg, ephemeral=True)
             return
 
         confirm_key = {
@@ -760,15 +771,12 @@ class EggVoteButton(
                     updated_egg,
                     collected=parent_view.collected,
                 )
-                edited = False
                 try:
-                    await ctx.response.edit_message(view=parent_view)
-                    edited = True
+                    await ctx.edit_original_response(view=parent_view)
                 except discord.DiscordException:
                     pass
-                if edited:
-                    await ctx.followup.send(confirm_msg, ephemeral=True)
-                    return
+                await ctx.followup.send(confirm_msg, ephemeral=True)
+                return
 
         if isinstance(parent_view, EggLoop):
             for item in parent_view.items:
@@ -779,24 +787,16 @@ class EggVoteButton(
                 stats_item = parent_view.find_item(utils.EGG_STATS_COMPONENT_ID)
                 if isinstance(stats_item, discord.ui.TextDisplay):
                     stats_item.content = utils.egg_stats_block(parent_view.send_loc, updated_egg)
-                    edited = False
                     try:
-                        await ctx.response.edit_message(view=parent_view)
-                        edited = True
+                        await ctx.edit_original_response(view=parent_view)
                     except discord.DiscordException:
                         pass
-                    if edited:
-                        await ctx.followup.send(confirm_msg, ephemeral=True)
-                        return
-            else:
-                if not ctx.response.is_done():
-                    await ctx.response.send_message(confirm_msg, ephemeral=True)
-                else:
                     await ctx.followup.send(confirm_msg, ephemeral=True)
-                return
+                    return
+            await ctx.followup.send(confirm_msg, ephemeral=True)
+            return
 
-        if ctx.message is not None and not ctx.response.is_done():
-            edited = False
+        if ctx.message is not None:
             try:
                 rebuilt = discord.ui.LayoutView.from_message(ctx.message, timeout=None)
                 _restore_media_gallery_attachments(rebuilt, ctx.message)
@@ -805,18 +805,11 @@ class EggVoteButton(
                     new_content = utils.update_stats_vote_score(stats_item.content, vote_score)
                     if new_content is not None:
                         stats_item.content = new_content
-                        await ctx.response.edit_message(view=rebuilt)
-                        edited = True
+                        await ctx.edit_original_response(view=rebuilt)
             except discord.DiscordException:
                 pass
-            if edited:
-                await ctx.followup.send(confirm_msg, ephemeral=True)
-                return
 
-        if not ctx.response.is_done():
-            await ctx.response.send_message(confirm_msg, ephemeral=True)
-        else:
-            await ctx.followup.send(confirm_msg, ephemeral=True)
+        await ctx.followup.send(confirm_msg, ephemeral=True)
 
 
 class EggReportButton(
@@ -1057,11 +1050,7 @@ class AutoDropCollectButton(
             guild_lang = guild_cfg.lang if guild_cfg else "en"
         except ApiError:
             guild_lang = "en"
-        guild_locale = utils.pick_locale(ctx.client.locales, guild_lang)
-        guild_lines = utils.resolve_tokens(
-            guild_locale["lines"],
-            utils.token_resolvers(ctx.client.locales, guild_lang),
-        )
+        guild_lines = ctx.client.resolved_lines(guild_lang)
         guild_boost_loc = ctx.client.get_lines("boost", guild_lines)
 
         try:

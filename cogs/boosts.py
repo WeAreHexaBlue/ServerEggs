@@ -334,10 +334,7 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
 
         guild_cfg = await self.bot.api.get_guild(guild_id)
         creator = await utils.get_or_fetch_user(self.bot, egg.creator_id) if egg.creator_id else None
-        lines = utils.resolve_tokens(
-            utils.pick_locale(self.bot.locales, lang_code)["lines"],
-            utils.token_resolvers(self.bot.locales, lang_code),
-        )
+        lines = self.bot.resolved_lines(lang_code)
         boost_loc = self.bot.get_lines("boost", lines)
         boost_count = int(item.get("boost_count") or boost_tier)
         public_booster_ids = [str(uid) for uid in (item.get("public_booster_ids") or [])]

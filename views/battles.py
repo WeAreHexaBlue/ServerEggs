@@ -50,6 +50,8 @@ class BattleVoteButton(
         if not await utils.ensure_not_ratelimited(ctx, "interact"):
             return
 
+        await ctx.response.defer()
+
         _, myloc = await ctx.client.get_section(ctx, "battles/battle")
 
         try:
@@ -60,18 +62,14 @@ class BattleVoteButton(
             )
         except ApiError as err:
             if err.code in ("ended", "not_found"):
-                await ctx.response.send_message(myloc["ended"], ephemeral=True)
+                await ctx.followup.send(myloc["ended"], ephemeral=True)
             elif err.code == "banned":
-                await ctx.response.send_message(myloc["banned"], ephemeral=True)
+                await ctx.followup.send(myloc["banned"], ephemeral=True)
             else:
-                await ctx.response.send_message(err.message, ephemeral=True)
+                await ctx.followup.send(err.message, ephemeral=True)
             return
 
-        locale = utils.pick_locale(ctx.client.locales, updated.guild_lang)
-        guild_lines = utils.resolve_tokens(
-            locale["lines"],
-            utils.token_resolvers(ctx.client.locales, updated.guild_lang),
-        )
+        guild_lines = ctx.client.resolved_lines(updated.guild_lang)
         guild_myloc = ctx.client.get_lines("battles/battle", guild_lines)
         label_a = f"{guild_myloc['vote'].format(side='A')} ({updated.votes_a})"
         label_b = f"{guild_myloc['vote'].format(side='B')} ({updated.votes_b})"
@@ -80,7 +78,7 @@ class BattleVoteButton(
         if isinstance(parent_view, BattleView):
             parent_view.vote_a_button.item.label = label_a
             parent_view.vote_b_button.item.label = label_b
-            await ctx.response.edit_message(view=parent_view)
+            await ctx.edit_original_response(view=parent_view)
             return
 
         if ctx.message is not None:
@@ -101,12 +99,12 @@ class BattleVoteButton(
                             updated_any = True
 
                 if updated_any:
-                    await ctx.response.edit_message(view=rebuilt)
+                    await ctx.edit_original_response(view=rebuilt)
                     return
             except discord.DiscordException:
                 pass
 
-        await ctx.response.send_message(myloc["voted"], ephemeral=True)
+        await ctx.followup.send(myloc["voted"], ephemeral=True)
 
 
 class BattleStealButton(
@@ -170,11 +168,7 @@ class BattleStealButton(
             await ctx.followup.send(msg, ephemeral=True)
             return
 
-        locale = utils.pick_locale(ctx.client.locales, updated_battle.guild_lang)
-        guild_lines = utils.resolve_tokens(
-            locale["lines"],
-            utils.token_resolvers(ctx.client.locales, updated_battle.guild_lang),
-        )
+        guild_lines = ctx.client.resolved_lines(updated_battle.guild_lang)
         guild_myloc = ctx.client.get_lines("battles/battle", guild_lines)
 
         can_override, supporter_ids = await asyncio.gather(

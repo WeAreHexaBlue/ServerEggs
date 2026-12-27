@@ -104,9 +104,20 @@ class Battles(commands.Cog):
             try:
                 message = await ctx.channel.send(files=files, view=battle_view)
             except (discord.Forbidden, discord.HTTPException):
+                try:
+                    await self.bot.api.delete_battle(battle.id)
+                except Exception:  # noqa: BLE001
+                    pass
                 return False
         else:
-            message = await ctx.followup.send(files=files, view=battle_view)
+            try:
+                message = await ctx.followup.send(files=files, view=battle_view)
+            except (discord.Forbidden, discord.HTTPException):
+                try:
+                    await self.bot.api.delete_battle(battle.id)
+                except Exception:  # noqa: BLE001
+                    pass
+                raise
 
         await self.bot.api.update_battle_message(
             battle.id,

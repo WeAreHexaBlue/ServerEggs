@@ -99,11 +99,7 @@ class Eggboard(commands.Cog):
         return count
 
     def _guild_lines(self, lang_code: str) -> dict:
-        locale = utils.pick_locale(self.bot.locales, lang_code)
-        return utils.resolve_tokens(
-            locale["lines"],
-            utils.token_resolvers(self.bot.locales, lang_code),
-        )
+        return self.bot.resolved_lines(lang_code)
 
     async def _update_board_message_count(
         self,

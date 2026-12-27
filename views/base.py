@@ -119,7 +119,7 @@ class EggSelectModal(discord.ui.Modal):
                     ctx.guild is not None
                     and isinstance(ctx.user, discord.Member)
                     and ctx.user.guild_permissions.manage_guild
-                    and (self.egg.origin_id is None or ctx.guild.id == self.egg.origin_id)
+                    and (self.egg.origin_id is not None and ctx.guild.id == self.egg.origin_id)
                 )
                 if not (is_mod or is_guild_mgr):
                     await ctx.followup.send(

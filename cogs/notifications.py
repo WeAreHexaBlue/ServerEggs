@@ -42,10 +42,7 @@ class Notifications(commands.Cog):
             return
 
         lang_code = item.get("lang") or "en"
-        lines = utils.resolve_tokens(
-            utils.pick_locale(self.bot.locales, lang_code)["lines"],
-            utils.token_resolvers(self.bot.locales, lang_code),
-        )
+        lines = self.bot.resolved_lines(lang_code)
         myloc = self.bot.get_lines("notifications", lines)
         message = self.format_dm_message(myloc, item, locale=lang_code)
 

@@ -149,16 +149,18 @@ async def grant_dev_entitlements(bot: commands.Bot) -> None:
         await log_error(bot, f"Failed to fetch supporter entitlements: {err}")
         return
 
-    try:
-        db_user_ids = set(await bot.api.get_user_ids())
-    except Exception as err:  # noqa: BLE001
-        await log_error(bot, f"Failed to fetch DB user IDs for owner entitlements: {err}")
-        return
-
     sku_obj = discord.Object(id=USER_SUPPORTER_SKU_ID)
 
     for uid in owner_ids:
-        if uid not in db_user_ids or uid in entitled:
+        if uid in entitled:
+            continue
+
+        try:
+            db_user = await bot.api.get_user(uid)
+        except Exception as err:  # noqa: BLE001
+            await log_error(bot, f"Failed to check DB user {uid} for owner entitlements: {err}")
+            continue
+        if db_user is None:
             continue
 
         try:

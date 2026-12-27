@@ -251,6 +251,10 @@ class Eggs(commands.Cog):
                 return
 
             draft.file = None
+            active_view = draft._active_view
+            draft._active_view = None
+            if active_view is not None:
+                active_view.stop()
             done_key = "done_edit" if is_edit else "done_create"
             await ctx.edit_original_response(
                 view=views.text_view(modal_loc[done_key].format(egg_id=egg.id))
@@ -262,8 +266,7 @@ class Eggs(commands.Cog):
                     is_ephemeral = True
                 elif guild_id is not None:
                     try:
-                        filtered_ids = await self.bot.api.get_filtered_egg_ids(guild_id)
-                        if egg.id in filtered_ids:
+                        if await self.bot.api.is_egg_filtered(guild_id, egg.id):
                             is_ephemeral = True
                     except ApiError:
                         pass
@@ -538,8 +541,7 @@ class Eggs(commands.Cog):
                     prompt_text = myloc["redacted_confirm"].format(egg_id=egg.id)
                 elif ctx.guild is not None:
                     try:
-                        filtered_ids = await self.bot.api.get_filtered_egg_ids(ctx.guild.id)
-                        if egg.id in filtered_ids:
+                        if await self.bot.api.is_egg_filtered(ctx.guild.id, egg.id):
                             prompt_text = myloc["redacted_confirm"].format(egg_id=egg.id)
                     except ApiError:
                         pass
@@ -594,19 +596,37 @@ class Eggs(commands.Cog):
         if not await utils.ensure_not_ratelimited(ctx, "interact" if is_edit else "read"):
             return
 
-        lines, myloc = await self.bot.get_section(ctx, "eggs/tags")
+        if is_edit:
+            await ctx.response.defer(ephemeral=True)
+            lines, myloc = await self.bot.get_section(ctx, "eggs/tags")
+            try:
+                egg = await self.bot.api.get_egg(id, skip_preview=True)
+            except ApiError as err:
+                if err.status == 404:
+                    await ctx.followup.send(myloc["not_found"].format(egg_id=id), ephemeral=True)
+                else:
+                    await ctx.followup.send(err.message, ephemeral=True)
+                return
+            ephemeral = True
+        else:
+            async def _fetch_egg():
+                try:
+                    return await self.bot.api.get_egg(id, skip_preview=True), None
+                except ApiError as err:
+                    return None, err
 
-        try:
-            egg = await self.bot.api.get_egg(id, skip_preview=True)
-        except ApiError as err:
-            if err.status == 404:
-                await ctx.response.send_message(myloc["not_found"].format(egg_id=id), ephemeral=is_edit)
-            else:
-                await ctx.response.send_message(err.message, ephemeral=is_edit)
-            return
-
-        ephemeral = is_edit or egg.secret
-        await ctx.response.defer(ephemeral=ephemeral)
+            (lines, myloc), (egg, egg_err) = await asyncio.gather(
+                self.bot.get_section(ctx, "eggs/tags"),
+                _fetch_egg(),
+            )
+            if egg_err is not None:
+                if egg_err.status == 404:
+                    await ctx.response.send_message(myloc["not_found"].format(egg_id=id), ephemeral=False)
+                else:
+                    await ctx.response.send_message(egg_err.message, ephemeral=False)
+                return
+            ephemeral = egg.secret
+            await ctx.response.defer(ephemeral=ephemeral)
 
         can_manage, is_mod_override = await self.manage_check(ctx, egg)
 

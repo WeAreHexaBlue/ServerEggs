@@ -12,7 +12,7 @@ from discord.ext import commands
 
 import utils
 import views
-from schema import Achievement, EmbedHost, Presence, SeasonalEvent
+from schema import Achievement, EmbedHost, Presence, SeasonalEvent, UploadedFile
 
 dotenv.load_dotenv()
 
@@ -31,6 +31,7 @@ class ServerEggs(commands.Bot):
 
         self.locales = {}
         self.lang_cache = TTLCache(10000, ttl=60)
+        self._resolved_lines_cache: dict[tuple[str, str], dict] = {}
 
         self.presences = []
         self.embed_hosts = []
@@ -173,6 +174,32 @@ class ServerEggs(commands.Bot):
         else:
             return guild_lang
 
+    def resolved_lines(self, lang_code: str | None, ui_locale: str | None = None) -> dict:
+        lang_key = lang_code or utils.FALLBACK_LANG
+        ui_key = ui_locale or lang_key
+        cache_key = (lang_key, ui_key)
+        cached = self._resolved_lines_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        locale = utils.pick_locale(self.locales, lang_key)
+        resolved = utils.resolve_tokens(
+            locale["lines"],
+            utils.token_resolvers(self.locales, ui_key),
+        )
+        self._resolved_lines_cache[cache_key] = resolved
+        return resolved
+
+    def clear_resolved_lines_cache(self) -> None:
+        self._resolved_lines_cache.clear()
+
+    def invalidate_eggboard_cache(self, guild_id: int | None) -> None:
+        if guild_id is None:
+            return
+        cog = self.get_cog("Eggboard")
+        if cog is not None:
+            cog.invalidate_guild(guild_id)
+
     async def fetch_lines(self, ctx: discord.Interaction):
         lang = await self.get_lang(ctx)
 
@@ -182,9 +209,9 @@ class ServerEggs(commands.Bot):
         return utils.recursive_find(path, lines)
 
     async def get_section(self, ctx: discord.Interaction, path: str):
-        lines = await self.fetch_lines(ctx)
-
-        lines = utils.resolve_tokens(lines, utils.token_resolvers(self.locales, ctx.locale.value))
+        lang = await self.get_lang(ctx)
+        ui_locale = ctx.locale.value if ctx.locale else lang
+        lines = self.resolved_lines(lang, ui_locale)
 
         return lines, self.get_lines(path, lines)
 
@@ -306,11 +333,14 @@ async def app_command_error(ctx: discord.Interaction, error):
         lines, myloc = await bot.get_section(ctx, "error")
     except Exception:  # noqa: BLE001
         locale_tag = ctx.locale.value if ctx.locale else "en"
-        fallback = utils.pick_locale(bot.locales, locale_tag)["lines"] if bot.locales else {
-            "embed": {"author": utils.BRAND["name"], "footer": utils.brand_values()["footer"]},
-            "error": {"title": "An error occurred"},
-        }
-        lines = utils.resolve_tokens(fallback, utils.token_resolvers(bot.locales or None, locale_tag))
+        if bot.locales:
+            lines = bot.resolved_lines(locale_tag)
+        else:
+            fallback = {
+                "embed": {"author": utils.BRAND["name"], "footer": utils.brand_values()["footer"]},
+                "error": {"title": "An error occurred"},
+            }
+            lines = utils.resolve_tokens(fallback, utils.token_resolvers(None, locale_tag))
         myloc = lines.get("error", {"title": "An error occurred"})
 
     if isinstance(error, (app.CheckFailure, utils.ApiError)):
@@ -328,6 +358,9 @@ async def app_command_error(ctx: discord.Interaction, error):
             await ctx.response.send_message(embed=e, ephemeral=True)
     except discord.HTTPException:
         pass
+
+    if isinstance(error, app.CheckFailure):
+        return
 
     cmd_name = ctx.command.qualified_name if ctx.command is not None else "unknown"
     guild_id = ctx.guild.id if ctx.guild is not None else "DM"
@@ -358,6 +391,24 @@ async def eggify(ctx: discord.Interaction, message: discord.Message):
         await ctx.followup.send(content=err_msg, ephemeral=True)
         return
 
+    upload: UploadedFile | None = None
+    if file is not None:
+        try:
+            raw_bytes = await file.read()
+        except discord.HTTPException:
+            err_msg = bot.get_lines("eggs/create_edit", lines)["could_not_scan"]
+            await ctx.followup.send(content=err_msg, ephemeral=True)
+            return
+        if len(raw_bytes) > utils.UPLOAD_LIMIT:
+            err_msg = bot.get_lines("eggs/create_edit", lines)["too_big"]
+            await ctx.followup.send(content=err_msg, ephemeral=True)
+            return
+        upload = UploadedFile(
+            filename=file.filename or "upload.bin",
+            content_type=file.content_type,
+            data=raw_bytes,
+        )
+
     guild = await bot.api.get_guild(ctx.guild.id, ensure=True) if ctx.guild else None
     _, default_rating = utils.modal_rating_options(guild, ctx.channel)
     server_default = utils.pick_locale(bot.locales, ctx.locale.value).get(
@@ -367,7 +418,7 @@ async def eggify(ctx: discord.Interaction, message: discord.Message):
         guild=guild,
         channel=ctx.channel,
         text=content,
-        file=file,
+        file=upload,
         link=link,
         rating=default_rating,
         server_default_label=server_default,

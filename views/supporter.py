@@ -279,12 +279,14 @@ class ExplicitConsentButton(
         if not await utils.ensure_not_ratelimited(ctx, "interact"):
             return
 
+        await ctx.response.defer()
+
         allow = self.allow == 1
         _, myloc = await ctx.client.get_section(ctx, "premium/consent")
 
         await ctx.client.api.update_user(ctx.user.id, allow_explicit_dms=allow)
 
-        await ctx.response.edit_message(view=text_view(myloc["allowed"] if allow else myloc["declined"]))
+        await ctx.edit_original_response(view=text_view(myloc["allowed"] if allow else myloc["declined"]))
 
 
 class ExplicitConsentView(discord.ui.LayoutView):

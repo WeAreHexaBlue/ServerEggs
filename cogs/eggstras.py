@@ -10,6 +10,29 @@ import views
 from schema import Egg, Rating
 from utils.api import ApiError
 
+MAX_TOTAL_EMBED_CHARS = 6000
+
+
+def _embed_char_count(embed: discord.Embed) -> int:
+    total = len(embed.title or "") + len(embed.description or "")
+    if embed.author and embed.author.name:
+        total += len(embed.author.name)
+    if embed.footer and embed.footer.text:
+        total += len(embed.footer.text)
+    for field in embed.fields:
+        total += len(field.name or "") + len(field.value or "")
+    return total
+
+
+def _trim_embed_to_budget(embed: discord.Embed, budget: int) -> discord.Embed | None:
+    if _embed_char_count(embed) <= budget:
+        return embed
+    while len(embed.fields) > 0 and _embed_char_count(embed) > budget:
+        embed.remove_field(len(embed.fields) - 1)
+    if _embed_char_count(embed) <= budget:
+        return embed
+    return None
+
 
 class Eggstras(commands.Cog):
     def __init__(self, bot: commands.Bot):
@@ -744,6 +767,7 @@ class Eggstras(commands.Cog):
                 return "\n".join(out)
 
             embeds: list[discord.Embed] = []
+            total_embed_chars = 0
             for ev in active[:3]:
                 try:
                     color = discord.Color(int(ev.accent_color.lstrip("#"), 16))
@@ -925,7 +949,17 @@ class Eggstras(commands.Cog):
                         )
 
                 utils.brand_embed(e, lines)
-                embeds.append(e)
+                remaining_budget = MAX_TOTAL_EMBED_CHARS - total_embed_chars
+                if not embeds:
+                    trimmed = _trim_embed_to_budget(e, remaining_budget)
+                    if trimmed is not None:
+                        embeds.append(trimmed)
+                        total_embed_chars += _embed_char_count(trimmed)
+                elif _embed_char_count(e) <= remaining_budget:
+                    embeds.append(e)
+                    total_embed_chars += _embed_char_count(e)
+                else:
+                    break
 
             await ctx.followup.send(embeds=embeds, view=link_view)
             return

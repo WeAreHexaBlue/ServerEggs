@@ -174,6 +174,12 @@ class Premium(commands.Cog):
             and dm_rollback.get("daily_last_claim_date") is None
         )
 
+        rollback_claim_date = (
+            (dm_rollback.get("claim_date") if dm_rollback else None)
+            or (payload.get("status") or {}).get("today_utc")
+            or now.strftime("%Y-%m-%d")
+        )
+
         if user is None:
             if dm_rollback:
                 await self.bot.api.revert_daily_dm(
@@ -181,6 +187,7 @@ class Premium(commands.Cog):
                     egg_id=egg.id,
                     mark_dm_attempted=True,
                     previous=dm_rollback,
+                    claim_date=rollback_claim_date,
                 )
             return
 
@@ -188,10 +195,7 @@ class Premium(commands.Cog):
             collected = bool(payload.get("collected", False))
             status = payload.get("status") or {}
 
-            lines = utils.resolve_tokens(
-                self.lines_for(dbuser),
-                utils.token_resolvers(self.bot.locales, dbuser.lang or "en"),
-            )
+            lines = self.bot.resolved_lines(dbuser.lang or "en")
             myloc = self.bot.get_lines("premium/daily", lines)
 
             creator = await utils.get_or_fetch_user(self.bot, egg.creator_id)
@@ -241,6 +245,7 @@ class Premium(commands.Cog):
                     egg_id=egg.id,
                     mark_dm_attempted=True,
                     previous=dm_rollback,
+                    claim_date=rollback_claim_date,
                 )
             return
         except Exception as e:  # noqa: BLE001
@@ -254,6 +259,7 @@ class Premium(commands.Cog):
                     egg_id=egg.id,
                     mark_dm_attempted=False,
                     previous=dm_rollback,
+                    claim_date=rollback_claim_date,
                 )
             return
         else:
@@ -270,7 +276,7 @@ class Premium(commands.Cog):
                 return
 
             try:
-                supporter_ids = await utils.fetch_supporter_ids(self.bot)
+                supporter_ids = await utils.get_supporter_ids(self.bot)
             except (discord.HTTPException, discord.Forbidden) as e:
                 await utils.log_error(self.bot, f"Supporter entitlement fetch failed: {e}")
                 return

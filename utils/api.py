@@ -166,6 +166,14 @@ class ApiClient:
         payload = await self._request("GET", f"/api/v1/guilds/{guild_id}/filtered")
         return {int(eid) for eid in payload.get("egg_ids", [])}
 
+    async def is_egg_filtered(self, guild_id: int, egg_id: int) -> bool:
+        payload = await self._request(
+            "GET",
+            f"/api/v1/guilds/{guild_id}/filtered",
+            params={"egg_id": str(egg_id)},
+        )
+        return bool(payload.get("filtered", False))
+
     # Eggboard
     async def get_eggboard_entry(
         self,
@@ -352,15 +360,19 @@ class ApiClient:
         egg_id: int,
         mark_dm_attempted: bool,
         previous: dict,
+        claim_date: str | None = None,
     ) -> bool:
+        body: dict = {
+            "egg_id": int(egg_id),
+            "mark_dm_attempted": bool(mark_dm_attempted),
+            "previous": previous,
+        }
+        if claim_date:
+            body["claim_date"] = claim_date
         payload = await self._request(
             "POST",
             f"/api/v1/users/{user_id}/daily/dm-revert",
-            json={
-                "egg_id": int(egg_id),
-                "mark_dm_attempted": bool(mark_dm_attempted),
-                "previous": previous,
-            },
+            json=body,
         )
         return bool(payload.get("reverted", False))
 
@@ -818,6 +830,15 @@ class ApiClient:
         payload = await self._request("POST", "/api/v1/battles/finalize-due", json={"limit": limit})
         battles = [Battle.from_api(row) for row in payload.get("finalized", [])]
         return battles, bool(payload.get("overflow", False))
+
+    async def delete_battle(self, battle_id: int) -> bool:
+        try:
+            payload = await self._request("DELETE", f"/api/v1/battles/{battle_id}")
+            return bool(payload.get("deleted", False))
+        except ApiError as err:
+            if err.status == 404:
+                return False
+            raise
 
     # Reports
     async def create_report(self, *, egg_id: int, reporter_id: int, reason: str | None) -> Report:

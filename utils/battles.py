@@ -182,8 +182,7 @@ async def finalize_battle_message(bot: commands.Bot, battle: Battle):
     if battle.channel_id is None or battle.message_id is None:
         return
 
-    locale = i18n.pick_locale(bot.locales, battle.guild_lang)
-    lines = i18n.resolve_tokens(locale["lines"], i18n.token_resolvers(bot.locales, battle.guild_lang))
+    lines = bot.resolved_lines(battle.guild_lang)
     myloc = bot.get_lines("battles/battle", lines)
 
     channel = bot.get_channel(battle.channel_id)

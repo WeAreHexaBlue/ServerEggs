@@ -316,7 +316,6 @@
                 "cancelled": "Creation cancelled.",
                 "title": "Create Egg from Message",
                 "text": "Egg Text (optional)",
-                "text_required": "Egg Text",
                 "text_placeholder": "Insert the Egg text here...",
                 "credit": "Media Credit (optional)",
                 "credit_placeholder": "Artist name, handle, or source link...",
@@ -330,8 +329,7 @@
                 "rating_explicit": "$rating.explicit",
                 "lang": "$lang.lang",
                 "lang_desc": "$lang.lang_desc",
-                "lang_placeholder": "$lang.lang_placeholder",
-                "continued": "Continued to **Egg** creation from this message."
+                "lang_placeholder": "$lang.lang_placeholder"
             },
             "modal": {
                 "create_title": "Create an Egg",
@@ -434,8 +432,7 @@
                 "not_found": "$common.not_found",
                 "cannot": "$common.cannot",
                 "ready": {
-                    "title": "Delete Egg #{egg_id}",
-                    "question": "Are you sure you want to delete this **Egg**?"
+                    "title": "Delete Egg #{egg_id}"
                 },
                 "confirm": "Confirm Deletion",
                 "cancel": "$common.cancel",
@@ -446,8 +443,7 @@
                 "not_found": "$common.not_found",
                 "cannot": "$common.cannot",
                 "ready": {
-                    "title": "Report Egg #{egg_id}",
-                    "question": "Are you sure you want to report this **Egg**?"
+                    "title": "Report Egg #{egg_id}"
                 },
                 "secret_unseen_confirm": "Are you sure you want to report a secret **Egg** (#{egg_id}) you might have not seen?",
                 "redacted_confirm": "Are you sure you want to report **Egg #{egg_id}**? Its preview is hidden in this channel.",
@@ -747,7 +743,6 @@
         },
         "log": {
             "log": "**{actor}** ({username}) {action} **Egg #{egg_id}**",
-            "afterdel": "**{actor}** ({username}) had {action} **Egg #{egg_id}**, but it was deleted.",
             "not_allowed": "Only **Server Managers** can execute actions.",
             "change_rating": "$rating.title",
             "change_lang": "$lang.title",
@@ -959,6 +954,10 @@
     "auto_drop_set_channel_description": "The text channel for Auto-Drop Eggs.",
     "auto_drop_set_interval": "interval",
     "auto_drop_set_interval_description": "How often to post a random Egg (3h requires Tier 2).",
+    "auto_drop_interval_24h": "Every 24 hours",
+    "auto_drop_interval_12h": "Every 12 hours",
+    "auto_drop_interval_6h": "Every 6 hours",
+    "auto_drop_interval_3h": "Every 3 hours (Tier 2)",
     "auto_drop_disable": "disable",
     "auto_drop_disable_description": "Disable Auto-Drop Eggs in this server.",
 
