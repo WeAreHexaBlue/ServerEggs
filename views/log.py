@@ -6,7 +6,7 @@ import utils
 from utils.api import ApiError
 
 from .base import LangModal, RatingModal, text_view
-from .eggs import ReportEgg
+from .egg_views import ReportEgg
 
 
 def _deleted_text(ctx: discord.Interaction, myloc: dict, egg_id: int) -> str:

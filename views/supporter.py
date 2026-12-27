@@ -9,7 +9,7 @@ from schema import Egg
 from utils.api import ApiError
 
 from .base import text_view
-from .eggs import EggBattleButton, EggReportButton, EggVoteButton
+from .egg_buttons import EggBattleButton, EggReportButton, EggVoteButton
 
 
 def daily_reset_unix(next_reset_at: str | None) -> int | None:

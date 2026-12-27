@@ -65,6 +65,83 @@ class Dev(commands.GroupCog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
+    @staticmethod
+    async def _send_chunked(ctx: discord.Interaction, lines: list[str], limit: int = 1900) -> None:
+        chunks: list[str] = []
+        current = ""
+        for line in lines:
+            candidate = f"{current}\n{line}" if current else line
+            if current and len(candidate) > limit:
+                chunks.append(current)
+                current = line
+            else:
+                current = candidate
+        if current:
+            chunks.append(current)
+
+        for chunk in chunks:
+            await ctx.followup.send(chunk)
+
+    async def _handle_localize(
+        self,
+        ctx: discord.Interaction,
+        *,
+        entity_label: str,
+        id: int,
+        lang: str,
+        name: str | None,
+        description: str | None,
+        update_fn,
+        refresh_fn,
+    ) -> None:
+        await ctx.response.defer()
+
+        clean_lang = lang.strip()
+        if not clean_lang:
+            await ctx.followup.send("Locale code cannot be empty.")
+            return
+
+        if name is None and description is None:
+            loc_patch = {clean_lang: None}
+            clearing = True
+        else:
+            entry: dict[str, str] = {}
+            if name is not None:
+                entry["name"] = name
+            if description is not None:
+                entry["description"] = description
+            loc_patch = {clean_lang: entry}
+            clearing = False
+
+        try:
+            updated = await update_fn(id, localizations=loc_patch)
+        except ApiError as err:
+            await ctx.followup.send(err.message)
+            return
+
+        await refresh_fn()
+
+        if clearing:
+            await ctx.followup.send(
+                f"Cleared `{clean_lang}` localization for {entity_label} `{updated.id}` ({updated.emoji} **{updated.name}**)."
+            )
+            return
+
+        saved_code = next(
+            (k for k in updated.localizations if k.lower() == clean_lang.replace("_", "-").lower()),
+            clean_lang,
+        )
+        saved = updated.localizations.get(saved_code) or {}
+        parts = []
+        if saved.get("name"):
+            parts.append(f"name: **{saved['name']}**")
+        if saved.get("description"):
+            parts.append(f"description: *{saved['description']}*")
+        detail = ", ".join(parts) if parts else "cleared"
+        await ctx.followup.send(
+            f"Updated `{saved_code}` localization for {entity_label} `{updated.id}` ({updated.emoji} **{updated.name}**): {detail}"
+        )
+
     @app.command(name="guilds", description="Check the Guilds that the bot is in.")
     @app.describe(search="Search for a name or ID.")
     @app.check(is_dev)
@@ -250,20 +327,7 @@ class Dev(commands.GroupCog):
                 line += f"\n  -# Locales: {loc_summary}"
             lines.append(line)
 
-        chunks: list[str] = []
-        current = ""
-        for line in lines:
-            candidate = f"{current}\n{line}" if current else line
-            if current and len(candidate) > 1900:
-                chunks.append(current)
-                current = line
-            else:
-                current = candidate
-        if current:
-            chunks.append(current)
-
-        for chunk in chunks:
-            await ctx.followup.send(chunk)
+        await self._send_chunked(ctx, lines)
 
     @achievement.command(name="add", description="Add an achievement.")
     @app.check(is_dev)
@@ -306,52 +370,15 @@ class Dev(commands.GroupCog):
         name: str | None = None,
         description: str | None = None,
     ):
-        await ctx.response.defer()
-
-        clean_lang = lang.strip()
-        if not clean_lang:
-            await ctx.followup.send("Locale code cannot be empty.")
-            return
-
-        if name is None and description is None:
-            loc_patch = {clean_lang: None}
-            clearing = True
-        else:
-            entry: dict[str, str] = {}
-            if name is not None:
-                entry["name"] = name
-            if description is not None:
-                entry["description"] = description
-            loc_patch = {clean_lang: entry}
-            clearing = False
-
-        try:
-            updated = await self.bot.api.update_achievement(id, localizations=loc_patch)
-        except ApiError as err:
-            await ctx.followup.send(err.message)
-            return
-
-        await self.bot.refresh_achievements()
-
-        if clearing:
-            await ctx.followup.send(
-                f"Cleared `{clean_lang}` localization for Achievement `{updated.id}` ({updated.emoji} **{updated.name}**)."
-            )
-            return
-
-        saved_code = next(
-            (k for k in updated.localizations if k.lower() == clean_lang.replace("_", "-").lower()),
-            clean_lang,
-        )
-        saved = updated.localizations.get(saved_code) or {}
-        parts = []
-        if saved.get("name"):
-            parts.append(f"name: **{saved['name']}**")
-        if saved.get("description"):
-            parts.append(f"description: *{saved['description']}*")
-        detail = ", ".join(parts) if parts else "cleared"
-        await ctx.followup.send(
-            f"Updated `{saved_code}` localization for Achievement `{updated.id}` ({updated.emoji} **{updated.name}**): {detail}"
+        await self._handle_localize(
+            ctx,
+            entity_label="Achievement",
+            id=id,
+            lang=lang,
+            name=name,
+            description=description,
+            update_fn=self.bot.api.update_achievement,
+            refresh_fn=self.bot.refresh_achievements,
         )
 
     event = app.Group(
@@ -387,20 +414,7 @@ class Dev(commands.GroupCog):
                 line += f"\n  -# Locales: {loc_summary}"
             lines.append(line)
 
-        chunks: list[str] = []
-        current = ""
-        for line in lines:
-            candidate = f"{current}\n{line}" if current else line
-            if current and len(candidate) > 1900:
-                chunks.append(current)
-                current = line
-            else:
-                current = candidate
-        if current:
-            chunks.append(current)
-
-        for chunk in chunks:
-            await ctx.followup.send(chunk)
+        await self._send_chunked(ctx, lines)
 
     @event.command(name="add", description="Add an Egg Hunt.")
     @app.check(is_dev)
@@ -443,52 +457,15 @@ class Dev(commands.GroupCog):
         name: str | None = None,
         description: str | None = None,
     ):
-        await ctx.response.defer()
-
-        clean_lang = lang.strip()
-        if not clean_lang:
-            await ctx.followup.send("Locale code cannot be empty.")
-            return
-
-        if name is None and description is None:
-            loc_patch = {clean_lang: None}
-            clearing = True
-        else:
-            entry: dict[str, str] = {}
-            if name is not None:
-                entry["name"] = name
-            if description is not None:
-                entry["description"] = description
-            loc_patch = {clean_lang: entry}
-            clearing = False
-
-        try:
-            updated = await self.bot.api.update_event(id, localizations=loc_patch)
-        except ApiError as err:
-            await ctx.followup.send(err.message)
-            return
-
-        await self.bot.refresh_events()
-
-        if clearing:
-            await ctx.followup.send(
-                f"Cleared `{clean_lang}` localization for Egg Hunt `{updated.id}` ({updated.emoji} **{updated.name}**)."
-            )
-            return
-
-        saved_code = next(
-            (k for k in updated.localizations if k.lower() == clean_lang.replace("_", "-").lower()),
-            clean_lang,
-        )
-        saved = updated.localizations.get(saved_code) or {}
-        parts = []
-        if saved.get("name"):
-            parts.append(f"name: **{saved['name']}**")
-        if saved.get("description"):
-            parts.append(f"description: *{saved['description']}*")
-        detail = ", ".join(parts) if parts else "cleared"
-        await ctx.followup.send(
-            f"Updated `{saved_code}` localization for Egg Hunt `{updated.id}` ({updated.emoji} **{updated.name}**): {detail}"
+        await self._handle_localize(
+            ctx,
+            entity_label="Egg Hunt",
+            id=id,
+            lang=lang,
+            name=name,
+            description=description,
+            update_fn=self.bot.api.update_event,
+            refresh_fn=self.bot.refresh_events,
         )
 
     @app.command(name="sync", description="Sync the Command Tree.")

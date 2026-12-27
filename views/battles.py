@@ -7,7 +7,8 @@ from discord.ext import commands
 import utils
 from utils.api import ApiError
 
-from .eggs import clip_modal, restore_media_gallery_attachments
+from .egg_buttons import restore_media_gallery_attachments
+from .egg_draft import clip_modal
 
 
 class BattleVoteButton(

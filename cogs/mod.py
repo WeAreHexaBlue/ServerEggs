@@ -7,23 +7,12 @@ from discord.ext import commands
 import utils
 from utils.api import ApiError
 
-_DEV_GUILD = utils.developer_guild()
 
-
-def is_global_mod(ctx: discord.Interaction):
+async def _is_global_mod_check(ctx: discord.Interaction) -> bool:
     dev_guild = utils.developer_guild()
     if dev_guild is None or not ctx.guild or ctx.guild.id != dev_guild.id:
         return False
-
-    try:
-        mod_role_id = int(os.getenv("MOD_ROLE_ID") or 0)
-    except ValueError:
-        return False
-
-    if not mod_role_id:
-        return False
-
-    return ctx.guild.get_role(mod_role_id) in ctx.user.roles
+    return await utils.is_global_mod(ctx.client, ctx.user.id)
 
 
 class Mod(commands.Cog):
@@ -56,15 +45,18 @@ class Mod(commands.Cog):
         else:
             await ctx.followup.send(myloc["unfiltered"].format(egg_id=id), ephemeral=True)
 
-    globalmod = app.Group(
-        name="mod",
-        description="Global Egg Moderator commands.",
-        guild_ids=[_DEV_GUILD.id] if _DEV_GUILD is not None else [0],
-    )
 
-    @globalmod.command(name="ban", description="Ban or unban a User from creating Eggs (toggle).")
+class GlobalMod(
+    commands.GroupCog,
+    group_name="mod",
+    group_description="Global Egg Moderator commands.",
+):
+    def __init__(self, bot: commands.Bot):
+        self.bot = bot
+
+    @app.command(name="ban", description="Ban or unban a User from creating Eggs (toggle).")
     @app.describe(user="The User to toggle ban status for.")
-    @app.check(is_global_mod)
+    @app.check(_is_global_mod_check)
     async def ban(self, ctx: discord.Interaction, user: discord.User):
         await ctx.response.defer()
 
@@ -76,8 +68,8 @@ class Mod(commands.Cog):
 
         await ctx.followup.send(content=f"{'Banned' if db_user.banned else 'Unbanned'} user `{db_user.id}`.")
 
-    @globalmod.command(name="new-reports", description="Link to the top of the report queue.")
-    @app.check(is_global_mod)
+    @app.command(name="new-reports", description="Link to the top of the report queue.")
+    @app.check(_is_global_mod_check)
     async def new_reports(self, ctx: discord.Interaction):
         await ctx.response.defer()
 
@@ -105,9 +97,8 @@ class Mod(commands.Cog):
         await ctx.followup.send(content=f"Oldest report: `{oldest_report.id}` (Egg `#{oldest_report.egg_id}`)")
 
 
-if _DEV_GUILD is None:
-    Mod.__cog_app_commands__ = [cmd for cmd in Mod.__cog_app_commands__ if cmd is not Mod.globalmod]
-
-
 async def setup(bot: commands.Bot):
     await bot.add_cog(Mod(bot))
+    dev_guild = utils.developer_guild()
+    if dev_guild is not None:
+        await bot.add_cog(GlobalMod(bot), guild=dev_guild)

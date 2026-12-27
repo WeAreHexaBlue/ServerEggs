@@ -64,37 +64,6 @@ def _build_auto_drop_header(
     )
 
 
-class AutoDropEggView(discord.ui.LayoutView):
-    def __init__(
-        self,
-        bot: commands.Bot,
-        lines: dict,
-        egg,
-        container: discord.ui.Container,
-        *,
-        header_text: str,
-    ):
-        super().__init__(timeout=None)
-        send_loc = bot.get_lines("eggs/send", lines)
-        boost_loc = bot.get_lines("boost", lines)
-        self.add_item(
-            discord.ui.TextDisplay(
-                header_text,
-                id=utils.AUTO_DROP_HEADER_COMPONENT_ID,
-            )
-        )
-        self.add_item(container)
-        self.add_item(
-            discord.ui.ActionRow(
-                views.AutoDropCollectButton(egg.id, label=boost_loc["auto_drop_collect_btn"]),
-                views.EggVoteButton(egg.id, "up"),
-                views.EggVoteButton(egg.id, "down"),
-                views.EggBattleButton(egg.id),
-                views.EggReportButton(egg.id, send_loc["button"]["report"]),
-            )
-        )
-
-
 class Boosts(commands.GroupCog, group_name="boost", group_description="boost_description"):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -102,13 +71,6 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
 
     async def cog_unload(self):
         self.run_auto_drops.cancel()
-
-    def _invalidate_eggboard_cache(self, guild_id: int | None):
-        if guild_id is None:
-            return
-        cog = self.bot.get_cog("Eggboard")
-        if cog is not None:
-            cog.invalidate_guild(guild_id)
 
     @app.command(name="boost_status", description="boost_status_description")
     @app.allowed_contexts(guilds=True, dms=True, private_channels=True)
@@ -237,9 +199,9 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
             return
 
         await self.bot.refresh_guild_boost_tiers()
-        self._invalidate_eggboard_cache(ctx.guild.id)
+        self.bot.invalidate_eggboard_cache(ctx.guild.id)
         if old_gid and old_gid != ctx.guild.id:
-            self._invalidate_eggboard_cache(old_gid)
+            self.bot.invalidate_eggboard_cache(old_gid)
 
         boost = res.get("boost") or {}
         gname = discord.utils.escape_markdown(ctx.guild.name)
@@ -283,7 +245,7 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
 
         old_gid = int(res["old_guild_id"]) if res.get("old_guild_id") else None
         await self.bot.refresh_guild_boost_tiers()
-        self._invalidate_eggboard_cache(old_gid)
+        self.bot.invalidate_eggboard_cache(old_gid)
 
         remaining = int(res.get("old_guild_boost_count") or 0)
         key = "remove_paused" if remaining == 0 else "remove_success"
@@ -356,7 +318,7 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
             include_links=True,
             max_total=utils.CV2_TEXT_LIMIT - header_len - 100,
         )
-        view = AutoDropEggView(self.bot, lines, egg, container, header_text=header_text)
+        view = views.AutoDropEggView(self.bot, lines, egg, container, header_text=header_text)
         send_kwargs: dict = {
             "view": view,
             "allowed_mentions": discord.AllowedMentions.none(),

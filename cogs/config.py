@@ -18,13 +18,6 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    def _invalidate_eggboard_cache(self, guild_id: int | None):
-        if guild_id is None:
-            return
-        cog = self.bot.get_cog("Eggboard")
-        if cog is not None:
-            cog.invalidate_guild(guild_id)
-
     async def guild_setting(self, ctx: discord.Interaction, section: str):
         await ctx.response.defer(ephemeral=True)
 
@@ -63,7 +56,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
 
             cache_key = f"guild_{ctx.guild.id}"
             await self.bot.api.update_guild(ctx.guild.id, lang=code)
-            self._invalidate_eggboard_cache(ctx.guild.id)
+            self.bot.invalidate_eggboard_cache(ctx.guild.id)
         else:
             cache_key = f"user_{ctx.user.id}"
             await self.bot.api.update_user(ctx.user.id, lang=code)
@@ -98,7 +91,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
 
         updated = await self.bot.api.update_guild(ctx.guild.id, allow_ext_lang=allow)
         self.bot.lang_cache[cache_key] = updated.allow_ext_lang
-        self._invalidate_eggboard_cache(ctx.guild.id)
+        self.bot.invalidate_eggboard_cache(ctx.guild.id)
 
         await ctx.followup.send(myloc["success_enabled"] if allow else myloc["success_disabled"], ephemeral=True)
 
@@ -113,9 +106,9 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
         if myloc is None or _guild is None:
             return
 
-        clean_desc = utils.truncate(desc, 300) or None
+        clean_desc = utils.truncate(desc.strip(), 300) if desc else None
         updated = await self.bot.api.update_guild(ctx.guild.id, description=clean_desc)
-        self._invalidate_eggboard_cache(ctx.guild.id)
+        self.bot.invalidate_eggboard_cache(ctx.guild.id)
 
         await ctx.followup.send(
             myloc["success"] + "\n" + updated.description if updated.description else myloc["cleared"],
@@ -161,7 +154,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
                     return
 
             await self.bot.api.update_guild(ctx.guild.id, invite=invite)
-            self._invalidate_eggboard_cache(ctx.guild.id)
+            self.bot.invalidate_eggboard_cache(ctx.guild.id)
         else:
             user = await self.bot.api.get_user(ctx.user.id, ensure=True)
 
@@ -257,7 +250,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
 
         ratings[group] = ordered
         await self.bot.api.update_guild(ctx.guild.id, ratings=ratings)
-        self._invalidate_eggboard_cache(ctx.guild.id)
+        self.bot.invalidate_eggboard_cache(ctx.guild.id)
 
         await ctx.followup.send(myloc["success"], ephemeral=True)
 
@@ -295,7 +288,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
             return
 
         await self.bot.api.update_guild(ctx.guild.id, view_join_button=viewable)
-        self._invalidate_eggboard_cache(ctx.guild.id)
+        self.bot.invalidate_eggboard_cache(ctx.guild.id)
 
         await ctx.followup.send(myloc["success_enabled"] if viewable else myloc["success_disabled"], ephemeral=True)
 
@@ -323,11 +316,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     @app.command(name="channel-rating", description="channel-rating_description")
     @app.rename(channel="channel-rating_channel", rating="channel-rating_rating")
     @app.describe(channel="channel-rating_channel_description", rating="channel-rating_rating_description")
-    @app.choices(rating=[
-        app.Choice(name=app.locale_str("rating_safe"), value=Rating.SAFE),
-        app.Choice(name=app.locale_str("rating_questionable"), value=Rating.QUESTIONABLE),
-        app.Choice(name=app.locale_str("rating_explicit"), value=Rating.EXPLICIT),
-    ])
+    @app.choices(rating=list(utils.RATING_CHOICES))
     @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
     @app.checks.has_permissions(manage_guild=True)
@@ -351,7 +340,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
                 await ctx.followup.send(myloc["already"], ephemeral=True)
                 return
             await self.bot.api.update_guild(ctx.guild.id, channel_ratings=guild.channel_ratings)
-            self._invalidate_eggboard_cache(ctx.guild.id)
+            self.bot.invalidate_eggboard_cache(ctx.guild.id)
             await ctx.followup.send(myloc["cleared"].format(channel=channel.mention), ephemeral=True)
             return
 
@@ -371,7 +360,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
 
         guild.channel_ratings[category].append(channel.id)
         await self.bot.api.update_guild(ctx.guild.id, channel_ratings=guild.channel_ratings)
-        self._invalidate_eggboard_cache(ctx.guild.id)
+        self.bot.invalidate_eggboard_cache(ctx.guild.id)
 
         await ctx.followup.send(myloc["success"].format(channel=channel.mention, rating=rating), ephemeral=True)
 
@@ -414,7 +403,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
             fields["eggboard_threshold"] = threshold
 
         updated = await self.bot.api.update_guild(ctx.guild.id, **fields)
-        self._invalidate_eggboard_cache(ctx.guild.id)
+        self.bot.invalidate_eggboard_cache(ctx.guild.id)
 
         await ctx.followup.send(
             myloc["set_success"].format(channel=channel.mention, threshold=updated.eggboard_threshold),
@@ -437,7 +426,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
             return
 
         updated = await self.bot.api.update_guild(ctx.guild.id, eggboard_threshold=count)
-        self._invalidate_eggboard_cache(ctx.guild.id)
+        self.bot.invalidate_eggboard_cache(ctx.guild.id)
 
         key = "threshold_success" if updated.eggboard_channel_id else "threshold_success_disabled"
         await ctx.followup.send(myloc[key].format(threshold=updated.eggboard_threshold), ephemeral=True)
@@ -458,7 +447,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
             return
 
         await self.bot.api.update_guild(ctx.guild.id, eggboard_secret_enabled=enabled)
-        self._invalidate_eggboard_cache(ctx.guild.id)
+        self.bot.invalidate_eggboard_cache(ctx.guild.id)
 
         await ctx.followup.send(
             myloc["secret_enabled"] if enabled else myloc["secret_disabled"],
@@ -479,7 +468,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
             return
 
         await self.bot.api.update_guild(ctx.guild.id, eggboard_channel_id=None)
-        self._invalidate_eggboard_cache(ctx.guild.id)
+        self.bot.invalidate_eggboard_cache(ctx.guild.id)
 
         await ctx.followup.send(myloc["disabled_success"], ephemeral=True)
 
@@ -497,7 +486,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
 
         if not clean or clean.lower() in ("reset", "default", "🥚"):
             await self.bot.api.update_guild(ctx.guild.id, eggboard_emoji=None)
-            self._invalidate_eggboard_cache(ctx.guild.id)
+            self.bot.invalidate_eggboard_cache(ctx.guild.id)
             await ctx.followup.send(myloc["emoji_reset"], ephemeral=True)
             return
 
@@ -508,8 +497,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
                 await ctx.followup.send(myloc["emoji_not_in_guild"], ephemeral=True)
                 return
         elif (
-            len(clean) > 64
-            or len(clean) > 16
+            len(clean) > 16
             or any(ch.isspace() for ch in clean)
             or _ASCII_WORD_RE.search(clean)
             or _BAD_EMOJI_PUNCT_RE.search(clean)
@@ -528,7 +516,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
                 await ctx.followup.send(err.message, ephemeral=True)
             return
 
-        self._invalidate_eggboard_cache(ctx.guild.id)
+        self.bot.invalidate_eggboard_cache(ctx.guild.id)
         await ctx.followup.send(myloc["emoji_success"].format(emoji=clean), ephemeral=True)
 
     auto_drop = app.Group(
@@ -545,10 +533,10 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
     )
     @app.choices(
         interval=[
-            app.Choice(name="Every 24 hours", value=24),
-            app.Choice(name="Every 12 hours", value=12),
-            app.Choice(name="Every 6 hours", value=6),
-            app.Choice(name="Every 3 hours (Tier 2)", value=3),
+            app.Choice(name=app.locale_str("auto_drop_interval_24h"), value=24),
+            app.Choice(name=app.locale_str("auto_drop_interval_12h"), value=12),
+            app.Choice(name=app.locale_str("auto_drop_interval_6h"), value=6),
+            app.Choice(name=app.locale_str("auto_drop_interval_3h"), value=3),
         ]
     )
     @app.allowed_contexts(guilds=True, dms=False, private_channels=False)

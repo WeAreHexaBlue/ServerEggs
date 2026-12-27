@@ -12,4 +12,5 @@ from .mod import *
 from .presence import *
 from .ratelimit import *
 from .sku import *
+from .tags import *
 from .translator import *

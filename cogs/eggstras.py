@@ -1,3 +1,4 @@
+import asyncio
 import collections
 import random
 
@@ -798,155 +799,104 @@ class Eggstras(commands.Cog):
                         inline=False,
                     )
 
-                    creators = lb.get("top_creators") or []
-                    if creators:
-                        creator_lines: list[str] = []
-                        for idx, entry in enumerate(creators, start=1):
-                            raw_uid = entry.get("user_id")
-                            uid = int(raw_uid) if raw_uid is not None else None
-                            label = await _resolve_hunt_user(
-                                raw_uid,
-                                bool(entry.get("public", True)),
-                            )
-                            score_text = utils.format_message(
+                    async def _add_lb_field(
+                        field_name: str,
+                        entries: list[dict],
+                        empty_value: str,
+                        row_builder,
+                    ) -> None:
+                        if not entries:
+                            e.add_field(name=field_name, value=empty_value, inline=False)
+                            return
+                        field_lines = await asyncio.gather(
+                            *(row_builder(idx, entry) for idx, entry in enumerate(entries, start=1))
+                        )
+                        e.add_field(name=field_name, value=_clamp_field(list(field_lines)), inline=False)
+
+                    async def _user_row(idx: int, entry: dict, score_fn) -> str:
+                        raw_uid = entry.get("user_id")
+                        uid = int(raw_uid) if raw_uid is not None else None
+                        label = await _resolve_hunt_user(raw_uid, bool(entry.get("public", True)))
+                        return utils.format_leaderboard_row(
+                            int(entry.get("rank") or idx),
+                            label,
+                            score_fn(entry),
+                            self_row=uid is not None and uid == ctx.user.id,
+                            self_suffix=lb_loc["you"],
+                        )
+
+                    async def _guild_row(idx: int, entry: dict, score_fn) -> str:
+                        guild_id = int(entry["guild_id"])
+                        label = await self.resolve_guild_name(
+                            self.bot,
+                            {"id": guild_id, "boost_count": entry.get("boost_count", 0)},
+                        )
+                        return utils.format_leaderboard_row(
+                            int(entry.get("rank") or idx),
+                            label,
+                            score_fn(entry),
+                            self_row=ctx.guild is not None and guild_id == ctx.guild.id,
+                            self_suffix=lb_loc["this_server"],
+                        )
+
+                    await _add_lb_field(
+                        myloc["top_creators"],
+                        lb.get("top_creators") or [],
+                        myloc["no_entries"].format(tag=ev.tag),
+                        lambda idx, entry: _user_row(
+                            idx,
+                            entry,
+                            lambda en: utils.format_message(
                                 myloc["creator_score"],
                                 locale=lang,
-                                eggs=int(entry.get("egg_count", 0)),
-                                votes=int(entry.get("total_votes", 0)),
-                            )
-                            creator_lines.append(
-                                utils.format_leaderboard_row(
-                                    int(entry.get("rank") or idx),
-                                    label,
-                                    score_text,
-                                    self_row=uid is not None and uid == ctx.user.id,
-                                    self_suffix=lb_loc["you"],
-                                )
-                            )
-                        e.add_field(
-                            name=myloc["top_creators"],
-                            value=_clamp_field(creator_lines),
-                            inline=False,
-                        )
-                    else:
-                        e.add_field(
-                            name=myloc["top_creators"],
-                            value=myloc["no_entries"].format(tag=ev.tag),
-                            inline=False,
-                        )
-
-                    collectors = lb.get("top_collectors") or []
-                    if collectors:
-                        collector_lines: list[str] = []
-                        for idx, entry in enumerate(collectors, start=1):
-                            raw_uid = entry.get("user_id")
-                            uid = int(raw_uid) if raw_uid is not None else None
-                            label = await _resolve_hunt_user(
-                                raw_uid,
-                                bool(entry.get("public", True)),
-                            )
-                            score_text = utils.format_message(
+                                eggs=int(en.get("egg_count", 0)),
+                                votes=int(en.get("total_votes", 0)),
+                            ),
+                        ),
+                    )
+                    await _add_lb_field(
+                        myloc["top_collectors"],
+                        lb.get("top_collectors") or [],
+                        myloc["no_collections"],
+                        lambda idx, entry: _user_row(
+                            idx,
+                            entry,
+                            lambda en: utils.format_message(
                                 myloc["collector_score"],
                                 locale=lang,
-                                count=int(entry.get("collected_count", 0)),
-                            )
-                            collector_lines.append(
-                                utils.format_leaderboard_row(
-                                    int(entry.get("rank") or idx),
-                                    label,
-                                    score_text,
-                                    self_row=uid is not None and uid == ctx.user.id,
-                                    self_suffix=lb_loc["you"],
-                                )
-                            )
-                        e.add_field(
-                            name=myloc["top_collectors"],
-                            value=_clamp_field(collector_lines),
-                            inline=False,
-                        )
-                    else:
-                        e.add_field(
-                            name=myloc["top_collectors"],
-                            value=myloc["no_collections"],
-                            inline=False,
-                        )
-
-                    servers_collected_in = lb.get("top_servers_collected_in") or []
-                    if servers_collected_in:
-                        srv_in_lines: list[str] = []
-                        for idx, entry in enumerate(servers_collected_in, start=1):
-                            guild_id = int(entry["guild_id"])
-                            label = await self.resolve_guild_name(
-                                self.bot,
-                                {
-                                    "id": guild_id,
-                                    "boost_count": entry.get("boost_count", 0),
-                                },
-                            )
-                            score_text = utils.format_message(
+                                count=int(en.get("collected_count", 0)),
+                            ),
+                        ),
+                    )
+                    await _add_lb_field(
+                        myloc["top_servers_collected_in"],
+                        lb.get("top_servers_collected_in") or [],
+                        myloc["no_servers"],
+                        lambda idx, entry: _guild_row(
+                            idx,
+                            entry,
+                            lambda en: utils.format_message(
                                 myloc["server_collected_in_score"],
                                 locale=lang,
-                                count=int(entry.get("collections_count", 0)),
-                            )
-                            srv_in_lines.append(
-                                utils.format_leaderboard_row(
-                                    int(entry.get("rank") or idx),
-                                    label,
-                                    score_text,
-                                    self_row=ctx.guild is not None and guild_id == ctx.guild.id,
-                                    self_suffix=lb_loc["this_server"],
-                                )
-                            )
-                        e.add_field(
-                            name=myloc["top_servers_collected_in"],
-                            value=_clamp_field(srv_in_lines),
-                            inline=False,
-                        )
-                    else:
-                        e.add_field(
-                            name=myloc["top_servers_collected_in"],
-                            value=myloc["no_servers"],
-                            inline=False,
-                        )
-
-                    servers_origin = lb.get("top_servers_origin_collected") or []
-                    if servers_origin:
-                        srv_origin_lines: list[str] = []
-                        for idx, entry in enumerate(servers_origin, start=1):
-                            guild_id = int(entry["guild_id"])
-                            label = await self.resolve_guild_name(
-                                self.bot,
-                                {
-                                    "id": guild_id,
-                                    "boost_count": entry.get("boost_count", 0),
-                                },
-                            )
-                            score_text = utils.format_message(
+                                count=int(en.get("collections_count", 0)),
+                            ),
+                        ),
+                    )
+                    await _add_lb_field(
+                        myloc["top_servers_origin_collected"],
+                        lb.get("top_servers_origin_collected") or [],
+                        myloc["no_servers"],
+                        lambda idx, entry: _guild_row(
+                            idx,
+                            entry,
+                            lambda en: utils.format_message(
                                 myloc["server_origin_score"],
                                 locale=lang,
-                                collections=int(entry.get("collections_count", 0)),
-                                eggs=int(entry.get("egg_count", 0)),
-                            )
-                            srv_origin_lines.append(
-                                utils.format_leaderboard_row(
-                                    int(entry.get("rank") or idx),
-                                    label,
-                                    score_text,
-                                    self_row=ctx.guild is not None and guild_id == ctx.guild.id,
-                                    self_suffix=lb_loc["this_server"],
-                                )
-                            )
-                        e.add_field(
-                            name=myloc["top_servers_origin_collected"],
-                            value=_clamp_field(srv_origin_lines),
-                            inline=False,
-                        )
-                    else:
-                        e.add_field(
-                            name=myloc["top_servers_origin_collected"],
-                            value=myloc["no_servers"],
-                            inline=False,
-                        )
+                                collections=int(en.get("collections_count", 0)),
+                                eggs=int(en.get("egg_count", 0)),
+                            ),
+                        ),
+                    )
 
                 utils.brand_embed(e, lines)
                 remaining_budget = MAX_TOTAL_EMBED_CHARS - total_embed_chars

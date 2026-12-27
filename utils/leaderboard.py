@@ -1,3 +1,5 @@
+import asyncio
+
 MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 
 
@@ -33,8 +35,8 @@ async def render_entries(bot, data: dict, name_resolver, self_id: int | None = N
             self_suffix=self_suffix,
         )
 
-    entries = [
-        await row(
+    tasks = [
+        row(
             int(entry.get("rank") or index),
             entry,
             self_row=self_id is not None and int(entry["id"]) == self_id,
@@ -43,6 +45,6 @@ async def render_entries(bot, data: dict, name_resolver, self_id: int | None = N
     ]
 
     if self_id is not None and self_entry is not None and not any(int(entry["id"]) == self_id for entry in top):
-        entries.append(await row(int(self_entry["rank"]), self_entry, self_row=True))
+        tasks.append(row(int(self_entry["rank"]), self_entry, self_row=True))
 
-    return entries
+    return list(await asyncio.gather(*tasks))
