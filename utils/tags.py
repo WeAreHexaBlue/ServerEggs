@@ -35,5 +35,5 @@ def parse_and_validate_tags(raw: str | None) -> tuple[list[str], str | None]:
         seen.add(norm)
         out.append(norm)
     if len(out) > MAX_EGG_TAGS:
-        return [], f"An Egg can have at most {MAX_EGG_TAGS} tags."
+        return [], f"An **Egg** can have at most {MAX_EGG_TAGS} tags."
     return out, None

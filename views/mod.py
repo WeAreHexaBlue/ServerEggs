@@ -60,7 +60,7 @@ class ReportActionButton(
                 )
             except ApiError as err:
                 if err.status == 404:
-                    await ctx.followup.send("This report has already been resolved or the Egg was deleted.", ephemeral=True)
+                    await ctx.followup.send("This report has already been resolved or the **Egg** was deleted.", ephemeral=True)
                 else:
                     await ctx.followup.send(err.message, ephemeral=True)
                 return
@@ -75,7 +75,7 @@ class ReportActionButton(
             return
 
         if res is None:
-            await ctx.response.send_message("This report has already been resolved or the Egg was deleted.", ephemeral=True)
+            await ctx.response.send_message("This report has already been resolved or the **Egg** was deleted.", ephemeral=True)
             return
 
         _, egg = res

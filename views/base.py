@@ -123,7 +123,7 @@ class EggSelectModal(discord.ui.Modal):
                 )
                 if not (is_mod or is_guild_mgr):
                     await ctx.followup.send(
-                        self.myloc.get("cannot", "You don't have permission to manage this Egg."),
+                        self.myloc.get("cannot", "You don't have permission to manage this **Egg**."),
                         ephemeral=True,
                     )
                     return

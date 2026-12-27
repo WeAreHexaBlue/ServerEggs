@@ -393,7 +393,7 @@ class Dev(commands.GroupCog):
 
         events = await self.bot.refresh_events()
         if not events:
-            await ctx.followup.send("No Egg Hunts configured.")
+            await ctx.followup.send("No **Egg** Hunts configured.")
             return
 
         lines = []
@@ -430,12 +430,12 @@ class Dev(commands.GroupCog):
 
         deleted = await self.bot.api.delete_event(id)
         if not deleted:
-            await ctx.followup.send(f"Egg Hunt `{id}` does not exist.")
+            await ctx.followup.send(f"**Egg** Hunt `{id}` does not exist.")
             return
 
         await self.bot.refresh_events()
 
-        await ctx.followup.send("Egg Hunt deleted.")
+        await ctx.followup.send("**Egg** Hunt deleted.")
 
     @event.command(
         name="localize",
@@ -459,7 +459,7 @@ class Dev(commands.GroupCog):
     ):
         await self._handle_localize(
             ctx,
-            entity_label="Egg Hunt",
+            entity_label="**Egg** Hunt",
             id=id,
             lang=lang,
             name=name,

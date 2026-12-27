@@ -62,7 +62,7 @@ async def guild_container(bot: commands.Bot, guild: discord.Guild | None, dbguil
 
         eggs = dbguild.egg_count if dbguild.egg_count is not None else "?"
         filtered = dbguild.filtered_count if dbguild.filtered_count is not None else "?"
-        body.append(f"**Eggs:** {eggs} (filtered: {filtered})")
+        body.append(f"**Egg**s: {eggs} (filtered: {filtered})")
     else:
         body.append("Not in database.")
 
@@ -363,16 +363,16 @@ class CreateEvent(discord.ui.Modal):
         description = self.description_input.component.value.strip() or None
 
         if not name:
-            await ctx.followup.send("Egg Hunt name cannot be empty.")
+            await ctx.followup.send("**Egg** Hunt name cannot be empty.")
             return
         if not emoji:
-            await ctx.followup.send("Egg Hunt emoji cannot be empty.")
+            await ctx.followup.send("**Egg** Hunt emoji cannot be empty.")
             return
         if not tag:
-            await ctx.followup.send("Egg Hunt tag cannot be empty.")
+            await ctx.followup.send("**Egg** Hunt tag cannot be empty.")
             return
         if not window:
-            await ctx.followup.send("Egg Hunt date window cannot be empty.")
+            await ctx.followup.send("**Egg** Hunt date window cannot be empty.")
             return
 
         try:
@@ -385,10 +385,10 @@ class CreateEvent(discord.ui.Modal):
                 description=description,
             )
         except ApiError as err:
-            await ctx.followup.send(f"Could not save the Egg Hunt: {err.message}")
+            await ctx.followup.send(f"Could not save the **Egg** Hunt: {err.message}")
             return
         except Exception as e:  # noqa: BLE001
-            await ctx.followup.send(f"Could not save the Egg Hunt: `{e}`")
+            await ctx.followup.send(f"Could not save the **Egg** Hunt: `{e}`")
             return
 
         await self.bot.refresh_events()
@@ -396,6 +396,6 @@ class CreateEvent(discord.ui.Modal):
         start_fmt = discord.utils.format_dt(event.starts_at, "d") if event.starts_at else "?"
         end_fmt = discord.utils.format_dt(event.ends_at, "d") if event.ends_at else "?"
         await ctx.followup.send(
-            f"Added Egg Hunt `{event.id}`: {event.emoji} **{event.name}** "
+            f"Added **Egg** Hunt `{event.id}`: {event.emoji} **{event.name}** "
             f"(`#{event.tag}`, `{event.accent_color}`, {start_fmt} – {end_fmt}, status `{event.status}`)"
         )

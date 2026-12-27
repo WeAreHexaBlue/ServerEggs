@@ -94,7 +94,7 @@ class GlobalMod(
             await ctx.followup.send(content=message.jump_url)
             return
 
-        await ctx.followup.send(content=f"Oldest report: `{oldest_report.id}` (Egg `#{oldest_report.egg_id}`)")
+        await ctx.followup.send(content=f"Oldest report: `{oldest_report.id}` (**Egg** `#{oldest_report.egg_id}`)")
 
 
 async def setup(bot: commands.Bot):
