@@ -30,6 +30,7 @@ def build_daily_intro(
     freezes_consumed: int = 0,
     is_milestone: bool = False,
     rerolled_from: int | None = None,
+    locale: str | None = None,
 ) -> str:
     date_label = status.get("today_utc") or datetime.datetime.now(tz=datetime.UTC).strftime("%Y-%m-%d")
     header_key = "text_dm" if is_dm else "text"
@@ -46,7 +47,9 @@ def build_daily_intro(
         parts.append(myloc["milestone"].format(streak=streak))
     if freezes_consumed > 0:
         parts.append(
-            myloc["freeze_used"].format(
+            utils.format_message(
+                myloc["freeze_used"],
+                locale=locale,
                 count=freezes_consumed,
                 remaining=int(status.get("freezes_remaining") or 0),
                 max=int(status.get("freezes_max") or 0),
@@ -141,7 +144,13 @@ class DailyRerollButton(
         is_dm = ctx.guild is None
         guild = await ctx.client.api.get_guild(ctx.guild.id) if ctx.guild else None
         creator = await utils.get_or_fetch_user(ctx.client, egg.creator_id)
-        intro = build_daily_intro(myloc, status, is_dm=is_dm, rerolled_from=old_id)
+        intro = build_daily_intro(
+            myloc,
+            status,
+            is_dm=is_dm,
+            rerolled_from=old_id,
+            locale=await ctx.client.get_lang(ctx),
+        )
         reveal_private = await utils.can_override_user_privacy(ctx.client, ctx)
 
         container, sfile = await utils.get_egg_layout(

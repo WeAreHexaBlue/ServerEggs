@@ -18,6 +18,16 @@ AUTO_DROP_HEADER_COMPONENT_ID = 5002
 EGGBOARD_ACCENT_COLOR = 0x1ABC9C
 EGGBOARD_SECRET_ACCENT_COLOR = 0x00E5FF
 _VOTE_LINE_RE = re.compile(r"^(\*\s+\*\*.+?\*\*:\s*)-?\d+(\s*)$")
+_EVENT_HEX_RE = re.compile(r"^#?([0-9a-fA-F]{6})$")
+
+
+def _parse_hex_color(raw: str | None) -> discord.Color | None:
+    if not raw:
+        return None
+    match = _EVENT_HEX_RE.match(raw.strip())
+    if not match:
+        return None
+    return discord.Color(int(match.group(1), 16))
 
 
 def egg_title(egg, base: str) -> str:
@@ -30,6 +40,10 @@ def egg_title(egg, base: str) -> str:
         badges.append("🌶️")
     elif egg.rating == Rating.QUESTIONABLE:
         badges.append("⚠️")
+    event = getattr(egg, "event", None)
+    event_emoji = (getattr(event, "emoji", None) or "").strip() if event is not None else ""
+    if event_emoji:
+        badges.append(event_emoji)
 
     return f"{base} {' '.join(badges)}" if badges else base
 
@@ -56,6 +70,12 @@ def get_egg_color(egg):
         return discord.Color.gold()
     if egg.rating == Rating.EXPLICIT:
         return discord.Color.red()
+    event = getattr(egg, "event", None)
+    event_color = _parse_hex_color(getattr(event, "accent_color", None)) if event is not None else None
+    if event_color is not None:
+        if getattr(egg, "eggboard", False):
+            return discord.Color(EGGBOARD_ACCENT_COLOR)
+        return event_color
     if egg.rating == Rating.QUESTIONABLE:
         return discord.Color.orange()
     if getattr(egg, "eggboard", False):

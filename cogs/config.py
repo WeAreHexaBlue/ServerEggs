@@ -30,11 +30,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
 
         lines, myloc = await self.bot.get_section(ctx, f"config/{section}")
         if ctx.guild is None:
-            battle_loc = self.bot.get_lines("battles/battle", lines)
-            await ctx.followup.send(
-                battle_loc.get("guild_only", "This command can only be used in servers."),
-                ephemeral=True,
-            )
+            await ctx.followup.send(self.bot.get_lines("config/guild_only", lines), ephemeral=True)
             return None, None
         guild = await self.bot.api.get_guild(ctx.guild.id, ensure=True)
 
@@ -380,22 +376,16 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
         await ctx.followup.send(myloc["success"].format(channel=channel.mention, rating=rating), ephemeral=True)
 
     eggboard = app.Group(
-        name=app.locale_str("eggboard", key="eggboard"),
-        description=app.locale_str("Configure the server Eggboard.", key="eggboard_description"),
+        name="eggboard",
+        description="eggboard_description",
         allowed_contexts=app.AppCommandContext(guild=True, dm_channel=False, private_channel=False),
     )
 
-    @eggboard.command(
-        name=app.locale_str("set", key="eggboard_set"),
-        description=app.locale_str("Enable or move the Eggboard to a text channel.", key="eggboard_set_description"),
-    )
-    @app.rename(
-        channel=app.locale_str("channel", key="eggboard_set_channel"),
-        threshold=app.locale_str("threshold", key="eggboard_set_threshold"),
-    )
+    @eggboard.command(name="eggboard_set", description="eggboard_set_description")
+    @app.rename(channel="eggboard_set_channel", threshold="eggboard_set_threshold")
     @app.describe(
-        channel=app.locale_str("The text channel to post Eggboard Eggs in.", key="eggboard_set_channel_description"),
-        threshold=app.locale_str("How many 🥚 reactions a message needs (1-1000).", key="eggboard_set_threshold_description"),
+        channel="eggboard_set_channel_description",
+        threshold="eggboard_set_threshold_description",
     )
     @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
@@ -431,12 +421,9 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
             ephemeral=True,
         )
 
-    @eggboard.command(
-        name=app.locale_str("threshold", key="eggboard_threshold"),
-        description=app.locale_str("Change how many 🥚 reactions a message needs.", key="eggboard_threshold_description"),
-    )
-    @app.rename(count=app.locale_str("count", key="eggboard_threshold_count"))
-    @app.describe(count=app.locale_str("Number of 🥚 reactions required (1-1000).", key="eggboard_threshold_count_description"))
+    @eggboard.command(name="eggboard_threshold", description="eggboard_threshold_description")
+    @app.rename(count="eggboard_threshold_count")
+    @app.describe(count="eggboard_threshold_count_description")
     @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
     @app.checks.has_permissions(manage_guild=True)
@@ -455,12 +442,9 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
         key = "threshold_success" if updated.eggboard_channel_id else "threshold_success_disabled"
         await ctx.followup.send(myloc[key].format(threshold=updated.eggboard_threshold), ephemeral=True)
 
-    @eggboard.command(
-        name=app.locale_str("secret", key="eggboard_secret"),
-        description=app.locale_str("Toggle making Eggboard Eggs secret at 2x the threshold.", key="eggboard_secret_description"),
-    )
-    @app.rename(enabled=app.locale_str("enabled", key="eggboard_secret_enabled"))
-    @app.describe(enabled=app.locale_str("Make Eggboard Eggs secret when they reach 2x the reaction threshold.", key="eggboard_secret_enabled_description"))
+    @eggboard.command(name="eggboard_secret", description="eggboard_secret_description")
+    @app.rename(enabled="eggboard_secret_enabled")
+    @app.describe(enabled="eggboard_secret_enabled_description")
     @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
     @app.checks.has_permissions(manage_guild=True)
@@ -481,10 +465,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
             ephemeral=True,
         )
 
-    @eggboard.command(
-        name=app.locale_str("disable", key="eggboard_disable"),
-        description=app.locale_str("Disable the Eggboard in this server.", key="eggboard_disable_description"),
-    )
+    @eggboard.command(name="eggboard_disable", description="eggboard_disable_description")
     @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
     @app.checks.has_permissions(manage_guild=True)
@@ -502,12 +483,9 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
 
         await ctx.followup.send(myloc["disabled_success"], ephemeral=True)
 
-    @eggboard.command(
-        name=app.locale_str("emoji", key="eggboard_emoji"),
-        description=app.locale_str("Set a custom Eggboard reaction emoji (Supporter Boost perk).", key="eggboard_emoji_description"),
-    )
-    @app.rename(emoji=app.locale_str("emoji", key="eggboard_emoji_emoji"))
-    @app.describe(emoji=app.locale_str("Unicode emoji or custom server emoji. Leave blank to reset to 🥚.", key="eggboard_emoji_emoji_description"))
+    @eggboard.command(name="eggboard_emoji", description="eggboard_emoji_description")
+    @app.rename(emoji="eggboard_emoji_emoji")
+    @app.describe(emoji="eggboard_emoji_emoji_description")
     @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
     @app.checks.has_permissions(manage_guild=True)
@@ -554,22 +532,16 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
         await ctx.followup.send(myloc["emoji_success"].format(emoji=clean), ephemeral=True)
 
     auto_drop = app.Group(
-        name=app.locale_str("auto-drop", key="auto_drop"),
-        description=app.locale_str("Configure boosted Auto-Drop Eggs.", key="auto_drop_description"),
+        name="auto_drop",
+        description="auto_drop_description",
         allowed_contexts=app.AppCommandContext(guild=True, dm_channel=False, private_channel=False),
     )
 
-    @auto_drop.command(
-        name=app.locale_str("set", key="auto_drop_set"),
-        description=app.locale_str("Schedule automatic random Eggs (Supporter Boost perk).", key="auto_drop_set_description"),
-    )
-    @app.rename(
-        channel=app.locale_str("channel", key="auto_drop_set_channel"),
-        interval=app.locale_str("interval", key="auto_drop_set_interval"),
-    )
+    @auto_drop.command(name="auto_drop_set", description="auto_drop_set_description")
+    @app.rename(channel="auto_drop_set_channel", interval="auto_drop_set_interval")
     @app.describe(
-        channel=app.locale_str("The text channel for Auto-Drop Eggs.", key="auto_drop_set_channel_description"),
-        interval=app.locale_str("How often to post a random Egg (3h requires Tier 2).", key="auto_drop_set_interval_description"),
+        channel="auto_drop_set_channel_description",
+        interval="auto_drop_set_interval_description",
     )
     @app.choices(
         interval=[
@@ -588,7 +560,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
         channel: discord.TextChannel,
         interval: app.Choice[int],
     ):
-        myloc, _ = await self.guild_setting(ctx, "auto_drop")
+        myloc, _ = await self.guild_setting(ctx, "auto-drop")
         if myloc is None:
             return
 
@@ -617,15 +589,12 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
             ephemeral=True,
         )
 
-    @auto_drop.command(
-        name=app.locale_str("disable", key="auto_drop_disable"),
-        description=app.locale_str("Disable Auto-Drop Eggs in this server.", key="auto_drop_disable_description"),
-    )
+    @auto_drop.command(name="auto_drop_disable", description="auto_drop_disable_description")
     @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
     @utils.ratelimit("read")
     @app.checks.has_permissions(manage_guild=True)
     async def auto_drop_disable(self, ctx: discord.Interaction):
-        myloc, _ = await self.guild_setting(ctx, "auto_drop")
+        myloc, _ = await self.guild_setting(ctx, "auto-drop")
         if myloc is None:
             return
         await self.bot.api.update_guild(

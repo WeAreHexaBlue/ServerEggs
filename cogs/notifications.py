@@ -18,12 +18,17 @@ class Notifications(commands.Cog):
         self.dispatch_notifications.cancel()
 
     @staticmethod
-    def format_dm_message(myloc: dict, item: dict) -> str:
+    def format_dm_message(myloc: dict, item: dict, *, locale: str | None = None) -> str:
         kind = item.get("kind") or ""
         egg_id = item.get("egg_id")
         threshold = int(item.get("threshold") or 0)
         template = myloc.get(kind) or myloc["fallback"]
-        text = template.format(egg_id=egg_id if egg_id is not None else "?", count=threshold)
+        text = utils.format_message(
+            template,
+            locale=locale,
+            egg_id=egg_id if egg_id is not None else "?",
+            count=threshold,
+        )
         if egg_id is not None:
             text += f"\n{utils.egg_web_url(int(egg_id))}"
         return text
@@ -42,7 +47,7 @@ class Notifications(commands.Cog):
             utils.token_resolvers(self.bot.locales, lang_code),
         )
         myloc = self.bot.get_lines("notifications", lines)
-        message = self.format_dm_message(myloc, item)
+        message = self.format_dm_message(myloc, item, locale=lang_code)
 
         try:
             await user.send(message)

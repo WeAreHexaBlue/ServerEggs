@@ -1013,6 +1013,12 @@ class ApiClient:
         payload = await self._request("POST", "/api/v1/achievements", json=body)
         return Achievement.from_api(payload["achievement"])
 
+    async def update_achievement(self, achievement_id: int, **fields) -> Achievement:
+        payload = await self._request(
+            "PATCH", f"/api/v1/achievements/{achievement_id}", json=fields
+        )
+        return Achievement.from_api(payload["achievement"])
+
     async def delete_achievement(self, achievement_id: int) -> bool:
         try:
             payload = await self._request("DELETE", f"/api/v1/achievements/{achievement_id}")
@@ -1051,6 +1057,10 @@ class ApiClient:
         if key:
             body["key"] = key
         payload = await self._request("POST", "/api/v1/events", json=body)
+        return SeasonalEvent.from_api(payload["event"])
+
+    async def update_event(self, event_id: int, **fields) -> SeasonalEvent:
+        payload = await self._request("PATCH", f"/api/v1/events/{event_id}", json=fields)
         return SeasonalEvent.from_api(payload["event"])
 
     async def delete_event(self, event_id: int) -> bool:

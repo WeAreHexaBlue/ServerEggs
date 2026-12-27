@@ -349,6 +349,32 @@ def pick_locale(locales: dict, code: str | None) -> dict:
 
     return locales[FALLBACK_LANG]
 
+
+def resolve_localized_field(
+    localizations: dict | None,
+    locale: str | None,
+    field: str,
+    fallback: str | None = None,
+) -> str | None:
+    if isinstance(localizations, dict) and locale:
+        lookup = {
+            k.lower(): v
+            for k, v in localizations.items()
+            if isinstance(k, str) and isinstance(v, dict)
+        }
+        code = str(locale).strip().replace("_", "-").lower()
+        candidates = [code]
+        if "-" in code:
+            candidates.append(code.split("-", 1)[0])
+        for cand in candidates:
+            entry = lookup.get(cand)
+            if entry is not None:
+                val = entry.get(field)
+                if isinstance(val, str) and val.strip():
+                    return val.strip()
+
+    return fallback
+
 async def lang_autocomplete(ctx: discord.Interaction, current: str) -> list[app.Choice[str]]:
     default_name = pick_locale(ctx.client.locales, ctx.locale.value).get("lang_default", "Server Default")
     current = current.strip().lower()

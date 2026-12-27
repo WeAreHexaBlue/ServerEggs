@@ -1,5 +1,6 @@
 import collections
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 import re
 
 import discord
@@ -69,13 +70,46 @@ class EggDraft:
     link: str | None = None
     rating: Rating = Rating.SAFE
     secret: bool = False
+    eggboard: bool = False
     credit: str | None = None
     lang: str | None = None
     tags: list[str] = field(default_factory=list)
     tags_raw: str | None = None
+    event: object | None = None
     clear_attachment: bool = False
     server_default_label: str = "Server Default"
     submitting: bool = False
+
+
+def _match_draft_event(bot: commands.Bot, draft: EggDraft):
+    if not draft.tags:
+        return None
+    events = getattr(bot, "events", None) or []
+    if not events:
+        return None
+    ref_dt = (
+        draft.existing.created_at
+        if (draft.existing is not None and draft.existing.created_at is not None)
+        else datetime.now(timezone.utc)
+    )
+    if ref_dt.tzinfo is None:
+        ref_dt = ref_dt.replace(tzinfo=timezone.utc)
+
+    fallback = None
+    for ev in events:
+        if ev.tag not in draft.tags:
+            continue
+        if ev.starts_at is None or ev.ends_at is None:
+            continue
+        start = ev.starts_at if ev.starts_at.tzinfo is not None else ev.starts_at.replace(tzinfo=timezone.utc)
+        end = ev.ends_at if ev.ends_at.tzinfo is not None else ev.ends_at.replace(tzinfo=timezone.utc)
+        if not (start <= ref_dt <= end):
+            continue
+        if getattr(ev, "status", None) == "active":
+            return ev
+        if fallback is None:
+            fallback = ev
+    return fallback
 
 
 def build_lang_options(
@@ -536,6 +570,8 @@ class EggDraftView(discord.ui.LayoutView):
             f"* **{self.myloc['draft_tags']}**: {tags_val}",
         ]
 
+        draft.eggboard = draft.existing.eggboard if draft.existing is not None else False
+        draft.event = _match_draft_event(bot, draft)
         container = discord.ui.Container(accent_color=utils.get_egg_color(draft))
         container.add_item(discord.ui.TextDisplay(utils.brand_header(lines, utils.egg_title(draft, title_base))))
         if error:
@@ -1051,7 +1087,7 @@ class AutoDropCollectButton(
                     f"{header.content} · "
                     f"{guild_boost_loc['auto_drop_claimed_by'].format(user=claimer_name)}"
                 )
-            await ctx.message.edit(view=rebuilt)
+            await ctx.message.edit(view=rebuilt, allowed_mentions=discord.AllowedMentions.none())
         except discord.HTTPException:
             pass
 

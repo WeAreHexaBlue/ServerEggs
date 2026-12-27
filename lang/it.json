@@ -108,7 +108,7 @@
                 "too_big": "Il tuo allegato è **troppo grande**! Il limite è di **20 MB**.",
                 "convert_failed": "Non è stato possibile convertire il tuo **allegato** in un formato supportato. Potrebbe essere danneggiato o usare un codec non supportato.",
                 "illegal": "**RILEVATI CONTENUTI ILLEGALI**. Ti è appena stato **tolto il permesso** di creare o modificare **Uova**.",
-                "duplicate": "Un **Uovo** con queste specifiche **esiste già**.\nOsservalo con: `/{command_get} id:{egg_id}`",
+                "duplicate": "Un **Uovo** con queste specifiche **esiste già**.\nOsservalo con: `/{command_get} {param_get_id}:{egg_id}`",
                 "beg": "Ehi **{user}**! Se ti piace **{brand_name}** e vorresti che venga sviluppato continuamente e che non si spengano i server, considera l'idea di [**fare un acquisto sul nostro Store su Discord**]({link_store}) o di [**donare al nostro Ko-fi**]({link_kofi})!\nRicordati che **{brand_name}** è un *software open-source*, e perciò è sviluppato da *volontari*. Senza il supporto di gente come *te*, non esisterebbe.\n\n-# Stai ricevendo questo messaggio perché hai creato diverse **Uova**.",
                 "beg_supporter": "Ehi **{user}**! So che ci stai già **Sostenendo**, e perciò ricevi questo messaggio **meno spesso**, ma ci teniamo a farti presente che, in qualsiasi momento, puoi **donare di più** di quanto tu non stia già facendo (di cui siamo grati) sulla nostra [**pagina Ko-fi**]({link_kofi}).\n\n-# Stai ricevendo questo messaggio perché hai creato diverse **Uova**.",
                 "title": "Uovo n. {egg_id} {action}!",
@@ -210,10 +210,14 @@
             },
             "leaderboard": {
                 "you": " **__[TU]__**",
+                "this_server": " **__[QUESTO SERVER]__**",
                 "collections": "Classifica dei Collezionisti d'Uova",
                 "creations": "Classifica dei Creatori d'Uova",
                 "battles": "Classifica delle Uova più Vincenti",
-                "battlers": "Classifica degli Utenti più Vincenti"
+                "battlers": "Classifica degli Utenti più Vincenti",
+                "server_creations": "Classifica delle Creazioni dei Server",
+                "server_collections": "Classifica delle Collezioni nei Server",
+                "servers": "Classifica delle Uova Collezionate dai Server"
             }
         },
         "error": {
@@ -265,7 +269,7 @@
                 },
                 "eggify": {
                     "title": "Informazioni sull'Uov-izzare i Messaggi",
-                    "desc": "Puoi **trasformare un messaggio in un Uovo** cliccandolo col tasto destro (o premendolo, da disp. mobile), andando sul menu *App*, e scegliendo ***Uov-izza***.\nDa lì, puoi **modificare il testo** (di base, sarà il *contenuto del messaggio originale*), impostare il suo **stato Segreto** e scegliere la sua **classificazione**."
+                    "desc": "Puoi **trasformare un messaggio in un Uovo** cliccandolo col tasto destro (o premendolo, da disp. mobile), andando sul menu *App*, e scegliendo ***{command_eggify}***.\nDa lì, puoi **modificare il testo** (di base, sarà il *contenuto del messaggio originale*), impostare il suo **stato Segreto** e scegliere la sua **classificazione**."
                 },
                 "collected": {
                     "title": "Informazioni sulle Collezioni di Uova",
@@ -520,6 +524,12 @@
     "leaderboard_battles_description": "Vedi quali Uova hanno vinto più battaglie.",
     "leaderboard_battlers": "combattenti",
     "leaderboard_battlers_description": "Vedi chi ha vinto più battaglie.",
+    "leaderboard_server_creations": "creazioni-server",
+    "leaderboard_server_creations_description": "Vedi quali server pubblici hanno creato più Uova.",
+    "leaderboard_server_collections": "collezioni-server",
+    "leaderboard_server_collections_description": "Vedi in quali server pubblici sono state collezionate più Uova.",
+    "leaderboard_servers": "server",
+    "leaderboard_servers_description": "Vedi di quali server pubblici sono state collezionate più Uova.",
     "help": "aiuto",
     "help_description": "Ottieni informazioni riguardanti {brand_name} o un comando.",
     "help_about": "riguardo-a",

@@ -104,7 +104,7 @@
                 "too_big": "YOUR MEDIA IS **[[too big, daddy!]]**! **[[20 MB]]** IS THE MAX.",
                 "convert_failed": "CONVERSION FAILED. MAYBE IT'S [[Corrupted]]. BUT LOOK AT ME, I'M [[Both corrupted and corrupt]]!",
                 "illegal": "**ILLEGAL CONTENT DETECTED**. YOU **CAN'T TOUCH** MY **[[Pipis]]** IF YOU TOUCH THE [[Children]].",
-                "duplicate": "**[[I've played these games before!]]**.\nSEE THE [[Existing **Pipis**]]: [[`/{command_get} id:{egg_id}`]]",
+                "duplicate": "**[[I've played these games before!]]**.\nSEE THE [[Existing **Pipis**]]: [[`/{command_get} {param_get_id}:{egg_id}`]]",
                 "beg": "HEY     **{user}**  ! DO YOU LIKE **[[{brand_name}]]**? IF YOU WANT IT TO [[Keep existing]], YOU NEED TO [**[[BUY NOW]]**]({link_store}) OR [**[[BUYMORE]]**]({link_kofi})!\nREMEMBER! **[[{brand_name}]]** IS *[[Free and open-source software]]*, MADE BY *[[Unpaid idiots]]*. WITHOUT HELP FROM [[BIG SHOTs]] LIKE *[[You]]*, IT WOULD [[Blow up into smithereens]].\n\n-# YOU ARE [[Message received]] THIS BECAUSE YOU ARE A [[Real **Pipis** Person]]",
                 "beg_supporter": "HEY     **{user}**  ! I WANT TO [[Remind you]] THAT EVEN THOUGH YOU **[[BUY! BUY! BUY!]] ALREADY**, [[And we thank you so much for that!]], YOU CAN STILL [**[[BUYMORE]]**]({link_kofi}).\n\n-# YOU ARE [[Message received]] THIS BECAUSE YOU ARE A [[Real **Pipis** Person]]",
                 "title": "[[Pipis]] #{egg_id} {action}!",
@@ -242,7 +242,7 @@
                     "desc": "**Commands**: `/{command_delete}`\n\nUsing this command, you may **delete an [[Pipis]]**. You must have permission to manage it: so you must either **be its creator** or **be a Server Manager where it was created**.\n\n**Parameters**:\n- `{param_delete_id}`: The ID of the **[[Pipis]]** you want to delete."
                 },
                 "eggify": {
-                    "desc": "You may **turn a message into an [[Pipis]]** by right-clicking it (or holding it, on mobile), going to the *Apps* menu, and choosing ***Eggify***.\nFrom there, you can **modify the text** (by default, it'll be the *original message's content*), set its **Secret** status, and choose its **rating**."
+                    "desc": "You may **turn a message into an [[Pipis]]** by right-clicking it (or holding it, on mobile), going to the *Apps* menu, and choosing ***{command_eggify}***.\nFrom there, you can **modify the text** (by default, it'll be the *original message's content*), set its **Secret** status, and choose its **rating**."
                 },
                 "collected": {
                     "title": "About [[Pipis]] Collections",

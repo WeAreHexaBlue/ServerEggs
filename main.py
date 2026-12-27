@@ -379,7 +379,7 @@ async def eggify(ctx: discord.Interaction, message: discord.Message):
     )
 
 
-@bot.tree.context_menu(name=app.locale_str("Challenge", key="challenge_user"))
+@bot.tree.context_menu(name="challenge_user")
 @app.allowed_installs(guilds=True, users=False)
 @app.allowed_contexts(guilds=True, dms=False, private_channels=False)
 async def challenge_user(ctx: discord.Interaction, user: discord.Member):

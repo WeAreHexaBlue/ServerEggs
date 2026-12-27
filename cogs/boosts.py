@@ -21,6 +21,49 @@ def _iso_to_unix(iso_value: str | None) -> int | None:
         return None
 
 
+def _format_booster_list(mentions: list[str], and_template: str) -> str:
+    if len(mentions) == 1:
+        return mentions[0]
+    return and_template.format(items=", ".join(mentions[:-1]), last=mentions[-1])
+
+
+def _build_auto_drop_header(
+    boost_loc: dict,
+    lang_code: str,
+    *,
+    public_booster_ids: list[str],
+    private_booster_count: int,
+    boost_count: int,
+) -> str:
+    mentions = [f"<@{uid}>" for uid in public_booster_ids if str(uid).isdigit()]
+    if mentions:
+        boosters = _format_booster_list(
+            mentions,
+            boost_loc.get("auto_drop_list_and", "{items} and {last}"),
+        )
+        if private_booster_count > 0:
+            return utils.format_message(
+                boost_loc["auto_drop_header_with_private"],
+                locale=lang_code,
+                boosters=boosters,
+                public_count=len(mentions),
+                private_count=private_booster_count,
+            )
+        return utils.format_message(
+            boost_loc["auto_drop_header"],
+            locale=lang_code,
+            boosters=boosters,
+            count=len(mentions),
+        )
+
+    anon_count = private_booster_count or max(boost_count, 1)
+    return utils.format_message(
+        boost_loc["auto_drop_header_anonymous"],
+        locale=lang_code,
+        count=anon_count,
+    )
+
+
 class AutoDropEggView(discord.ui.LayoutView):
     def __init__(
         self,
@@ -29,14 +72,14 @@ class AutoDropEggView(discord.ui.LayoutView):
         egg,
         container: discord.ui.Container,
         *,
-        boost_tier: int,
+        header_text: str,
     ):
         super().__init__(timeout=None)
         send_loc = bot.get_lines("eggs/send", lines)
         boost_loc = bot.get_lines("boost", lines)
         self.add_item(
             discord.ui.TextDisplay(
-                boost_loc["auto_drop_header"].format(tier=boost_tier),
+                header_text,
                 id=utils.AUTO_DROP_HEADER_COMPONENT_ID,
             )
         )
@@ -73,6 +116,7 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
     async def boost_status(self, ctx: discord.Interaction):
         await ctx.response.defer(ephemeral=True)
         lines, myloc = await self.bot.get_section(ctx, "boost")
+        lang = await self.bot.get_lang(ctx)
 
         is_supporter = await utils.is_ctx_supporter(ctx)
         user_boost = await self.bot.api.get_user_boost(ctx.user.id, is_supporter=is_supporter)
@@ -95,9 +139,11 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
                     if switch_ts and switch_ts > int(datetime.now().timestamp())
                     else myloc["switch_ready"]
                 )
-                value = myloc["your_boost_active"].format(
+                value = utils.format_message(
+                    myloc["your_boost_active"],
+                    locale=lang,
                     guild=gname,
-                    count=user_boost.get("guild_boost_count", 1),
+                    count=int(user_boost.get("guild_boost_count") or 1),
                     tier=user_boost.get("guild_boost_tier", 1),
                     switch_note=switch_note,
                 )
@@ -123,7 +169,9 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
             auto_drop_str = f"{interval}h" if interval else myloc["disabled"]
             e.add_field(
                 name=myloc["server_boost_field"],
-                value=myloc["server_boost_summary"].format(
+                value=utils.format_message(
+                    myloc["server_boost_summary"],
+                    locale=lang,
                     guild=discord.utils.escape_markdown(ctx.guild.name),
                     count=count,
                     tier=tier,
@@ -142,20 +190,16 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
     @utils.ratelimit("interact")
     async def boost_set(self, ctx: discord.Interaction):
         await ctx.response.defer(ephemeral=True)
-        lines, myloc = await self.bot.get_section(ctx, "boost")
+        _, myloc = await self.bot.get_section(ctx, "boost")
 
         if ctx.guild is None:
-            battle_loc = self.bot.get_lines("battles/battle", lines)
-            await ctx.followup.send(
-                battle_loc.get("guild_only", "This command can only be used in servers."),
-                ephemeral=True,
-            )
+            await ctx.followup.send(myloc["guild_only"], ephemeral=True)
             return
 
         is_supporter = await utils.is_ctx_supporter(ctx)
         if not is_supporter:
             await ctx.followup.send(
-                myloc["supporter_required"].format(store_url=utils.LINKS["store"]),
+                myloc["supporter_required"],
                 ephemeral=True,
             )
             return
@@ -185,7 +229,7 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
                     await ctx.followup.send(err.message, ephemeral=True)
             elif err.code == "supporter_required":
                 await ctx.followup.send(
-                    myloc["supporter_required"].format(store_url=utils.LINKS["store"]),
+                    myloc["supporter_required"],
                     ephemeral=True,
                 )
             else:
@@ -213,10 +257,13 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
             )
             return
 
+        lang = await self.bot.get_lang(ctx)
         await ctx.followup.send(
-            myloc["set_success"].format(
+            utils.format_message(
+                myloc["set_success"],
+                locale=lang,
                 guild=gname,
-                count=boost.get("guild_boost_count", 1),
+                count=int(boost.get("guild_boost_count") or 1),
                 tier=boost.get("guild_boost_tier", 1),
             ),
             ephemeral=True,
@@ -240,8 +287,11 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
 
         remaining = int(res.get("old_guild_boost_count") or 0)
         key = "remove_paused" if remaining == 0 else "remove_success"
+        lang = await self.bot.get_lang(ctx)
         await ctx.followup.send(
-            myloc[key].format(
+            utils.format_message(
+                myloc[key],
+                locale=lang,
                 count=remaining,
                 tier=res.get("old_guild_boost_tier", 0),
             ),
@@ -289,7 +339,17 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
             utils.token_resolvers(self.bot.locales, lang_code),
         )
         boost_loc = self.bot.get_lines("boost", lines)
-        header_len = len(boost_loc["auto_drop_header"].format(tier=boost_tier))
+        boost_count = int(item.get("boost_count") or boost_tier)
+        public_booster_ids = [str(uid) for uid in (item.get("public_booster_ids") or [])]
+        private_booster_count = int(item.get("private_booster_count") or 0)
+        header_text = _build_auto_drop_header(
+            boost_loc,
+            lang_code,
+            public_booster_ids=public_booster_ids,
+            private_booster_count=private_booster_count,
+            boost_count=boost_count,
+        )
+        header_len = len(header_text)
         container, sfile = await utils.get_egg_layout(
             self.bot,
             lines,
@@ -299,8 +359,11 @@ class Boosts(commands.GroupCog, group_name="boost", group_description="boost_des
             include_links=True,
             max_total=utils.CV2_TEXT_LIMIT - header_len - 100,
         )
-        view = AutoDropEggView(self.bot, lines, egg, container, boost_tier=boost_tier)
-        send_kwargs: dict = {"view": view}
+        view = AutoDropEggView(self.bot, lines, egg, container, header_text=header_text)
+        send_kwargs: dict = {
+            "view": view,
+            "allowed_mentions": discord.AllowedMentions.none(),
+        }
         if sfile is not None:
             send_kwargs["file"] = sfile
 

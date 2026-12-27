@@ -76,6 +76,27 @@ class EmbedPreview:
 
 
 @dataclass
+class EggEvent:
+    id: int
+    name: str
+    emoji: str
+    accent_color: str
+    tag: str
+    localizations: dict[str, dict[str, str]] = field(default_factory=dict)
+
+    @classmethod
+    def from_api(cls, data: dict) -> "EggEvent":
+        return cls(
+            id=int(data["id"]),
+            name=str(data["name"]),
+            emoji=str(data["emoji"]),
+            accent_color=str(data.get("accent_color") or "#f59e0b"),
+            tag=str(data["tag"]),
+            localizations=dict(data.get("localizations") or {}),
+        )
+
+
+@dataclass
 class Egg:
     id: int
     text: str | None = None
@@ -92,6 +113,7 @@ class Egg:
     eggboard: bool = False
     pending_scan: bool = False
     tags: list[str] = field(default_factory=list)
+    event: EggEvent | None = None
     creator_id: int | None = None
     creator_public: bool = False
     origin_id: int | None = None
@@ -123,6 +145,7 @@ class Egg:
             eggboard=bool(data.get("eggboard", False)),
             pending_scan=bool(data.get("pending_scan", False)),
             tags=[str(t) for t in (data.get("tags") or [])],
+            event=EggEvent.from_api(data["event"]) if data.get("event") else None,
             creator_id=_opt_int(data.get("creator_id")),
             creator_public=bool(data.get("creator_public", False)),
             origin_id=_opt_int(data.get("origin_id")),
@@ -409,6 +432,7 @@ class Achievement:
     metric: str
     threshold: int
     description: str | None = None
+    localizations: dict[str, dict[str, str]] = field(default_factory=dict)
     sort_order: int = 0
     created_at: datetime | None = None
 
@@ -422,6 +446,7 @@ class Achievement:
             metric=str(data["metric"]),
             threshold=int(data["threshold"]),
             description=data.get("description"),
+            localizations=dict(data.get("localizations") or {}),
             sort_order=int(data.get("sort_order", 0)),
             created_at=_parse_dt(data.get("created_at")),
         )
@@ -436,6 +461,7 @@ class SeasonalEvent:
     accent_color: str
     tag: str
     description: str | None = None
+    localizations: dict[str, dict[str, str]] = field(default_factory=dict)
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     status: str = "ended"
@@ -451,6 +477,7 @@ class SeasonalEvent:
             accent_color=str(data.get("accent_color") or "#f59e0b"),
             tag=str(data["tag"]),
             description=data.get("description"),
+            localizations=dict(data.get("localizations") or {}),
             starts_at=_parse_dt(data.get("starts_at")),
             ends_at=_parse_dt(data.get("ends_at")),
             status=str(data.get("status") or "ended"),

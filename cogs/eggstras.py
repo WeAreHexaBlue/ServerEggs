@@ -478,6 +478,28 @@ class Eggstras(commands.Cog):
             badge = f" {utils.SUPPORTER_BADGE}"
         return f"[**{safe_name}**]({utils.LINKS['website']}/servers/{guild_id}){badge}"
 
+    @leaderboard.command(name="leaderboard_server_creations", description="leaderboard_server_creations_description")
+    async def lb_server_creations(self, ctx: discord.Interaction):
+        await self.send_leaderboard(
+            ctx,
+            "server_creations",
+            "server_creations",
+            self.resolve_guild_name,
+            ctx.guild.id if ctx.guild else None,
+            self_suffix_key="this_server",
+        )
+
+    @leaderboard.command(name="leaderboard_server_collections", description="leaderboard_server_collections_description")
+    async def lb_server_collections(self, ctx: discord.Interaction):
+        await self.send_leaderboard(
+            ctx,
+            "server_collections",
+            "server_collections",
+            self.resolve_guild_name,
+            ctx.guild.id if ctx.guild else None,
+            self_suffix_key="this_server",
+        )
+
     @leaderboard.command(name="leaderboard_servers", description="leaderboard_servers_description")
     async def lb_servers(self, ctx: discord.Interaction):
         await self.send_leaderboard(
@@ -628,12 +650,18 @@ class Eggstras(commands.Cog):
         achievements = data.get("achievements") or []
         unlocked_achievements = [a for a in achievements if a.get("unlocked")]
         if unlocked_achievements:
-            items_loc = myloc.get("achievements_items") or {}
+            lang = await self.bot.get_lang(ctx)
             parts: list[str] = []
             used_len = 0
             total_unlocked = len(unlocked_achievements)
             for idx, ach in enumerate(unlocked_achievements):
-                label = items_loc.get(ach.get("key")) or ach.get("name") or ach.get("key") or "Badge"
+                label = (
+                    utils.resolve_localized_field(
+                        ach.get("localizations"), lang, "name", ach.get("name")
+                    )
+                    or ach.get("key")
+                    or "Badge"
+                )
                 piece = f"{ach.get('emoji', '🏆')} {label}"
                 sep = " · " if parts else ""
                 remaining = total_unlocked - idx - 1
@@ -684,10 +712,37 @@ class Eggstras(commands.Cog):
             )
         )
 
+        lang = await self.bot.get_lang(ctx)
+
         if active:
-            lang = await self.bot.get_lang(ctx)
+            lb_loc = lines["eggstras"]["leaderboard"]
             can_override = await utils.can_override_user_privacy(self.bot, ctx)
             supporter_ids = await utils.get_supporter_ids(self.bot)
+
+            async def _resolve_hunt_user(raw_uid, is_public: bool) -> str:
+                if raw_uid is None:
+                    return "Private User"
+                return await self.resolve_user_name(
+                    self.bot,
+                    {"id": raw_uid, "public": is_public},
+                    reveal_private=can_override,
+                    supporter_ids=supporter_ids,
+                    self_id=ctx.user.id,
+                )
+
+            def _clamp_field(field_lines: list[str], limit: int = 1024) -> str:
+                out: list[str] = []
+                total = 0
+                for line in field_lines:
+                    extra = len(line) + (1 if out else 0)
+                    if out and total + extra > limit:
+                        break
+                    if not out and len(line) > limit:
+                        return f"{line[: limit - 1]}…"
+                    out.append(line)
+                    total += extra
+                return "\n".join(out)
+
             embeds: list[discord.Embed] = []
             for ev in active[:3]:
                 try:
@@ -695,15 +750,18 @@ class Eggstras(commands.Cog):
                 except ValueError:
                     color = discord.Color.gold()
 
+                ev_name = utils.resolve_localized_field(ev.localizations, lang, "name", ev.name) or ev.name
+                ev_desc = utils.resolve_localized_field(ev.localizations, lang, "description", ev.description)
+
                 desc_parts: list[str] = []
-                if ev.description:
-                    desc_parts.append(ev.description)
+                if ev_desc:
+                    desc_parts.append(ev_desc)
                 desc_parts.append(myloc["how_to_join"].format(tag=ev.tag))
                 if ev.ends_at:
                     desc_parts.append(myloc["ends_label"].format(ts=int(ev.ends_at.timestamp())))
 
                 e = discord.Embed(
-                    title=f"{ev.emoji} {ev.name}",
+                    title=f"{ev.emoji} {ev_name}",
                     description="\n\n".join(desc_parts),
                     color=color,
                 )
@@ -715,25 +773,17 @@ class Eggstras(commands.Cog):
                         value=f"🥚 **{utils.format_count(lb.get('total_eggs', 0))}** · 👥 **{utils.format_count(lb.get('participant_count', 0))}**",
                         inline=False,
                     )
+
                     creators = lb.get("top_creators") or []
                     if creators:
                         creator_lines: list[str] = []
-                        for entry in creators:
+                        for idx, entry in enumerate(creators, start=1):
                             raw_uid = entry.get("user_id")
                             uid = int(raw_uid) if raw_uid is not None else None
-                            is_public = bool(entry.get("public", True))
-                            reveal = is_public or can_override or (uid is not None and uid == ctx.user.id)
-                            user_obj = await utils.get_or_fetch_user(self.bot, uid) if uid else None
-                            if user_obj is not None:
-                                label = utils.format_user_display(
-                                    user_obj,
-                                    username=user_obj.name if reveal else None,
-                                    supporter=bool(reveal and uid and uid in supporter_ids),
-                                )
-                            elif uid and reveal:
-                                label = f"`{uid}`"
-                            else:
-                                label = "Private User"
+                            label = await _resolve_hunt_user(
+                                raw_uid,
+                                bool(entry.get("public", True)),
+                            )
                             score_text = utils.format_message(
                                 myloc["creator_score"],
                                 locale=lang,
@@ -741,17 +791,136 @@ class Eggstras(commands.Cog):
                                 votes=int(entry.get("total_votes", 0)),
                             )
                             creator_lines.append(
-                                f"**#{entry.get('rank', 1)}** {label} — {score_text}"
+                                utils.format_leaderboard_row(
+                                    int(entry.get("rank") or idx),
+                                    label,
+                                    score_text,
+                                    self_row=uid is not None and uid == ctx.user.id,
+                                    self_suffix=lb_loc["you"],
+                                )
                             )
                         e.add_field(
                             name=myloc["top_creators"],
-                            value="\n".join(creator_lines),
+                            value=_clamp_field(creator_lines),
                             inline=False,
                         )
                     else:
                         e.add_field(
                             name=myloc["top_creators"],
                             value=myloc["no_entries"].format(tag=ev.tag),
+                            inline=False,
+                        )
+
+                    collectors = lb.get("top_collectors") or []
+                    if collectors:
+                        collector_lines: list[str] = []
+                        for idx, entry in enumerate(collectors, start=1):
+                            raw_uid = entry.get("user_id")
+                            uid = int(raw_uid) if raw_uid is not None else None
+                            label = await _resolve_hunt_user(
+                                raw_uid,
+                                bool(entry.get("public", True)),
+                            )
+                            score_text = utils.format_message(
+                                myloc["collector_score"],
+                                locale=lang,
+                                count=int(entry.get("collected_count", 0)),
+                            )
+                            collector_lines.append(
+                                utils.format_leaderboard_row(
+                                    int(entry.get("rank") or idx),
+                                    label,
+                                    score_text,
+                                    self_row=uid is not None and uid == ctx.user.id,
+                                    self_suffix=lb_loc["you"],
+                                )
+                            )
+                        e.add_field(
+                            name=myloc["top_collectors"],
+                            value=_clamp_field(collector_lines),
+                            inline=False,
+                        )
+                    else:
+                        e.add_field(
+                            name=myloc["top_collectors"],
+                            value=myloc["no_collections"],
+                            inline=False,
+                        )
+
+                    servers_collected_in = lb.get("top_servers_collected_in") or []
+                    if servers_collected_in:
+                        srv_in_lines: list[str] = []
+                        for idx, entry in enumerate(servers_collected_in, start=1):
+                            guild_id = int(entry["guild_id"])
+                            label = await self.resolve_guild_name(
+                                self.bot,
+                                {
+                                    "id": guild_id,
+                                    "boost_count": entry.get("boost_count", 0),
+                                },
+                            )
+                            score_text = utils.format_message(
+                                myloc["server_collected_in_score"],
+                                locale=lang,
+                                count=int(entry.get("collections_count", 0)),
+                            )
+                            srv_in_lines.append(
+                                utils.format_leaderboard_row(
+                                    int(entry.get("rank") or idx),
+                                    label,
+                                    score_text,
+                                    self_row=ctx.guild is not None and guild_id == ctx.guild.id,
+                                    self_suffix=lb_loc["this_server"],
+                                )
+                            )
+                        e.add_field(
+                            name=myloc["top_servers_collected_in"],
+                            value=_clamp_field(srv_in_lines),
+                            inline=False,
+                        )
+                    else:
+                        e.add_field(
+                            name=myloc["top_servers_collected_in"],
+                            value=myloc["no_servers"],
+                            inline=False,
+                        )
+
+                    servers_origin = lb.get("top_servers_origin_collected") or []
+                    if servers_origin:
+                        srv_origin_lines: list[str] = []
+                        for idx, entry in enumerate(servers_origin, start=1):
+                            guild_id = int(entry["guild_id"])
+                            label = await self.resolve_guild_name(
+                                self.bot,
+                                {
+                                    "id": guild_id,
+                                    "boost_count": entry.get("boost_count", 0),
+                                },
+                            )
+                            score_text = utils.format_message(
+                                myloc["server_origin_score"],
+                                locale=lang,
+                                collections=int(entry.get("collections_count", 0)),
+                                eggs=int(entry.get("egg_count", 0)),
+                            )
+                            srv_origin_lines.append(
+                                utils.format_leaderboard_row(
+                                    int(entry.get("rank") or idx),
+                                    label,
+                                    score_text,
+                                    self_row=ctx.guild is not None and guild_id == ctx.guild.id,
+                                    self_suffix=lb_loc["this_server"],
+                                )
+                            )
+                        e.add_field(
+                            name=myloc["top_servers_origin_collected"],
+                            value=_clamp_field(srv_origin_lines),
+                            inline=False,
+                        )
+                    else:
+                        e.add_field(
+                            name=myloc["top_servers_origin_collected"],
+                            value=myloc["no_servers"],
                             inline=False,
                         )
 
@@ -767,6 +936,8 @@ class Eggstras(commands.Cog):
                 color=discord.Color.blurple(),
             )
             for ev in upcoming[:5]:
+                ev_name = utils.resolve_localized_field(ev.localizations, lang, "name", ev.name) or ev.name
+                ev_desc = utils.resolve_localized_field(ev.localizations, lang, "description", ev.description)
                 start_part = (
                     myloc["starts_label"].format(ts=int(ev.starts_at.timestamp()))
                     if ev.starts_at
@@ -775,10 +946,10 @@ class Eggstras(commands.Cog):
                 val_parts = [f"Tag: `#{ev.tag}`"]
                 if start_part:
                     val_parts.append(start_part)
-                if ev.description:
-                    val_parts.append(ev.description)
+                if ev_desc:
+                    val_parts.append(ev_desc)
                 e.add_field(
-                    name=f"{ev.emoji} {ev.name}",
+                    name=f"{ev.emoji} {ev_name}",
                     value="\n".join(val_parts),
                     inline=False,
                 )

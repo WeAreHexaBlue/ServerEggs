@@ -301,7 +301,7 @@ def parse_emoji_and_color(raw: str) -> tuple[str, str | None]:
 
 class CreateEvent(discord.ui.Modal):
     def __init__(self, bot: commands.Bot):
-        super().__init__(title="Add a Seasonal Event")
+        super().__init__(title="Add an Egg Hunt")
 
         self.bot = bot
 
@@ -322,7 +322,7 @@ class CreateEvent(discord.ui.Modal):
             ),
         )
         self.tag_input = discord.ui.Label(
-            text="Event Tag",
+            text="Egg Hunt Tag",
             description="Lowercase #tag participants apply with /tags.",
             component=discord.ui.TextInput(
                 max_length=24,
@@ -339,7 +339,7 @@ class CreateEvent(discord.ui.Modal):
         )
         self.description_input = discord.ui.Label(
             text="Description (optional)",
-            description="Short summary displayed in the event banner and /event.",
+            description="Short summary displayed in the Egg Hunt banner and /event.",
             component=discord.ui.TextInput(
                 required=False,
                 max_length=300,
@@ -363,16 +363,16 @@ class CreateEvent(discord.ui.Modal):
         description = self.description_input.component.value.strip() or None
 
         if not name:
-            await ctx.followup.send("Event name cannot be empty.")
+            await ctx.followup.send("Egg Hunt name cannot be empty.")
             return
         if not emoji:
-            await ctx.followup.send("Event emoji cannot be empty.")
+            await ctx.followup.send("Egg Hunt emoji cannot be empty.")
             return
         if not tag:
-            await ctx.followup.send("Event tag cannot be empty.")
+            await ctx.followup.send("Egg Hunt tag cannot be empty.")
             return
         if not window:
-            await ctx.followup.send("Event date window cannot be empty.")
+            await ctx.followup.send("Egg Hunt date window cannot be empty.")
             return
 
         try:
@@ -385,10 +385,10 @@ class CreateEvent(discord.ui.Modal):
                 description=description,
             )
         except ApiError as err:
-            await ctx.followup.send(f"Could not save the Event: {err.message}")
+            await ctx.followup.send(f"Could not save the Egg Hunt: {err.message}")
             return
         except Exception as e:  # noqa: BLE001
-            await ctx.followup.send(f"Could not save the Event: `{e}`")
+            await ctx.followup.send(f"Could not save the Egg Hunt: `{e}`")
             return
 
         await self.bot.refresh_events()
@@ -396,6 +396,6 @@ class CreateEvent(discord.ui.Modal):
         start_fmt = discord.utils.format_dt(event.starts_at, "d") if event.starts_at else "?"
         end_fmt = discord.utils.format_dt(event.ends_at, "d") if event.ends_at else "?"
         await ctx.followup.send(
-            f"Added Event `{event.id}`: {event.emoji} **{event.name}** "
+            f"Added Egg Hunt `{event.id}`: {event.emoji} **{event.name}** "
             f"(`#{event.tag}`, `{event.accent_color}`, {start_fmt} – {end_fmt}, status `{event.status}`)"
         )

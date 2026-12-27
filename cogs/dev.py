@@ -14,6 +14,53 @@ async def is_dev(ctx: discord.Interaction) -> bool:
     return await ctx.client.is_owner(ctx.user)
 
 
+async def _achievement_id_autocomplete(
+    ctx: discord.Interaction, current: str
+) -> list[app.Choice[int]]:
+    query = current.strip().lower()
+    options: list[app.Choice[int]] = []
+    for ach in getattr(ctx.client, "achievements", []):
+        label = f"#{ach.id} {ach.emoji} {ach.name}"
+        if (
+            not query
+            or query in str(ach.id)
+            or query in ach.name.lower()
+            or query in ach.key.lower()
+        ):
+            options.append(app.Choice(name=label[:100], value=ach.id))
+    return options[:25]
+
+
+async def _event_id_autocomplete(
+    ctx: discord.Interaction, current: str
+) -> list[app.Choice[int]]:
+    query = current.strip().lower()
+    options: list[app.Choice[int]] = []
+    for ev in getattr(ctx.client, "events", []):
+        label = f"#{ev.id} {ev.emoji} {ev.name} (#{ev.tag})"
+        if (
+            not query
+            or query in str(ev.id)
+            or query in ev.name.lower()
+            or query in ev.key.lower()
+            or query in ev.tag.lower()
+        ):
+            options.append(app.Choice(name=label[:100], value=ev.id))
+    return options[:25]
+
+
+async def _dev_lang_autocomplete(
+    ctx: discord.Interaction, current: str
+) -> list[app.Choice[str]]:
+    query = current.strip().lower()
+    options: list[app.Choice[str]] = []
+    for code, data in sorted(getattr(ctx.client, "locales", {}).items()):
+        name = data.get("language_name", code)
+        if not query or query in code.lower() or query in name.lower():
+            options.append(app.Choice(name=f"{name} ({code})"[:100], value=code))
+    return options[:25]
+
+
 class Dev(commands.GroupCog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
@@ -194,6 +241,12 @@ class Dev(commands.GroupCog):
             line = f"- `{a.id}` {a.emoji} **{a.name}** — `{a.metric} >= {a.threshold}` (key: `{a.key}`)"
             if a.description:
                 line += f"\n  -# {a.description}"
+            if a.localizations:
+                loc_summary = " · ".join(
+                    f"`{code}`: {entry.get('name') or entry.get('description') or ''}"
+                    for code, entry in sorted(a.localizations.items())
+                )
+                line += f"\n  -# Locales: {loc_summary}"
             lines.append(line)
 
         chunks: list[str] = []
@@ -218,6 +271,7 @@ class Dev(commands.GroupCog):
 
     @achievement.command(name="remove", description="Remove an achievement.")
     @app.describe(id="The Achievement ID.")
+    @app.autocomplete(id=_achievement_id_autocomplete)
     @app.check(is_dev)
     async def achievement_remove(self, ctx: discord.Interaction, id: int):
         await ctx.response.defer()
@@ -231,19 +285,87 @@ class Dev(commands.GroupCog):
 
         await ctx.followup.send("Achievement deleted.")
 
+    @achievement.command(
+        name="localize",
+        description="Set or clear a localized name/description for an achievement.",
+    )
+    @app.describe(
+        id="The Achievement ID.",
+        lang="Locale code (e.g. it, es, de, nl, en-XS).",
+        name="Localized badge name (omit both name and description to clear this locale).",
+        description="Optional localized tooltip description for the website.",
+    )
+    @app.autocomplete(id=_achievement_id_autocomplete, lang=_dev_lang_autocomplete)
+    @app.check(is_dev)
+    async def achievement_localize(
+        self,
+        ctx: discord.Interaction,
+        id: int,
+        lang: str,
+        name: str | None = None,
+        description: str | None = None,
+    ):
+        await ctx.response.defer()
+
+        clean_lang = lang.strip()
+        if not clean_lang:
+            await ctx.followup.send("Locale code cannot be empty.")
+            return
+
+        if name is None and description is None:
+            loc_patch = {clean_lang: None}
+            clearing = True
+        else:
+            entry: dict[str, str] = {}
+            if name is not None:
+                entry["name"] = name
+            if description is not None:
+                entry["description"] = description
+            loc_patch = {clean_lang: entry}
+            clearing = False
+
+        try:
+            updated = await self.bot.api.update_achievement(id, localizations=loc_patch)
+        except ApiError as err:
+            await ctx.followup.send(err.message)
+            return
+
+        await self.bot.refresh_achievements()
+
+        if clearing:
+            await ctx.followup.send(
+                f"Cleared `{clean_lang}` localization for Achievement `{updated.id}` ({updated.emoji} **{updated.name}**)."
+            )
+            return
+
+        saved_code = next(
+            (k for k in updated.localizations if k.lower() == clean_lang.replace("_", "-").lower()),
+            clean_lang,
+        )
+        saved = updated.localizations.get(saved_code) or {}
+        parts = []
+        if saved.get("name"):
+            parts.append(f"name: **{saved['name']}**")
+        if saved.get("description"):
+            parts.append(f"description: *{saved['description']}*")
+        detail = ", ".join(parts) if parts else "cleared"
+        await ctx.followup.send(
+            f"Updated `{saved_code}` localization for Achievement `{updated.id}` ({updated.emoji} **{updated.name}**): {detail}"
+        )
+
     event = app.Group(
         name="event",
-        description="Seasonal event commands.",
+        description="Egg Hunt commands.",
     )
 
-    @event.command(name="list", description="List all seasonal events.")
+    @event.command(name="list", description="List all Egg Hunts.")
     @app.check(is_dev)
     async def event_list(self, ctx: discord.Interaction):
         await ctx.response.defer()
 
         events = await self.bot.refresh_events()
         if not events:
-            await ctx.followup.send("No seasonal events configured.")
+            await ctx.followup.send("No Egg Hunts configured.")
             return
 
         lines = []
@@ -256,6 +378,12 @@ class Dev(commands.GroupCog):
             )
             if ev.description:
                 line += f"\n  -# {ev.description}"
+            if ev.localizations:
+                loc_summary = " · ".join(
+                    f"`{code}`: {entry.get('name') or entry.get('description') or ''}"
+                    for code, entry in sorted(ev.localizations.items())
+                )
+                line += f"\n  -# Locales: {loc_summary}"
             lines.append(line)
 
         chunks: list[str] = []
@@ -273,25 +401,94 @@ class Dev(commands.GroupCog):
         for chunk in chunks:
             await ctx.followup.send(chunk)
 
-    @event.command(name="add", description="Add a seasonal event.")
+    @event.command(name="add", description="Add an Egg Hunt.")
     @app.check(is_dev)
     async def event_add(self, ctx: discord.Interaction):
         await ctx.response.send_modal(views.CreateEvent(self.bot))
 
-    @event.command(name="remove", description="Remove a seasonal event.")
-    @app.describe(id="The Event ID.")
+    @event.command(name="remove", description="Remove an Egg Hunt.")
+    @app.describe(id="The Egg Hunt ID.")
+    @app.autocomplete(id=_event_id_autocomplete)
     @app.check(is_dev)
     async def event_remove(self, ctx: discord.Interaction, id: int):
         await ctx.response.defer()
 
         deleted = await self.bot.api.delete_event(id)
         if not deleted:
-            await ctx.followup.send(f"Event `{id}` does not exist.")
+            await ctx.followup.send(f"Egg Hunt `{id}` does not exist.")
             return
 
         await self.bot.refresh_events()
 
-        await ctx.followup.send("Event deleted.")
+        await ctx.followup.send("Egg Hunt deleted.")
+
+    @event.command(
+        name="localize",
+        description="Set or clear a localized name/description for an Egg Hunt.",
+    )
+    @app.describe(
+        id="The Egg Hunt ID.",
+        lang="Locale code (e.g. it, es, de, nl, en-XS).",
+        name="Localized Egg Hunt name (omit both name and description to clear this locale).",
+        description="Optional localized Egg Hunt description.",
+    )
+    @app.autocomplete(id=_event_id_autocomplete, lang=_dev_lang_autocomplete)
+    @app.check(is_dev)
+    async def event_localize(
+        self,
+        ctx: discord.Interaction,
+        id: int,
+        lang: str,
+        name: str | None = None,
+        description: str | None = None,
+    ):
+        await ctx.response.defer()
+
+        clean_lang = lang.strip()
+        if not clean_lang:
+            await ctx.followup.send("Locale code cannot be empty.")
+            return
+
+        if name is None and description is None:
+            loc_patch = {clean_lang: None}
+            clearing = True
+        else:
+            entry: dict[str, str] = {}
+            if name is not None:
+                entry["name"] = name
+            if description is not None:
+                entry["description"] = description
+            loc_patch = {clean_lang: entry}
+            clearing = False
+
+        try:
+            updated = await self.bot.api.update_event(id, localizations=loc_patch)
+        except ApiError as err:
+            await ctx.followup.send(err.message)
+            return
+
+        await self.bot.refresh_events()
+
+        if clearing:
+            await ctx.followup.send(
+                f"Cleared `{clean_lang}` localization for Egg Hunt `{updated.id}` ({updated.emoji} **{updated.name}**)."
+            )
+            return
+
+        saved_code = next(
+            (k for k in updated.localizations if k.lower() == clean_lang.replace("_", "-").lower()),
+            clean_lang,
+        )
+        saved = updated.localizations.get(saved_code) or {}
+        parts = []
+        if saved.get("name"):
+            parts.append(f"name: **{saved['name']}**")
+        if saved.get("description"):
+            parts.append(f"description: *{saved['description']}*")
+        detail = ", ".join(parts) if parts else "cleared"
+        await ctx.followup.send(
+            f"Updated `{saved_code}` localization for Egg Hunt `{updated.id}` ({updated.emoji} **{updated.name}**): {detail}"
+        )
 
     @app.command(name="sync", description="Sync the Command Tree.")
     @app.describe(devguildonly="Only sync for the DEVELOPER_GUILD.")

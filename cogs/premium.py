@@ -33,6 +33,7 @@ class Premium(commands.Cog):
         freezes_consumed: int = 0,
         is_milestone: bool = False,
         rerolled_from: int | None = None,
+        locale: str | None = None,
     ) -> str:
         return views.build_daily_intro(
             myloc,
@@ -41,6 +42,7 @@ class Premium(commands.Cog):
             freezes_consumed=freezes_consumed,
             is_milestone=is_milestone,
             rerolled_from=rerolled_from,
+            locale=locale,
         )
 
     @app.command(name="daily", description="daily_description")
@@ -116,6 +118,7 @@ class Premium(commands.Cog):
             is_dm=ctx.guild is None,
             freezes_consumed=int(payload.get("freezes_consumed") or 0),
             is_milestone=bool(payload.get("is_milestone", False)),
+            locale=await self.bot.get_lang(ctx),
         )
         reveal_private = await utils.can_override_user_privacy(self.bot, ctx)
 
@@ -198,6 +201,7 @@ class Premium(commands.Cog):
                 is_dm=True,
                 freezes_consumed=int(payload.get("freezes_consumed") or 0),
                 is_milestone=bool(payload.get("is_milestone", False)),
+                locale=dbuser.lang or "en",
             )
 
             container, sfile = await utils.get_egg_layout(
