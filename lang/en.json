@@ -530,7 +530,7 @@
                 "votes": "Highest Voted Eggs' Leaderboard",
                 "server_creations": "Server Creations' Leaderboard",
                 "server_collections": "Server Collections' Leaderboard",
-                "servers": "Collected from Servers' Leaderboard"
+                "servers": "Collected-from Servers' Leaderboard"
             },
             "stats": {
                 "bot": "Bots don't have **Egg** stats!",
