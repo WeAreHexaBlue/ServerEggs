@@ -28,13 +28,6 @@
                 "invalid_egg": "**\"{input}\"** is geen geldig **Ei-ID**."
             }
         },
-        "config": {
-            "privacy": {
-                "success": "Privacy succesvol gezet op {state}.",
-                "public": "openbaar",
-                "private": "privé"
-            }
-        },
         "common": {
             "cancel": "Annuleer",
             "not_found": "**Ei #{egg_id}** bestaat niet."

@@ -100,7 +100,7 @@
                 "too_big": "Tu archivo es **muy grande**! El limite es **15 MB**.",
                 "convert_failed": "No se pudo convertir el **archivo** a un formato compatible. Es posible que este dañado o utilice un codec no soportado.",
                 "illegal": "**CONTENIDO ILEGAL DETECTADO**. Se te ha **prohibido* el crear **Huevo**s.",
-                "duplicate": "Un **Huevo** con esas especificaciones **ya existe**.\nMiralo con: `/{command_get} id:{egg_id}`",
+                "duplicate": "Un **Huevo** con esas especificaciones **ya existe**.\nMiralo con: `/{command_get} {param_get_id}:{egg_id}`",
                 "beg": "Hey **{user}**! Si te gusto **{brand_name}** y te gustaria que continue su desarrollo y que sus servidores sigan en linea, considere [**comprar algo de nuestra Tienda de Discord**]({link_store}) or [**donando a nuestro Ko-fi**]({link_kofi})! \nRecuerda que **{brand_name}** es un projecto de *software de fuente abierta*, y por lo tanto desarrollado por *voluntarios*. Sin ayuda de gente como *tu*, no podria existir.\n\n-# Has recibido este mensaje porque has creado varios **Huevo**s.",
                 "empty_create": "No se puede crear un **Huevo vacío**.\nPor favor, inténtalo de nuevo con algo de texto, un adjunto, o ambos.",
                 "empty_edit": "No es especificado ninguna edición.",
