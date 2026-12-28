@@ -210,14 +210,10 @@
             },
             "leaderboard": {
                 "you": " **__[TU]__**",
-                "this_server": " **__[QUESTO SERVER]__**",
                 "collections": "Classifica dei Collezionisti d'Uova",
                 "creations": "Classifica dei Creatori d'Uova",
                 "battles": "Classifica delle Uova più Vincenti",
-                "battlers": "Classifica degli Utenti più Vincenti",
-                "server_creations": "Classifica delle Creazioni dei Server",
-                "server_collections": "Classifica delle Collezioni nei Server",
-                "servers": "Classifica delle Uova Collezionate dai Server"
+                "battlers": "Classifica degli Utenti più Vincenti"
             }
         },
         "error": {
@@ -524,12 +520,6 @@
     "leaderboard_battles_description": "Vedi quali Uova hanno vinto più battaglie.",
     "leaderboard_battlers": "combattenti",
     "leaderboard_battlers_description": "Vedi chi ha vinto più battaglie.",
-    "leaderboard_server_creations": "creazioni-server",
-    "leaderboard_server_creations_description": "Vedi quali server pubblici hanno creato più Uova.",
-    "leaderboard_server_collections": "collezioni-server",
-    "leaderboard_server_collections_description": "Vedi in quali server pubblici sono state collezionate più Uova.",
-    "leaderboard_servers": "server",
-    "leaderboard_servers_description": "Vedi di quali server pubblici sono state collezionate più Uova.",
     "help": "aiuto",
     "help_description": "Ottieni informazioni riguardanti {brand_name} o un comando.",
     "help_about": "riguardo-a",
