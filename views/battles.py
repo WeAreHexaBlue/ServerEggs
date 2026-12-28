@@ -100,6 +100,7 @@ class BattleVoteButton(
                             updated_any = True
 
                 if updated_any:
+                    rebuilt.stop()
                     await ctx.edit_original_response(view=rebuilt)
                     return
             except discord.DiscordException:

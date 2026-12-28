@@ -472,7 +472,7 @@ class EggDraftView(discord.ui.LayoutView):
         error: str | None = None,
         can_submit: bool = True,
     ):
-        super().__init__(timeout=300)
+        super().__init__(timeout=900)
         prev_view = draft._active_view
         if prev_view is not None and prev_view is not self:
             prev_view.stop()

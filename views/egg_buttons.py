@@ -156,6 +156,7 @@ class EggVoteButton(
                     new_content = utils.update_stats_vote_score(stats_item.content, vote_score)
                     if new_content is not None:
                         stats_item.content = new_content
+                        rebuilt.stop()
                         await ctx.edit_original_response(view=rebuilt)
             except discord.DiscordException:
                 pass
@@ -429,6 +430,7 @@ class AutoDropCollectButton(
                     f"{header.content} · "
                     f"{guild_boost_loc['auto_drop_claimed_by'].format(user=claimer_name)}"
                 )
+            rebuilt.stop()
             await ctx.message.edit(view=rebuilt, allowed_mentions=discord.AllowedMentions.none())
         except discord.HTTPException:
             pass

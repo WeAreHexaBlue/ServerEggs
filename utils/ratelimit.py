@@ -80,8 +80,9 @@ def _prune_stale_buckets(now: float) -> None:
             limits["guild"][1],
         )
         prune(key, window, now)
-    while len(buckets) > 20000:
-        buckets.popitem(last=False)
+    if len(buckets) > 20000:
+        while len(buckets) > 15000:
+            buckets.popitem(last=False)
 
 def guild_multiplier_for_tier(tier: int) -> float:
     if tier >= 2:

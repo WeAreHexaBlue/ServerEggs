@@ -116,3 +116,16 @@ def test_event_embed_char_budget_helpers():
     assert _embed_char_count(trimmed) <= 1400
 
     assert _trim_embed_to_budget(e, 50) is None
+
+
+def test_layout_view_stop_preserves_components():
+    async def run():
+        view = discord.ui.LayoutView(timeout=None)
+        view.add_item(discord.ui.ActionRow(discord.ui.Button(label="Vote", custom_id="seggs:test:1")))
+        before = view.to_components()
+        assert not view.is_finished()
+        view.stop()
+        assert view.is_finished()
+        assert view.to_components() == before
+
+    asyncio.run(run())

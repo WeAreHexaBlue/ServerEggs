@@ -82,13 +82,18 @@ class EggSelectModal(discord.ui.Modal):
         self.on_save = on_save
         self.after_set = after_set
 
-        super().__init__(title=myloc["title"])
+        def _clip(text: str | None, limit: int) -> str | None:
+            if text is None or len(text) <= limit:
+                return text
+            return f"{text[: limit - 1]}…"
+
+        super().__init__(title=_clip(myloc["title"], 45))
 
         self.field = discord.ui.Label(
-            text=myloc[self.LABEL_KEY],
-            description=myloc[self.DESC_KEY],
+            text=_clip(myloc[self.LABEL_KEY], 45),
+            description=_clip(myloc[self.DESC_KEY], 100),
             component=discord.ui.Select(
-                placeholder=myloc[self.PLACEHOLDER_KEY],
+                placeholder=_clip(myloc[self.PLACEHOLDER_KEY], 100),
                 options=self.build_options(),
             ),
         )

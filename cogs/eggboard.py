@@ -164,6 +164,7 @@ class Eggboard(commands.Cog):
             return
 
         try:
+            rebuilt.stop()
             await board_msg.edit(view=rebuilt)
         except (discord.NotFound, discord.Forbidden, discord.HTTPException):
             pass

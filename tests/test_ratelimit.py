@@ -42,6 +42,6 @@ def test_ordered_dict_lru_eviction_keeps_hot_buckets():
     assert allowed
 
     ratelimit._prune_stale_buckets(now)
-    assert len(ratelimit.buckets) == 20000
+    assert len(ratelimit.buckets) == 15000
     assert ("user", 0, "read") in ratelimit.buckets
     assert ("user", 1, "read") not in ratelimit.buckets

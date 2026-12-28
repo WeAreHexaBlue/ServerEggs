@@ -106,7 +106,7 @@ class Config(commands.GroupCog, group_name="config", group_description="config_d
         if myloc is None or _guild is None:
             return
 
-        clean_desc = utils.truncate(desc.strip(), 300) if desc else None
+        clean_desc = (utils.truncate(desc.strip(), 300) or None) if desc else None
         updated = await self.bot.api.update_guild(ctx.guild.id, description=clean_desc)
         self.bot.invalidate_eggboard_cache(ctx.guild.id)
 
